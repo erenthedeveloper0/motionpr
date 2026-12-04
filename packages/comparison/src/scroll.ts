@@ -18,6 +18,23 @@ export const CURVE_POINTS = 33;
 const MOVE_EPSILON = 0.01;
 /** Position changes below this (px) are not direction changes; filters sub-pixel jitter. */
 const DIRECTION_EPSILON = 0.5;
+/**
+ * A scroller has settled once it stays this close (px) to where it stopped. Engines approach
+ * their target ever more slowly and end with a snap whose distance is theirs to choose: Lenis
+ * snapped when the rounded positions matched up to 1.3.27 and snaps within 0.05 px since 1.3.28,
+ * so the same scroll moved on for ~23 frames (≈ 380 ms at `lerp: 0.1`) by fractions of a pixel
+ * and read as settling 384 ms later, with a different easing curve. The last half pixel is not
+ * visible movement at the capture's scale.
+ */
+export const SETTLE_DISTANCE_PX = 0.5;
+
+/** Median interval (ms) between consecutive samples from `from` to `to`; null for fewer than 2. */
+function frameInterval(samples: readonly ScrollSample[], from: number, to: number): number | null {
+  const dts: number[] = [];
+  for (let i = from + 1; i <= to; i++) dts.push(samples[i]!.time - samples[i - 1]!.time);
+  if (!dts.length) return null;
+  return dts.sort((a, b) => a - b)[Math.floor(dts.length / 2)]!;
+}
 
 const round = (n: number, digits = 3) => {
   const f = 10 ** digits;
@@ -124,21 +141,36 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
     velocityCurve: null,
   };
   let first = -1;
-  let last = -1;
+  let lastMoved = -1;
   for (let i = 1; i < s.length; i++) {
     if (Math.abs(s[i]!.animatedScroll - s[i - 1]!.animatedScroll) > MOVE_EPSILON) {
       if (first === -1) first = i - 1;
-      last = i;
+      lastMoved = i;
     }
   }
   if (first === -1) return empty;
 
   const start = s[first]!.animatedScroll;
   const end = s.at(-1)!.animatedScroll;
+  // The movement ends where the scroller came within SETTLE_DISTANCE_PX of its final position for
+  // good, not at its last sub-pixel step.
+  let last = lastMoved;
+  while (last > first + 1 && Math.abs(s[last - 1]!.animatedScroll - end) <= SETTLE_DISTANCE_PX)
+    last--;
   const t0 = s[first]!.time;
   const t1 = s[last]!.time;
   const duration = Math.max(0, t1 - t0);
   const moving = s.slice(first, last + 1);
+  // Where the curves begin. The rest sample before the first move is re-stamped to the window
+  // origin, the interaction, which falls anywhere in the frame before that move: measured from
+  // it, the same scroll began up to a frame earlier or later from run to run, and at the steep
+  // start of a lerp one frame is a large share of the distance (headless WebKit, 30 fps: "progress
+  // deviates up to 13% of the distance at 3% of the movement" between two runs of one build). An
+  // engine moves once per frame, so the movement began a frame before its first new position.
+  // The duration still counts from the origin, so a scroll that starts later takes longer.
+  const frame = frameInterval(s, first + 1, last);
+  const curveStart = frame === null ? t0 : s[first + 1]!.time - frame;
+  const span = t1 - curveStart;
   // Velocities come from samples observed while moving. The rest sample before the first move is
   // re-stamped to the window origin, so how long the first move took is unknown: in headless
   // WebKit (30 fps) a whole frame's jump can sit 1 ms after it, which read as a peak twice the
@@ -149,7 +181,7 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
   for (const p of v) {
     if (Math.abs(p.v) > peak) {
       peak = Math.abs(p.v);
-      peakAt = duration > 0 ? (p.t - t0) / duration : 0;
+      peakAt = span > 0 ? (p.t - curveStart) / span : 0;
     }
   }
   const direction = Math.sign(end - start);
@@ -173,20 +205,26 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
     lagSum += lag;
     maxLag = Math.max(maxLag, lag);
   }
-  const lastV = v.at(-1)?.v ?? 0;
+  // Still moving when the window closed: judged on every step, the sub-pixel ones included.
+  const lastV =
+    (lastMoved === last ? v : velocities(s.slice(first + 1, lastMoved + 1))).at(-1)?.v ?? 0;
   const final = s.at(-1)!;
   const unsettled =
-    last === s.length - 1 &&
+    lastMoved === s.length - 1 &&
     (Math.abs(lastV) > config.scroll.settleVelocity ||
       Math.abs(final.targetScroll - final.animatedScroll) > config.scroll.positionTolerancePx);
 
   const distance = end - start;
   let curve: number[] | null = null;
   let velocityCurve: number[] | null = null;
-  if (Math.abs(distance) > config.scroll.positionTolerancePx && duration > 0) {
-    const pos = moving.map((p) => ({ t: (p.time - t0) / duration, y: p.animatedScroll }));
+  if (Math.abs(distance) > config.scroll.positionTolerancePx && span > 0) {
+    // The rest position sits at the curve's start, a frame before the first new position.
+    const pos = moving.map((p, i) => ({
+      t: i === 0 ? 0 : (p.time - curveStart) / span,
+      y: p.animatedScroll,
+    }));
     const vel = v.map((p) => ({
-      t: (p.t - t0) / duration,
+      t: (p.t - curveStart) / span,
       y: peak > 0 ? Math.abs(p.v) / peak : 0,
     }));
     curve = [];

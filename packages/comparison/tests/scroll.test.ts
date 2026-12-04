@@ -14,7 +14,12 @@ import {
 
 const config = resolveConfig({ baseURL: "http://x", scenarios: [{ id: "x" }] }).comparison;
 
-/** Lenis-like lerp scroll from `from` to `to`, one sample per frame starting at `t0`. */
+/**
+ * Lenis-like lerp scroll from `from` to `to`, one sample per frame starting at `t0`. The first new
+ * position comes `restGap` ms (default: a frame) after the rest sample (the agent re-stamps that
+ * one to the interaction, which falls anywhere in the frame before), and the scroll snaps to `to`
+ * once it is within `snapPx` (Lenis 1.3.27: about half a pixel; 1.3.28+: 0.05 px).
+ */
 function lerpScroll(
   to: number,
   {
@@ -22,20 +27,22 @@ function lerpScroll(
     lerp = 0.1,
     frame = 16.667,
     t0 = 0,
+    restGap = null as number | null,
+    snapPx = 0.5,
     overshoot = 0,
     source = "lenis" as "lenis" | "native",
   } = {},
 ): ScrollMotionRecord {
   const samples: ScrollMotionRecord["samples"] = [];
   let pos = from;
-  let t = t0;
+  let t = t0 - frame + (restGap ?? frame);
   const goal = to + overshoot;
-  samples.push(sample(t, pos, to));
+  samples.push(sample(t0, pos, to));
   for (let i = 0; i < 400; i++) {
     t += frame;
     const target = i < 30 ? goal : to;
     pos += (target - pos) * lerp;
-    if (Math.abs(to - pos) < 0.5 && i >= 30) pos = to;
+    if (Math.abs(to - pos) < snapPx && i >= 30) pos = to;
     samples.push(sample(t, Math.round(pos * 1000) / 1000, to));
     if (pos === to) break;
   }
@@ -115,6 +122,41 @@ describe("compareScrollRecords", () => {
     const c = lerpScroll(1200, { t0: 23, frame: 16.9 });
     const [cmp] = compareScrollRecords([b], [c], config);
     expect(cmp!.status).toBe("unchanged");
+    expect(cmp!.changes).toEqual([]);
+  });
+
+  it("starts the curve a frame before the first new position, wherever the interaction fell in that frame", () => {
+    // Headless WebKit draws 30 frames a second; Lenis's damping then moves 18% per frame. The same
+    // scroll's first position came 1 ms after the interaction in one run and 32 ms in the next,
+    // and read as "progress deviates up to 13% of the distance at 3% of the movement".
+    const at30fps = { frame: 33.333, lerp: 0.181 };
+    const early = lerpScroll(1200, { ...at30fps, restGap: 1 });
+    const late = lerpScroll(1200, { ...at30fps, restGap: 32 });
+    const [cmp] = compareScrollRecords([early], [late], config);
+    expect(cmp!.curve!.maxDeviation).toBeLessThan(config.scroll.curveTolerance);
+    expect(cmp!.changes).toEqual([]);
+    // The duration still counts from the interaction.
+    expect(cmp!.candidate!.duration! - cmp!.baseline!.duration!).toBeCloseTo(31, 0);
+  });
+
+  it("still reports a scroll that begins later as taking longer to settle, not as new easing", () => {
+    const [cmp] = compareScrollRecords(
+      [lerpScroll(1200)],
+      [lerpScroll(1200, { restGap: 400 })],
+      config,
+    );
+    expect(cmp!.changes.map((c) => [c.kind, c.severity])).toEqual([["scroll-duration", "warning"]]);
+  });
+
+  it("settles where the scroller stays within half a pixel of its final position, not at its last sub-pixel step", () => {
+    // Lenis 1.3.28 snaps to the target within 0.05 px instead of half a pixel: the same scroll
+    // moved on for 22 frames by fractions of a pixel and read as "Scroll takes 1299ms → 1683ms
+    // to settle" and "Scroll easing changed" (a warning each) after a patch update.
+    const half = lerpScroll(1200);
+    const fine = lerpScroll(1200, { snapPx: 0.05 });
+    expect(fine.samples.length).toBeGreaterThan(half.samples.length + 20);
+    expect(scrollMetrics(fine, config).duration).toBe(scrollMetrics(half, config).duration);
+    const [cmp] = compareScrollRecords([half], [fine], config);
     expect(cmp!.changes).toEqual([]);
   });
 
