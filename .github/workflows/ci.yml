@@ -11,7 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A newer push to a pull request supersedes its run. Every commit on main keeps a run of its own,
+  # so each merge is checked after it lands, even when another merge follows before it finishes.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
