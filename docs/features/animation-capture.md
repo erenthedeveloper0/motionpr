@@ -42,7 +42,7 @@ it (the last one before the motion, e.g. the click after a `scrollIntoView` and 
 - Animations that started **before** the interaction (a page-load spinner) belong to the previous
   state. They are excluded, and the checkpoint gets a `PRE_TRIGGER_ANIMATIONS` note saying how
   many. So is a GSAP or Anime.js timeline they played in, unless one of its animations remains in
-  the checkpoint (unreleased, after `0.5.0-alpha`; before, it stayed as a record without
+  the checkpoint (since `0.6.0-alpha`; before, it stayed as a record without
   children).
 - A window longer than `capture.maxWindow` (5000 ms) is cut, with a `WINDOW_CAPPED` warning.
 - **Infinite** animations never block settling. One iteration is sampled and an

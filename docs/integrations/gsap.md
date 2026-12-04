@@ -125,7 +125,7 @@ For every tween **per target element**:
 | `timeScale()`                                                         | ✅                                                                    |
 | `gsap.context()`, `useGSAP()`                                         | ✅                                                                    |
 | `gsap.set()` / zero-duration tweens                                   | ignored (not motion)                                                  |
-| Timelines with nothing to play (empty, or emptied by `revert()`)      | ignored (not motion; unreleased, after `0.5.0-alpha`)                 |
+| Timelines with nothing to play (empty, or emptied by `revert()`)      | ignored (not motion; since `0.6.0-alpha`)                             |
 | Non-DOM targets (plain objects, canvas)                               | timing only, no samples                                               |
 | Targets inside shadow roots (passed as elements; since `0.5.0-alpha`) | ✅ identified through their host ([Shadow DOM](shadow-dom.md))        |
 | ScrollTrigger (`scrollTrigger:` vars), `scrub` or `toggleActions`     | ✅ values sampled where the scroll went ([below](#scrolltrigger))     |
@@ -231,6 +231,6 @@ duration, repeat count, direction, speed, progress and its labels in millisecond
 record links to it through `parent`. A timeline that played before the checkpoint's first
 interaction is left out with its tweens, and one with nothing to play is not reported: `useGSAP`
 empties its timelines with `revert()` when React unmounts a component, which StrictMode does once
-for every component in development (both unreleased, after `0.5.0-alpha`). The comparison
+for every component in development (both since `0.6.0-alpha`). The comparison
 reports timeline duration and repeat changes, labels that moved, appeared or disappeared, and
 label sequences that were reordered.

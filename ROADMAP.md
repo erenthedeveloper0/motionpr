@@ -1,13 +1,13 @@
 # Roadmap
 
-What comes after `0.5.0-alpha`, roughly in order. Nothing under "Towards a beta" or "Later" is
+What comes after `0.6.0-alpha`, roughly in order. Nothing under "Towards a beta" or "Later" is
 built yet; what is built is in [the changelog](CHANGELOG.md) and
 [Limitations](docs/advanced/limitations.md). Order changes with what users run into; open an
 issue to argue for something.
 
 ## Done
 
-- **Example projects** (unreleased, after `0.5.0-alpha`). Three standalone projects in
+- **Example projects** (`0.6.0-alpha`). Three standalone projects in
   [`examples/`](examples/README.md): plain HTML, React with GSAP through `useGSAP`, and Astro with
   Lenis, each with scenarios, a baseline captured by CI on Linux and a change to try. The Examples
   workflow compares them with their baselines using the MotionPR of the same commit, and the

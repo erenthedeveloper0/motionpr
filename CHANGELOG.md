@@ -5,7 +5,7 @@ workspace packages it bundles are versioned with it. Format:
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). MotionPR is an alpha: until `1.0`, any
 prerelease may change the capture format or the API, and every such change is listed here.
 
-## [Unreleased]
+## [0.6.0-alpha] — 2026-12-04
 
 Three example projects show MotionPR set up the way a project uses it, each with scenarios, a
 baseline captured in CI and a change to try: plain HTML, React with GSAP, and Astro with Lenis
@@ -585,7 +585,7 @@ published or tagged, so this release collects their work and the version starts 
 - Filled values are never written to captures or reports; inputs are masked in screenshots; query
   values in recorded URLs are redacted by default. MotionPR sends no telemetry.
 
-[Unreleased]: https://github.com/erenthedeveloper0/motionpr/compare/v0.5.0-alpha...main
+[0.6.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.6.0-alpha
 [0.5.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.5.0-alpha
 [0.4.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.3.0-alpha

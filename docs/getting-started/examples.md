@@ -9,7 +9,7 @@ The repository's
 [`examples/`](https://github.com/erenthedeveloper0/motionpr/tree/main/examples) folder holds three
 small sites set up the way a project uses MotionPR: a config with scenarios, a web server MotionPR
 starts on its own, a baseline committed next to the code, and a CI job that compares every pull
-request against it. Each one is a standalone npm project (unreleased, after `0.5.0-alpha`).
+request against it. Each one is a standalone npm project (since `0.6.0-alpha`).
 
 | Example                                                                                     | Stack                                 | What MotionPR checks                                                                                       |
 | ------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
