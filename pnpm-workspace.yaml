@@ -50,3 +50,9 @@ catalog:
 # Dependencies allowed to run install scripts (esbuild validates its platform binary).
 allowBuilds:
   esbuild: true
+
+# ESLint and typescript-eslint still ask for minimatch ^10, which GHSA-g3hv-75wg-m249 affects
+# (Dependabot cannot update it within that range). 11.x has the same API, CommonJS included.
+# Development only: minimatch is not in the published package. Remove once ESLint moves to 11.
+overrides:
+  minimatch: 11.0.10
