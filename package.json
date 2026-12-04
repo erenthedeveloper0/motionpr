@@ -23,6 +23,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "demo:capture": "pnpm --filter @motionpr/demo-app build && tsx scripts/generate-demo.ts",
+    "examples:accept": "node scripts/accept-example-baselines.mjs",
     "pack:check": "node scripts/pack-check.mjs",
     "bench": "tsx benchmarks/run.ts",
     "version:check": "node scripts/sync-version.mjs --check",
@@ -46,6 +47,7 @@
     "tsx": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "8.72.2",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }

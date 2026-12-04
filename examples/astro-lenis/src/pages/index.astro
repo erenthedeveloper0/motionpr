@@ -1,0 +1,103 @@
+---
+import "../styles/global.css";
+
+const routes = [
+  { id: "route-1", name: "Coastal ridge", detail: "14 km · 620 m up · exposed in places" },
+  { id: "route-2", name: "Larch valley", detail: "9 km · 380 m up · shaded all morning" },
+  { id: "route-3", name: "Old quarry loop", detail: "6 km · 150 m up · good in the rain" },
+];
+
+const gear = [
+  "A shell that packs into its own pocket",
+  "Two litres of water, more after June",
+  "A paper map of the valley, not only a phone",
+  "Something warm for the summit, even in August",
+  "A headtorch, because the light goes faster than you think",
+];
+
+const journal = [
+  {
+    id: "entry-1",
+    date: "12 October",
+    title: "Fog on the ridge",
+    text: "We waited an hour at the saddle for the cloud to lift. It never did, and the walk down through the grey was the quietest part of the year.",
+  },
+  {
+    id: "entry-2",
+    date: "3 November",
+    title: "First frost in the larches",
+    text: "The valley turned gold in a week. By the time we came back with a camera the needles were already on the path.",
+  },
+  {
+    id: "entry-3",
+    date: "28 November",
+    title: "The quarry in the rain",
+    text: "Short, sheltered and empty. Every loop needs a bad-weather version, and this one is ours.",
+  },
+];
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Field Notes · MotionPR Astro + Lenis example</title>
+  </head>
+  <body>
+    <nav class="nav" aria-label="Sections">
+      <span class="logo">Field Notes</span>
+      <div class="nav-links">
+        <a href="#routes" data-testid="nav-routes">Routes</a>
+        <a href="#gear" data-testid="nav-gear">Gear</a>
+        <a href="#journal" data-testid="nav-journal">Journal</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <p class="eyebrow">Autumn 2026</p>
+      <h1>Three walks, five things to carry, and a season of notes.</h1>
+    </header>
+
+    <main>
+      <section id="routes" class="section">
+        <h2 class="reveal" data-testid="routes-title">Routes</h2>
+        <div class="routes">
+          {
+            routes.map((route, index) => (
+              <article class="route reveal" data-testid={route.id} style={`--i: ${index}`}>
+                <h3>{route.name}</h3>
+                <p>{route.detail}</p>
+              </article>
+            ))
+          }
+        </div>
+      </section>
+
+      <section id="gear" class="section">
+        <h2 class="reveal" data-testid="gear-title">Gear</h2>
+        <ol class="gear reveal" data-testid="gear-list">
+          {gear.map((item) => <li>{item}</li>)}
+        </ol>
+      </section>
+
+      <section id="journal" class="section">
+        <h2 class="reveal" data-testid="journal-title">Journal</h2>
+        {
+          journal.map((entry, index) => (
+            <article class="entry reveal" data-testid={entry.id} style={`--i: ${index}`}>
+              <p class="date">{entry.date}</p>
+              <h3>{entry.title}</h3>
+              <p>{entry.text}</p>
+            </article>
+          ))
+        }
+      </section>
+    </main>
+
+    <footer class="footer">Field Notes · an example project for MotionPR</footer>
+
+    <script>
+      import "../scripts/scroll.ts";
+    </script>
+  </body>
+</html>

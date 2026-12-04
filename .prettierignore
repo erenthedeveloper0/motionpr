@@ -3,6 +3,7 @@ dist/
 coverage/
 brand/
 .motionpr/
+.astro/
 **/public/demo/
 apps/docs/public/
 apps/docs/data/

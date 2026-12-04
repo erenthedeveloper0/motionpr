@@ -3,6 +3,13 @@ packages:
   - packages/adapters/*
   - apps/*
   - fixtures/*
+  - examples/*
+
+# The example projects depend on the published package by version (`^x.y.z-alpha`), so each one
+# can be copied out of the repository and installed with npm. Inside the workspace that range is
+# satisfied by packages/cli, which pnpm links instead of downloading: the examples always run the
+# code in this checkout.
+linkWorkspacePackages: true
 
 # Single source of truth for third-party versions used across the workspace.
 catalog:

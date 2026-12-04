@@ -18,7 +18,10 @@ export default defineConfig({
       {
         test: {
           name: "integration",
-          include: ["packages/**/tests/**/*.integration.test.ts"],
+          include: [
+            "packages/**/tests/**/*.integration.test.ts",
+            "scripts/tests/**/*.integration.test.ts",
+          ],
           exclude: ["**/node_modules/**"],
           environment: "node",
           testTimeout: 120_000,

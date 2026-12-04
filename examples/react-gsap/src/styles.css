@@ -1,0 +1,195 @@
+:root {
+  --ink: #0d0d12;
+  --surface: #16161e;
+  --raised: #1e1e28;
+  --line: #2c2c38;
+  --text: #ecebf3;
+  --muted: #a3a1b4;
+  --accent: #8aa2f8;
+
+  color-scheme: dark;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  color: var(--text);
+  background: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.logo {
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.02em;
+}
+
+.button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+
+main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 40px 40px 64px;
+}
+
+.kicker {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  max-width: 620px;
+  margin-top: 10px;
+  font-size: 38px;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.cta {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.work {
+  margin-top: 40px;
+}
+
+.work-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.work h2 {
+  font-size: 18px;
+}
+
+.work-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+
+/* Hidden until GSAP reveals them (autoAlpha animates opacity and visibility). */
+.work-card {
+  visibility: hidden;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.swatch {
+  height: 64px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #839cf6, #7e4ae6 55%, #e5a9c7);
+}
+
+.work-card:nth-child(2) .swatch {
+  background: linear-gradient(135deg, #eca67a, #e5a9c7);
+}
+
+.work-card:nth-child(3) .swatch {
+  background: linear-gradient(135deg, #3fb8a5, #839cf6);
+}
+
+.work-card:nth-child(4) .swatch {
+  background: linear-gradient(135deg, #7e4ae6, #2c2c38);
+}
+
+.work-card h3 {
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.work-card p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* GSAP moves it off-screen before the first paint (xPercent: 100) and slides it in. */
+.cart {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 320px;
+  padding: 24px;
+  border-left: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.cart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cart h2 {
+  font-size: 18px;
+}
+
+.cart-items {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cart-items li {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
