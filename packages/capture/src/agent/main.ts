@@ -49,6 +49,7 @@ import {
 } from "@motionpr/core/adapter-contract";
 import { identifyElement } from "./identity.ts";
 import { closestComposed, createShadowRegistry, shadowRootOf } from "./shadow.ts";
+import { RECENT_FRAMES, earliestCaused, frameAtOrBefore } from "./triggers.ts";
 
 declare const __MOTIONPR_VERSION__: string;
 
@@ -90,6 +91,8 @@ interface Trigger {
   step: number;
   type: TriggerKind;
   time: number;
+  /** When the last frame before `time` began (see earliestCaused); null if none was seen. */
+  frame: number | null;
   event?: string;
 }
 
@@ -375,7 +378,11 @@ export function installAgent(win: Window & typeof globalThis): void {
   for (const type of ["transitionrun", "transitionstart", "animationstart"]) {
     win.addEventListener(type, poll, true);
   }
+  /** When the agent's recent frames began, oldest first (its callback runs before the page's). */
+  const recentFrames: number[] = [];
   const frame = () => {
+    recentFrames.push(now());
+    if (recentFrames.length > RECENT_FRAMES) recentFrames.shift();
     poll();
     if (!replaying) recordNativeScroll();
     win.requestAnimationFrame(frame);
@@ -412,7 +419,10 @@ export function installAgent(win: Window & typeof globalThis): void {
     if (!TRIGGER_EVENTS[pendingTrigger.type].includes(type)) return;
     // `scroll` events fire after the position changed, so they would place the trigger
     // after the motion it caused; keep the step start for them.
-    if (type !== "scroll") pendingTrigger.time = event.timeStamp;
+    if (type !== "scroll") {
+      pendingTrigger.time = event.timeStamp;
+      pendingTrigger.frame = frameAtOrBefore(recentFrames, event.timeStamp);
+    }
     pendingTrigger.event = type;
   }
   // Input events are composed and reach the window from inside shadow roots; `scroll` is not
@@ -1086,9 +1096,10 @@ export function installAgent(win: Window & typeof globalThis): void {
     if (trigger) {
       // Animations that began before the first interaction belong to the previous state
       // (e.g. a page-load spinner); keep the checkpoint focused on what the interaction caused.
+      // Engines date what the interaction started to their last frame (see earliestCaused).
       const before = records.filter((r) => {
         const ext = recordExtent(r);
-        return ext !== null && ext.start < trigger.time - 17;
+        return ext !== null && ext.start < earliestCaused(trigger);
       });
       if (before.length) {
         notes.push({
@@ -1105,7 +1116,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       for (let i = timelines.length - 1; i >= 0; i--) {
         const tl = timelines[i]!;
         if (linked.has(tl.uid) || tl.startTime === null) continue;
-        if (tl.startTime < trigger.time - 17) timelines.splice(i, 1);
+        if (tl.startTime < earliestCaused(trigger)) timelines.splice(i, 1);
       }
     }
     // Earliest start of any record's interval (for reversed playback that is not its local zero).
@@ -1126,12 +1137,12 @@ export function installAgent(win: Window & typeof globalThis): void {
       // The interaction that caused the motion is the last one at or before it, not the window's
       // first: in "scrollIntoView, waitForAnimations, click" the click reveals the content, and
       // measuring from the scroll would add the settle wait (and its jitter) to the latency.
-      // Engines may backdate a start slightly (Anime.js advances new animations by 12 ms), so the
-      // same one-frame tolerance as the pre-trigger filter applies.
+      // Engines date a new animation to their last frame, so the same tolerance as the
+      // pre-trigger filter applies (see earliestCaused).
       const cause =
         motionStart === null
           ? trigger
-          : (triggers.findLast((t) => t.time <= motionStart + 17) ?? trigger);
+          : (triggers.findLast((t) => earliestCaused(t) <= motionStart) ?? trigger);
       origin = {
         kind: "trigger",
         time: motionStart ?? trigger.time,
@@ -1141,7 +1152,7 @@ export function installAgent(win: Window & typeof globalThis): void {
           ...(cause.event ? { event: cause.event } : {}),
         },
         latency:
-          motionStart !== null && motionStart >= cause.time - 17
+          motionStart !== null && motionStart >= earliestCaused(cause)
             ? round3(Math.max(0, motionStart - cause.time))
             : null,
       };
@@ -1936,7 +1947,13 @@ export function installAgent(win: Window & typeof globalThis): void {
     beginStep(index, type) {
       // Before the trigger time: the scan's own duration is not part of the latency.
       if (type !== "none" && type !== "navigation") scanContainers();
-      const trigger: Trigger = { step: index, type, time: now() };
+      const time = now();
+      const trigger: Trigger = {
+        step: index,
+        type,
+        time,
+        frame: frameAtOrBefore(recentFrames, time),
+      };
       pendingTrigger = trigger;
       if (type !== "none" && type !== "navigation") triggers.push(trigger);
     },
