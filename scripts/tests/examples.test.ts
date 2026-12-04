@@ -1,10 +1,10 @@
 /**
  * The example projects (examples/) stay what their READMEs promise: standalone projects a user can
  * copy out of the repository and install with npm, whose configs validate against the real schema,
- * which CI runs (.github/workflows/examples.yml), and whose READMEs show the edit the integration
- * tests make and what MotionPR reports for it.
+ * which CI runs (.github/workflows/examples.yml) against baselines it captured on Linux, and whose
+ * READMEs show the edit the integration tests make and what MotionPR reports for it.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -136,6 +136,31 @@ describe("example projects", () => {
       for (const pattern of example.finds) {
         const unanchored = new RegExp(pattern.source.replace(/^\^/, "").replace(/\$$/, ""));
         expect(unanchored.test(readme), String(pattern)).toBe(true);
+      }
+    });
+
+    it("commits the baselines CI compares against, captured by CI on Linux", async () => {
+      const config = await exampleConfig(dir);
+      for (const engine of example.baselines) {
+        const base = `${dir}/.motionpr/baseline/${engine}`;
+        const capture = JSON.parse(read(`${base}/capture.json`)) as {
+          environment: { platform: string; ci: boolean; browser: { name: string } };
+          project: { name: string };
+          scenarios: { id: string; status: string }[];
+        };
+        expect(capture.environment, engine).toMatchObject({
+          platform: "linux",
+          ci: true,
+          browser: { name: engine },
+        });
+        expect(capture.project.name).toBe(config.project.name);
+        expect(capture.scenarios.map((s) => s.id)).toEqual(config.scenarios.map((s) => s.id));
+        for (const scenario of capture.scenarios)
+          expect(scenario.status, scenario.id).toBe("passed");
+        // Frames are committed: keep each baseline small enough to review and clone.
+        const assets = join(root, base, "assets");
+        const bytes = readdirSync(assets).reduce((n, f) => n + statSync(join(assets, f)).size, 0);
+        expect(bytes, `${base}/assets`).toBeLessThan(1.5 * 1024 * 1024);
       }
     });
   });
