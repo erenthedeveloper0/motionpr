@@ -150,7 +150,7 @@ Older captures are migrated when they are read.
 
 ### Not built yet
 
-Example projects · engines in parallel within one run. The
+Engines in parallel within one run. The
 [roadmap](ROADMAP.md) orders them, and [Limitations](docs/advanced/limitations.md) lists every
 known gap.
 
