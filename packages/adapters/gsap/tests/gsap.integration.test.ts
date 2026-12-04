@@ -200,6 +200,33 @@ describe("GSAP adapter: timeline records", () => {
       versionStatus: "supported",
     });
   });
+
+  it("reports a load-time timeline once, and not a timeline revert() emptied", async () => {
+    const bundle = await capture([{ type: "capture", label: "loaded" }], "/intro.html");
+    const cp = bundle.scenarios[0]!.checkpoints[0]!;
+    expect(cp.timelines.map((t) => t.id)).toEqual(["gsap:intro"]);
+    expect(cp.timelines[0]).toMatchObject({ duration: 600, startTime: 0 });
+    expect(cp.timelines[0]!.children).toHaveLength(2);
+  });
+
+  it("leaves a timeline that finished before the interaction out of the checkpoint", async () => {
+    // One window from page load to the capture: the intro played before the click, so like its
+    // tweens it belongs to the previous state; only the timeline the click started remains.
+    const bundle = await capture(
+      [
+        { type: "waitForAnimations" },
+        { type: "click", selector: "[data-testid=reveal]" },
+        { type: "capture", label: "revealed" },
+      ],
+      "/intro.html",
+    );
+    const cp = bundle.scenarios[0]!.checkpoints[0]!;
+    expect(cp.diagnostics.some((d) => d.code === "PRE_TRIGGER_ANIMATIONS")).toBe(true);
+    expect(cp.timelines.map((t) => t.id)).toEqual(["gsap:reveal"]);
+    expect(cp.timelines[0]).toMatchObject({ duration: 300, startTime: 0 });
+    expect(cp.timelines[0]!.children).toEqual(cp.animations.map((a) => a.id));
+    expect(cp.animations.map((a) => a.element.key)).toEqual(["test-id:panel"]);
+  });
 });
 
 describe("GSAP adapter safety", () => {

@@ -647,6 +647,9 @@ class GsapAdapter implements MotionprAdapter {
     const out: AdapterTimeline[] = [];
     for (const [root, mapping] of this.#mappings) {
       if (typeof root.getChildren !== "function" || typeof root.targets === "function") continue;
+      // Nothing to play (empty, only zero-duration `set` calls, or emptied by `revert()`, as
+      // `useGSAP` does when React unmounts a component): not motion, like a zero-duration tween.
+      if (!(root.totalDuration() > 0)) continue;
       const repeat = root.repeat();
       const labels = root.labels ?? {};
       out.push({

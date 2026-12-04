@@ -104,6 +104,25 @@ describe("Anime.js adapter: records (real Anime.js 4.5)", () => {
     expect(a!.timing.easing.value).toBe("outQuad");
   });
 
+  it("leaves a timeline that played before the interaction out of the checkpoint", async () => {
+    // One window from page load to the capture: the load-time timeline belongs to the previous
+    // state, like its animations, and must not remain as an empty record.
+    const loaded = checkpoint(
+      await h.capture("/anime.html?intro", [{ type: "capture", label: "loaded" }]),
+    );
+    expect(loaded.timelines.map((t) => t.id)).toEqual(["animejs:load-tl"]);
+    const cp = checkpoint(
+      await h.capture("/anime.html?intro", [
+        { type: "waitForAnimations" },
+        { type: "click", selector: "[data-testid=timeline]" },
+        { type: "capture", label: "played" },
+      ]),
+    );
+    expect(cp.diagnostics.some((d) => d.code === "PRE_TRIGGER_ANIMATIONS")).toBe(true);
+    expect(cp.timelines.map((t) => t.id)).toEqual(["animejs:intro-tl"]);
+    expect(cp.timelines[0]!.children).toHaveLength(3);
+  });
+
   it("creates one child per target for a stagger position", async () => {
     const cp = checkpoint(await h.capture("/anime.html", click("tl-stagger")));
     const starts = [1, 2, 3].map((i) => find(cp.animations, `test-id:tls-${i}`).startTime!);

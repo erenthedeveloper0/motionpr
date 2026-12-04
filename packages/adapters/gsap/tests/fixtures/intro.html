@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>gsap intro fixture</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #fff;
+        font: 16px sans-serif;
+      }
+      [data-testid="kicker"],
+      [data-testid="headline"],
+      [data-testid="panel"] {
+        position: absolute;
+        left: 20px;
+        width: 200px;
+        height: 40px;
+        background: rgb(255, 0, 0);
+      }
+      [data-testid="kicker"] {
+        top: 20px;
+      }
+      [data-testid="headline"] {
+        top: 80px;
+      }
+      [data-testid="panel"] {
+        top: 200px;
+        background: rgb(0, 0, 255);
+      }
+      [data-testid="reveal"] {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <button data-testid="reveal">Reveal</button>
+    <div data-testid="kicker"></div>
+    <div data-testid="headline"></div>
+    <div data-testid="panel"></div>
+    <script src="/gsap.min.js"></script>
+    <script src="/adapter.js"></script>
+    <script>
+      const { motionprGsap } = MotionprGsap;
+      motionprGsap.register(gsap);
+
+      // What useGSAP does when React StrictMode mounts a component twice: the first timeline
+      // starts, its context reverts (empties) it, and a second one plays.
+      const intro = () =>
+        gsap
+          .timeline({ id: "intro" })
+          .addLabel("kicker")
+          .from("[data-testid=kicker]", { y: 16, opacity: 0, duration: 0.3 })
+          .addLabel("headline")
+          .from("[data-testid=headline]", { y: 24, opacity: 0, duration: 0.3 });
+      const firstMount = gsap.context(intro);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          firstMount.revert();
+          gsap.context(intro);
+        }),
+      );
+
+      document.querySelector("[data-testid=reveal]").addEventListener("click", () => {
+        gsap
+          .timeline({ id: "reveal" })
+          .addLabel("panel")
+          .to("[data-testid=panel]", { x: 120, duration: 0.3, ease: "power2.out" });
+      });
+    </script>
+  </body>
+</html>
