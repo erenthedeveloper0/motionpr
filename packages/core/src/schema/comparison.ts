@@ -144,7 +144,10 @@ export const scrollMetricsSchema = z.object({
   /** Final target position the engine was heading to. */
   target: z.number(),
   distance: z.number(),
-  /** Window time of the first movement, and time from it until the scroller settled. */
+  /**
+   * Window time of the first movement (the interaction, when one started it), and time from it
+   * until the scroller stayed within half a pixel of where it stopped.
+   */
   movementStart: z.number().nullable(),
   duration: z.number().nullable(),
   /** True when the scroller was still moving at the end of the window. */

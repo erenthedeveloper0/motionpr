@@ -164,7 +164,7 @@ known gap.
 | Web Animations API (`element.animate`)           | Animation                      | Verified, no setup                                                          |
 | GSAP · `@erenthedeveloper0/motionpr/gsap`        | Animation, timelines           | Verified with 3.15.1 (`>=3.12 <4`); ScrollTrigger: values where scroll went |
 | Anime.js · `@erenthedeveloper0/motionpr/animejs` | Animation, timelines, staggers | Verified with 4.5.0 (`>=4 <5`); v3 is not supported                         |
-| Lenis · `@erenthedeveloper0/motionpr/lenis`      | Scroll motion                  | Verified with 1.3.27 (`>=1.1 <2`)                                           |
+| Lenis · `@erenthedeveloper0/motionpr/lenis`      | Scroll motion                  | Verified with 1.3.30 (`>=1.1 <2`)                                           |
 | CSS scroll-driven animations                     | Animation                      | Metadata only                                                               |
 
 "Verified" means covered by automated tests against a real browser in this repository, in

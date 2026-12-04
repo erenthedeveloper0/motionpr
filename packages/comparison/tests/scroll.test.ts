@@ -14,7 +14,13 @@ import {
 
 const config = resolveConfig({ baseURL: "http://x", scenarios: [{ id: "x" }] }).comparison;
 
-/** Lenis-like lerp scroll from `from` to `to`, one sample per frame starting at `t0`. */
+/**
+ * Lenis-like lerp scroll from `from` to `to`, one sample per frame starting at `t0`. The first new
+ * position comes `restGap` ms (default: a frame) after the rest sample (the agent re-stamps that
+ * one to the window origin), and the scroll snaps to `to` once it is within `snapPx` (Lenis
+ * 1.3.27: about half a pixel; 1.3.28+: 0.05 px). With `missedFrames`, the page missed that many
+ * frames as the scroll began: the first step covers them too, and the samples go on a frame apart.
+ */
 function lerpScroll(
   to: number,
   {
@@ -22,20 +28,23 @@ function lerpScroll(
     lerp = 0.1,
     frame = 16.667,
     t0 = 0,
+    restGap = null as number | null,
+    snapPx = 0.5,
+    missedFrames = 0,
     overshoot = 0,
     source = "lenis" as "lenis" | "native",
   } = {},
 ): ScrollMotionRecord {
   const samples: ScrollMotionRecord["samples"] = [];
   let pos = from;
-  let t = t0;
+  let t = t0 - frame + (restGap ?? frame);
   const goal = to + overshoot;
-  samples.push(sample(t, pos, to));
+  samples.push(sample(t0, pos, to));
   for (let i = 0; i < 400; i++) {
     t += frame;
     const target = i < 30 ? goal : to;
-    pos += (target - pos) * lerp;
-    if (Math.abs(to - pos) < 0.5 && i >= 30) pos = to;
+    for (let k = 0; k <= (i === 0 ? missedFrames : 0); k++) pos += (target - pos) * lerp;
+    if (Math.abs(to - pos) < snapPx && i >= 30) pos = to;
     samples.push(sample(t, Math.round(pos * 1000) / 1000, to));
     if (pos === to) break;
   }
@@ -115,6 +124,91 @@ describe("compareScrollRecords", () => {
     const c = lerpScroll(1200, { t0: 23, frame: 16.9 });
     const [cmp] = compareScrollRecords([b], [c], config);
     expect(cmp!.status).toBe("unchanged");
+    expect(cmp!.changes).toEqual([]);
+  });
+
+  it("starts the curve a frame before the first new position, wherever the window origin fell before it", () => {
+    // Headless WebKit draws 30 frames a second; Lenis's damping then moves 18% per frame. The rest
+    // sample is re-stamped to the window origin, which the interaction or another animation can
+    // place anywhere before the first new position: the curve must not begin there.
+    const at30fps = { frame: 33.333, lerp: 0.181 };
+    const early = lerpScroll(1200, { ...at30fps, restGap: 1 });
+    const late = lerpScroll(1200, { ...at30fps, restGap: 32 });
+    const [cmp] = compareScrollRecords([early], [late], config);
+    expect(cmp!.curve!.maxDeviation).toBeLessThan(config.scroll.curveTolerance);
+    expect(cmp!.changes).toEqual([]);
+    // The duration still counts from the interaction.
+    expect(cmp!.candidate!.duration! - cmp!.baseline!.duration!).toBeCloseTo(31, 0);
+  });
+
+  it("compares easing from the first progress both captures observed when frames were missed as a scroll began", () => {
+    // CI on main (dc54a20), headless WebKit at 30 fps: the page missed a frame as a Lenis scroll
+    // began, so its first step covered two frames (33% of the distance instead of 18%), and two
+    // captures of one build compared as "Scroll easing changed: progress deviates up to 13% of
+    // the distance at 3% of the movement", a warning.
+    const at30fps = { frame: 33.333, lerp: 0.181 };
+    const onTime = lerpScroll(4800, at30fps);
+    const [one] = compareScrollRecords(
+      [onTime],
+      [lerpScroll(4800, { ...at30fps, missedFrames: 1 })],
+      config,
+    );
+    expect(one!.curve!.maxDeviation).toBeLessThan(0.01);
+    expect(one!.changes).toEqual([]);
+    // However many: the curve before the first observed position is not compared.
+    for (const missedFrames of [2, 4]) {
+      const [cmp] = compareScrollRecords(
+        [onTime],
+        [lerpScroll(4800, { ...at30fps, missedFrames })],
+        config,
+      );
+      expect(cmp!.curve!.maxDeviation).toBeLessThan(0.01);
+      expect(cmp!.changes.filter((c) => c.rule === "scroll-curve")).toEqual([]);
+    }
+  });
+
+  it("still finds a different easing when the scrolls' first steps differ", () => {
+    // Ease-out cubic against a linear scroll of the same distance and duration: the first steps
+    // differ (7% against 2.5%), and so does everything after them.
+    const frames = 40;
+    const scroll = (at: (x: number) => number): ScrollMotionRecord => ({
+      ...lerpScroll(1200),
+      samples: [
+        ...Array.from({ length: frames + 1 }, (_, i) =>
+          sample(i * 16.667, Math.round(1200 * at(i / frames)), 1200),
+        ),
+        sample(frames * 16.667 + 300, 1200, 1200),
+      ],
+    });
+    const [cmp] = compareScrollRecords(
+      [scroll((x) => 1 - (1 - x) ** 3)],
+      [scroll((x) => x)],
+      config,
+    );
+    expect(cmp!.changes.find((c) => c.rule === "scroll-curve")).toMatchObject({
+      severity: "warning",
+    });
+    expect(cmp!.curve!.maxDeviation).toBeGreaterThan(0.3);
+  });
+
+  it("still reports a scroll that begins later as taking longer to settle, not as new easing", () => {
+    const [cmp] = compareScrollRecords(
+      [lerpScroll(1200)],
+      [lerpScroll(1200, { restGap: 400 })],
+      config,
+    );
+    expect(cmp!.changes.map((c) => [c.kind, c.severity])).toEqual([["scroll-duration", "warning"]]);
+  });
+
+  it("settles where the scroller stays within half a pixel of its final position, not at its last sub-pixel step", () => {
+    // Lenis 1.3.28 snaps to the target within 0.05 px instead of half a pixel: the same scroll
+    // moved on for 22 frames by fractions of a pixel and read as "Scroll takes 1299ms → 1683ms
+    // to settle" and "Scroll easing changed" (a warning each) after a patch update.
+    const half = lerpScroll(1200);
+    const fine = lerpScroll(1200, { snapPx: 0.05 });
+    expect(fine.samples.length).toBeGreaterThan(half.samples.length + 20);
+    expect(scrollMetrics(fine, config).duration).toBe(scrollMetrics(half, config).duration);
+    const [cmp] = compareScrollRecords([half], [fine], config);
     expect(cmp!.changes).toEqual([]);
   });
 

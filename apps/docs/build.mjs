@@ -264,7 +264,7 @@ const ENGINES = [
     id: "lenis",
     label: "Lenis",
     dataset: "lenis-journal/scrolled",
-    status: "One line · scroll motion, recorded live · verified with Lenis 1.3.27",
+    status: "One line · scroll motion, recorded live · verified with Lenis 1.3.30",
     docs: "docs/integrations/lenis/",
     code: '```ts title="main.ts" {2,5}\nimport Lenis from "lenis";\nimport { motionprLenis } from "@erenthedeveloper0/motionpr/lenis";\n\nconst lenis = new Lenis({ autoRaf: true });\nmotionprLenis.attach(lenis);\n```',
   },

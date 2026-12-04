@@ -22,7 +22,7 @@ MotionPR code; they do not include GSAP, Anime.js or Lenis.
 | --------------------------- | -------------------------------------------------------------------- |
 | GSAP core and ScrollTrigger | GSAP Standard "No Charge" License, https://gsap.com/standard-license |
 | Anime.js 4.5.0              | MIT, Copyright (c) Julian Garnier                                    |
-| Lenis 1.3.27                | MIT, Copyright (c) darkroom.engineering                              |
+| Lenis 1.3.30                | MIT, Copyright (c) darkroom.engineering                              |
 | Geist, Geist Mono fonts     | SIL Open Font License 1.1, Copyright (c) Vercel                      |
 
 The demo's "Halcyon Studio" content is fictional.
@@ -32,7 +32,7 @@ The demo's "Halcyon Studio" content is fictional.
 | Component                                  | License                                                              |
 | ------------------------------------------ | -------------------------------------------------------------------- |
 | GSAP core, ScrollTrigger, Flip, CustomEase | GSAP Standard "No Charge" License, https://gsap.com/standard-license |
-| Lenis 1.3.27                               | MIT, Copyright (c) darkroom.engineering                              |
+| Lenis 1.3.30                               | MIT, Copyright (c) darkroom.engineering                              |
 | Anime.js 4.5.0                             | MIT, Copyright (c) Julian Garnier                                    |
 | Shiki (build time only)                    | MIT, Copyright (c) Pine Wu, Anthony Fu                               |
 | Geist, Geist Mono fonts                    | SIL Open Font License 1.1, Copyright (c) Vercel                      |

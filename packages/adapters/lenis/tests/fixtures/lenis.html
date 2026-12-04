@@ -41,7 +41,7 @@
       }
     </style>
     <script>
-      // ?lerp=, ?raf=external|auto, ?attach=0, ?orientation=horizontal, ?stop=1
+      // ?lerp=, ?raf=external|ticker|auto, ?attach=0, ?orientation=horizontal, ?stop=1, ?jank=<ms>
       window.params = new URLSearchParams(location.search);
       if (params.get("orientation") === "horizontal")
         document.documentElement.classList.add("horizontal");
@@ -55,9 +55,10 @@
     <script src="lenis.min.js"></script>
     <script src="adapter.js"></script>
     <script>
-      // raf=external: the app drives lenis.raf(); raf=none: nobody does (proves MotionPR never does).
+      // raf=external: the app drives lenis.raf(); raf=ticker: with the clock read in its frame
+      // callback, as GSAP's ticker does; raf=none: nobody does (proves MotionPR never does).
       const rafMode = params.get("raf") ?? "auto";
-      const external = rafMode === "external";
+      const external = rafMode === "external" || rafMode === "ticker";
       const lerp = params.has("lerp") ? Number(params.get("lerp")) : 0.1;
       const lenis = new Lenis({
         autoRaf: rafMode === "auto",
@@ -72,7 +73,7 @@
       if (external) {
         const loop = (time) => {
           window.rafCalls++;
-          lenis.raf(time);
+          lenis.raf(rafMode === "ticker" ? performance.now() : time);
           requestAnimationFrame(loop);
         };
         requestAnimationFrame(loop);
@@ -88,6 +89,17 @@
         window.handle2 = MotionprLenis.motionprLenis.attach(lenis);
       }
       if (params.get("stop") === "1") lenis.stop();
+      // jank=<ms>: the main thread stays busy that long after every scrollTo(), so the page misses
+      // the frames just as the scroll begins (what a loaded CI machine does now and then).
+      const jank = Number(params.get("jank") ?? 0);
+      if (jank > 0) {
+        const scrollTo = lenis.scrollTo.bind(lenis);
+        lenis.scrollTo = (...args) => {
+          scrollTo(...args);
+          const end = performance.now() + jank;
+          while (performance.now() < end);
+        };
+      }
       new IntersectionObserver(
         (entries) => {
           for (const e of entries) if (e.isIntersecting) e.target.classList.add("in-view");

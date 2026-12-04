@@ -17,7 +17,7 @@ description: Browsers, runtimes, engines and platforms MotionPR is tested with, 
 | CSS scroll-driven animations        | Metadata only                                      | Progress follows scroll                                                                                           |
 | GSAP                                | Verified with 3.15.1 (range `>=3.12 <4`)           | 25 browser tests per engine; ScrollTrigger: live progress, values sampled where the scroll went, positions        |
 | Anime.js                            | Verified with 4.5.0 (range `>=4 <5`)               | 24 browser tests per engine, unit tests; v3 is not supported                                                      |
-| Lenis                               | Verified with 1.3.27 (range `>=1.1 <2`)            | 17 browser tests per engine; scroll motion, never replayed                                                        |
+| Lenis                               | Verified with 1.3.30 (range `>=1.1 <2`)            | 17 browser tests per engine; scroll motion, never replayed                                                        |
 | Native scroll containers            | Verified in all three engines                      | 12 browser tests per engine: steps, page-driven scrolls, settling, comparison                                     |
 | Shadow DOM                          | Verified in all three engines                      | 12 browser tests per engine: open, closed, nested and declarative roots, containers, steps, ignore, comparison    |
 | Adapter protocol 2                  | Verified in all three engines                      | GSAP, Anime.js and Lenis pass the conformance suite; 25 browser tests per engine for the agent and the suite      |

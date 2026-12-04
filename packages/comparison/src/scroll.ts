@@ -12,12 +12,118 @@ import { finalizeChanges, magnitudeSeverity, type ChangeDraft } from "./severity
  * Scroll motion is compared through metrics derived from the rendered position over time, not
  * through animation rules: a scroller has no declared duration or easing, only a path. Times are
  * normalized to the movement itself, so a scroll that starts one frame later (browser scheduling)
- * does not register as a change; curves are compared in normalized progress (0..1 of distance).
+ * does not register as a change; curves are compared in normalized progress (0..1 of distance),
+ * from the first progress both scrolls were observed at (see curveDeviation).
  */
 export const CURVE_POINTS = 33;
 const MOVE_EPSILON = 0.01;
 /** Position changes below this (px) are not direction changes; filters sub-pixel jitter. */
 const DIRECTION_EPSILON = 0.5;
+/**
+ * A scroller has settled once it stays this close (px) to where it stopped. Engines approach
+ * their target ever more slowly and end with a snap whose distance is theirs to choose: Lenis
+ * snapped when the rounded positions matched up to 1.3.27 and snaps within 0.05 px since 1.3.28,
+ * so the same scroll moved on for ~23 frames (≈ 380 ms at `lerp: 0.1`) by fractions of a pixel
+ * and read as settling 384 ms later, with a different easing curve. The last half pixel is not
+ * visible movement at the capture's scale.
+ */
+export const SETTLE_DISTANCE_PX = 0.5;
+
+/** Median interval (ms) between consecutive samples from `from` to `to`; null for fewer than 2. */
+function frameInterval(samples: readonly ScrollSample[], from: number, to: number): number | null {
+  const dts: number[] = [];
+  for (let i = from + 1; i <= to; i++) dts.push(samples[i]!.time - samples[i - 1]!.time);
+  if (!dts.length) return null;
+  return dts.sort((a, b) => a - b)[Math.floor(dts.length / 2)]!;
+}
+
+/** Where a scroller's movement begins and ends in its samples; null when it did not move. */
+interface Movement {
+  /** The rest sample before the first move, the last sample that moved, the settled sample. */
+  first: number;
+  lastMoved: number;
+  last: number;
+  start: number;
+  end: number;
+  /** Rest sample's time (the interaction, when one started the scroll) and settled time. */
+  t0: number;
+  t1: number;
+  /** Where the progress curve begins and its length (ms). */
+  curveStart: number;
+  span: number;
+  moving: ScrollSample[];
+}
+
+function movement(s: readonly ScrollSample[]): Movement | null {
+  let first = -1;
+  let lastMoved = -1;
+  for (let i = 1; i < s.length; i++) {
+    if (Math.abs(s[i]!.animatedScroll - s[i - 1]!.animatedScroll) > MOVE_EPSILON) {
+      if (first === -1) first = i - 1;
+      lastMoved = i;
+    }
+  }
+  if (first === -1) return null;
+  const start = s[first]!.animatedScroll;
+  const end = s.at(-1)!.animatedScroll;
+  // The movement ends where the scroller came within SETTLE_DISTANCE_PX of its final position for
+  // good, not at its last sub-pixel step.
+  let last = lastMoved;
+  while (last > first + 1 && Math.abs(s[last - 1]!.animatedScroll - end) <= SETTLE_DISTANCE_PX)
+    last--;
+  const t0 = s[first]!.time;
+  const t1 = s[last]!.time;
+  // Where the curves begin. The rest sample before the first move is re-stamped to the window
+  // origin: 1/60 s before the first new position when the scroll opened the window (whatever the
+  // frame rate), earlier when the interaction or another animation did. An engine moves once per
+  // frame, so the curves begin a frame (the median interval while moving) before the first new
+  // position. The duration still counts from the origin, so a scroll that starts later takes
+  // longer.
+  const frame = frameInterval(s, first + 1, last);
+  const curveStart = frame === null ? t0 : s[first + 1]!.time - frame;
+  return {
+    first,
+    lastMoved,
+    last,
+    start,
+    end,
+    t0,
+    t1,
+    curveStart,
+    span: t1 - curveStart,
+    moving: s.slice(first, last + 1),
+  };
+}
+
+/**
+ * Normalized progress (0..1 of the distance) over normalized movement time (0..1): the rest
+ * position, then every observed one. Unlike the metrics' 33-point curve, every sample is kept, so
+ * where a curve reached a given progress is known between the points.
+ */
+type ProgressPath = { t: number; y: number }[];
+
+function progressPath(record: ScrollMotionRecord, config: ComparisonConfig): ProgressPath | null {
+  const m = movement(record.samples);
+  if (!m) return null;
+  const distance = m.end - m.start;
+  if (!(Math.abs(distance) > config.scroll.positionTolerancePx) || !(m.span > 0)) return null;
+  // The rest position sits at the curve's start, a frame before the first new position.
+  return m.moving.map((p, i) => ({
+    t: i === 0 ? 0 : (p.time - m.curveStart) / m.span,
+    y: (p.animatedScroll - m.start) / distance,
+  }));
+}
+
+/** Normalized time at which a path first reaches progress `q`; null when it never does. */
+function reached(path: ProgressPath, q: number): number | null {
+  if (path[0]!.y >= q) return path[0]!.t;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!;
+    const b = path[i]!;
+    if (b.y >= q) return a.t + ((q - a.y) * (b.t - a.t)) / (b.y - a.y);
+  }
+  return null;
+}
 
 const round = (n: number, digits = 3) => {
   const f = 10 ** digits;
@@ -123,22 +229,10 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
     curve: null,
     velocityCurve: null,
   };
-  let first = -1;
-  let last = -1;
-  for (let i = 1; i < s.length; i++) {
-    if (Math.abs(s[i]!.animatedScroll - s[i - 1]!.animatedScroll) > MOVE_EPSILON) {
-      if (first === -1) first = i - 1;
-      last = i;
-    }
-  }
-  if (first === -1) return empty;
-
-  const start = s[first]!.animatedScroll;
-  const end = s.at(-1)!.animatedScroll;
-  const t0 = s[first]!.time;
-  const t1 = s[last]!.time;
+  const m = movement(s);
+  if (!m) return empty;
+  const { first, lastMoved, last, start, end, t0, t1, curveStart, span, moving } = m;
   const duration = Math.max(0, t1 - t0);
-  const moving = s.slice(first, last + 1);
   // Velocities come from samples observed while moving. The rest sample before the first move is
   // re-stamped to the window origin, so how long the first move took is unknown: in headless
   // WebKit (30 fps) a whole frame's jump can sit 1 ms after it, which read as a peak twice the
@@ -149,7 +243,7 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
   for (const p of v) {
     if (Math.abs(p.v) > peak) {
       peak = Math.abs(p.v);
-      peakAt = duration > 0 ? (p.t - t0) / duration : 0;
+      peakAt = span > 0 ? (p.t - curveStart) / span : 0;
     }
   }
   const direction = Math.sign(end - start);
@@ -173,20 +267,26 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
     lagSum += lag;
     maxLag = Math.max(maxLag, lag);
   }
-  const lastV = v.at(-1)?.v ?? 0;
+  // Still moving when the window closed: judged on every step, the sub-pixel ones included.
+  const lastV =
+    (lastMoved === last ? v : velocities(s.slice(first + 1, lastMoved + 1))).at(-1)?.v ?? 0;
   const final = s.at(-1)!;
   const unsettled =
-    last === s.length - 1 &&
+    lastMoved === s.length - 1 &&
     (Math.abs(lastV) > config.scroll.settleVelocity ||
       Math.abs(final.targetScroll - final.animatedScroll) > config.scroll.positionTolerancePx);
 
   const distance = end - start;
   let curve: number[] | null = null;
   let velocityCurve: number[] | null = null;
-  if (Math.abs(distance) > config.scroll.positionTolerancePx && duration > 0) {
-    const pos = moving.map((p) => ({ t: (p.time - t0) / duration, y: p.animatedScroll }));
+  if (Math.abs(distance) > config.scroll.positionTolerancePx && span > 0) {
+    // The rest position sits at the curve's start, a frame before the first new position.
+    const pos = moving.map((p, i) => ({
+      t: i === 0 ? 0 : (p.time - curveStart) / span,
+      y: p.animatedScroll,
+    }));
     const vel = v.map((p) => ({
-      t: (p.t - t0) / duration,
+      t: (p.t - curveStart) / span,
       y: peak > 0 ? Math.abs(p.v) / peak : 0,
     }));
     curve = [];
@@ -218,26 +318,48 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
   };
 }
 
+/**
+ * How far two progress curves differ, compared from the first progress both captures observed,
+ * each over the rest of its own movement.
+ *
+ * Nothing is observed between a scroller's rest position and its first new one: before that the
+ * curve is a straight line from where the movement is assumed to begin. An engine's first step
+ * covers however long the page took to draw its next frame, so when the page misses a frame just
+ * as a scroll begins (a busy main thread, a loaded CI machine), the same scroll's first new
+ * position comes a frame or more later and that much further along: at 30 frames a second, one
+ * missed frame makes Lenis's first step 33% of the distance instead of 18%. Compared from the
+ * rest position, two captures of one build read as "progress deviates up to 13% of the distance
+ * at 3% of the movement" (headless WebKit in CI). From the larger of the two first steps on, both
+ * curves are observed and the same scroll follows the same path. A different easing differs
+ * after it too; a scroll that only moves faster or slower is reported by its duration and peak
+ * velocity.
+ */
 function curveDeviation(
-  a: readonly number[],
-  b: readonly number[],
+  a: ProgressPath,
+  b: ProgressPath,
 ): { maxDeviation: number; maxDeviationAt: number; meanDeviation: number } {
+  const observed = Math.max(a[1]!.y, b[1]!.y);
+  const fromA = reached(a, observed);
+  const fromB = reached(b, observed);
+  // A first step past where the other scroll ever got (an overshoot) leaves nothing in common.
+  const [sa, sb] = fromA === null || fromB === null ? [0, 0] : [fromA, fromB];
   let max = 0;
-  let at = 0;
+  let at = sa;
   let sum = 0;
-  const n = Math.min(a.length, b.length);
-  for (let i = 0; i < n; i++) {
-    const d = Math.abs(a[i]! - b[i]!);
+  for (let k = 0; k < CURVE_POINTS; k++) {
+    const u = k / (CURVE_POINTS - 1);
+    const x = sa + u * (1 - sa);
+    const d = Math.abs(interpolate(a, x) - interpolate(b, sb + u * (1 - sb)));
     sum += d;
     if (d > max) {
       max = d;
-      at = i / (n - 1);
+      at = x;
     }
   }
   return {
     maxDeviation: round(max, 4),
     maxDeviationAt: round(at, 4),
-    meanDeviation: round(sum / n, 4),
+    meanDeviation: round(sum / CURVE_POINTS, 4),
   };
 }
 
@@ -352,8 +474,10 @@ function scrollDrafts(
   }
 
   let curve: ScrollComparison["curve"] = null;
-  if (mb.curve && mc.curve) {
-    curve = curveDeviation(mb.curve, mc.curve);
+  const pb = mb.curve && progressPath(b, config);
+  const pc = mc.curve && progressPath(c, config);
+  if (pb && pc) {
+    curve = curveDeviation(pb, pc);
     if (curve.maxDeviation > sc.curveTolerance) {
       drafts.push({
         kind: "scroll-curve",
