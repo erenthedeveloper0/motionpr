@@ -185,6 +185,30 @@ describe("Lenis adapter: comparison", () => {
     expect(result.differences.filter((d) => d.category === "scroll")).toEqual([]);
   });
 
+  it("reads the same easing when the page misses the frames as the scroll begins", async () => {
+    // CI on main (dc54a20), headless WebKit: two captures of one build compared as "Scroll easing
+    // changed: progress deviates up to 13% of the distance at 3% of the movement". A frame missed
+    // as the scroll began made Lenis's first step cover two frames' worth of distance, and the
+    // curve, compared from the rest position, read that as a different start. Lenis is driven by
+    // a ticker that reads the clock in its frame callback, as the demo app drives it from GSAP's.
+    const a = await h.capture("/lenis.html?raf=ticker", scrollTo(1200));
+    const b = await h.capture("/lenis.html?raf=ticker&jank=40", scrollTo(1200));
+    const firstStep = (bundle: CaptureBundle) => {
+      const s = lenisTrack(checkpoint(bundle)).samples;
+      return s[1]!.animatedScroll / s.at(-1)!.animatedScroll;
+    };
+    // The missed frames are in the data: the first new position is further along.
+    expect(firstStep(b)).toBeGreaterThan(firstStep(a) + 0.05);
+    const result = await compareCaptures({
+      baseline: { bundle: a, dir: h.root },
+      candidate: { bundle: b, dir: h.root },
+      config: comparisonConfig(),
+    });
+    const scroll = result.differences.filter((d) => d.category === "scroll");
+    expect(scroll.filter((d) => d.title.includes("Scroll easing changed"))).toEqual([]);
+    expect(scroll.filter((d) => d.severity !== "info").map((d) => d.title)).toEqual([]);
+  });
+
   it("detects a slower lerp as a longer, differently shaped scroll", async () => {
     const a = await h.capture("/lenis.html", scrollTo(1200));
     const b = await h.capture("/lenis.html?lerp=0.05", scrollTo(1200));
