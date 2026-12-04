@@ -44,6 +44,12 @@ it (the last one before the motion, e.g. the click after a `scrollIntoView` and 
   many. So is a GSAP or Anime.js timeline they played in, unless one of its animations remains in
   the checkpoint (since `0.6.0-alpha`; before, it stayed as a record without
   children).
+- Engines date an animation to the last frame they drew, so one the interaction started can
+  begin a little before it: GSAP adds a tween at its timeline's playhead, which moves once a
+  frame, and Anime.js starts one at its engine's last tick. Only an animation that began more than
+  a 60 Hz frame (17 ms) before the last frame drawn before the interaction counts as earlier
+  (since `0.6.0-alpha`; before, 17 ms before the interaction itself, so when frames ran late, the
+  first tween of a stagger a click started could be left out).
 - A window longer than `capture.maxWindow` (5000 ms) is cut, with a `WINDOW_CAPPED` warning.
 - **Infinite** animations never block settling. One iteration is sampled and an
   `INFINITE_ANIMATIONS` note is added.

@@ -124,13 +124,18 @@ A record is emitted when the scroller moved in the window. Instant positioning (
 
 The chart above is the demo app's `lenis-journal` scenario, recorded by this adapter: the baseline
 scrolls with `lerp: 0.1`, the candidate with `lerp: 0.06`. For this capture MotionPR reported the
-settle time (_Scroll takes 1228ms → 2045ms to settle (+817ms)_, a warning), the lower peak velocity
-(_6.54 → 4.31 px/ms (-34%)_, info) and the option change (info). Scroll is recorded live, so these
+settle time (_Scroll takes 1232ms → 2045ms to settle (+813ms)_, a warning), the lower peak velocity
+(_4.01 → 2.68 px/ms (-33%)_, info) and the option change (info). Scroll is recorded live, so these
 numbers move by a few milliseconds between runs; the thresholds are built for that.
 
 Metrics are derived from `animatedScroll` over time and normalized to the movement, so a scroll
-that begins a frame later does not register. A scroll has settled once it stays within half a
-pixel of where it stopped: Lenis 1.3.28 and later snap to the target within 0.05 px instead of
+that begins a frame later does not register. Nothing is observed between a scroll's rest position
+and its first new one, and when the page misses frames just as a scroll begins (a busy CI
+machine), Lenis's first step covers them too: easing curves are compared from the first progress
+both captures observed, so the same scroll's easing reads the same however late its first frame
+came. (A stall of 100 ms or more also hides the scroll's fastest steps, and its peak velocity and
+settle time can then differ.) A scroll has settled once it stays within half a pixel of where it
+stopped: Lenis 1.3.28 and later snap to the target within 0.05 px instead of
 half a pixel, and the scroll's last half pixel (about 23 frames at `lerp: 0.1`) is not counted.
 The metrics and their thresholds:
 

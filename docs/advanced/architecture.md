@@ -60,8 +60,10 @@ unless `allowCrossBrowser` is set, in which case `ENGINE_DEPENDENT_CHANGES` are 
 3. **Windows.** Each checkpoint closes a window that opened at the previous checkpoint. The
    window origin is the first motion after the first interaction: the earliest animation start
    or the first frame of scroll movement. Motion that began before the interaction belongs to
-   the previous state and is excluded (with a diagnostic). An animation created after the
-   interaction but finished at once (`animate(…).finish()`) keeps its timing without a start.
+   the previous state and is excluded (with a diagnostic); engines date new animations to their
+   last frame, so that is measured from the last frame drawn before the interaction. An
+   animation created after the interaction but finished at once (`animate(…).finish()`) keeps
+   its timing without a start.
 4. **Settling.** A checkpoint waits until no finite animation runs, no smooth scroll is
    advancing, and nothing new started for `capture.settleTime`. Scroll counts as still when its
    drift over the still period stays below the threshold, not each frame's step (Firefox scrolls
