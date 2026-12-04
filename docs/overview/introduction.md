@@ -61,4 +61,6 @@ baseline ([Browser support](../browsers/support.md)). The full list of limitatio
 - [How it works](how-it-works.md): capture, analyze, compare, inspect, report.
 - [Getting started](../getting-started/requirements.md): a reviewed motion change in about ten
   minutes.
+- [Example projects](../getting-started/examples.md): plain HTML, React with GSAP, and Astro
+  with Lenis, ready to run.
 - [Interactive demo](https://erenthedeveloper0.github.io/motionpr/demo/): the demo app's real baseline and candidate.
