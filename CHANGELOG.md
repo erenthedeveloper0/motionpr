@@ -5,6 +5,58 @@ workspace packages it bundles are versioned with it. Format:
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). MotionPR is an alpha: until `1.0`, any
 prerelease may change the capture format or the API, and every such change is listed here.
 
+## [0.6.0-alpha] — 2026-12-04
+
+Three example projects show MotionPR set up the way a project uses it, each with scenarios, a
+baseline captured in CI and a change to try: plain HTML, React with GSAP, and Astro with Lenis
+(roadmap: example projects). A workflow runs them against their baselines with the MotionPR built
+from the same commit, and the integration tests run them in Chromium, Firefox and WebKit. Writing
+them turned up two capture bugs, both fixed: a timeline that played before the interaction stayed
+in the checkpoint as an empty record, and a GSAP timeline emptied by `revert()` was reported.
+Capture schema, comparison schema and adapter protocol are unchanged, and 0.5 captures read
+unchanged; a 0.5 baseline that holds one of those timelines reports it once as removed (a warning)
+until the baseline is approved again.
+
+### Added
+
+- **Example projects** in [`examples/`](examples/), each a standalone npm project on the
+  published package:
+  - [plain-html](examples/plain-html/): one page and a dependency-free static server; CSS
+    transitions (a menu panel that opens and closes, a hover), CSS animations with a stagger and
+    Web Animations (checklist rows), with no adapter.
+  - [react-gsap](examples/react-gsap/): React 19 with `useGSAP` and Vite, captured from the
+    production build; a named timeline with labels, a staggered reveal and a drawer, through the
+    GSAP adapter.
+  - [astro-lenis](examples/astro-lenis/): Astro 7 with Lenis; an anchor link and a mouse-wheel
+    scroll that settle before the checkpoint, and scroll-revealed transitions, through the Lenis
+    adapter.
+
+  Each README walks through approving a local baseline, the change to try and what MotionPR
+  reports for it.
+- **The Examples workflow** (`.github/workflows/examples.yml`): for each example,
+  `motionpr install --with-deps` and `motionpr run --ci` against the committed baseline, as a
+  project's own workflow runs, with the capture and the report uploaded as artifacts. Read-only
+  token, SHA-pinned actions, nothing published. The committed baselines are captures from it.
+- `pnpm examples:accept <dir>` approves the examples' baselines from the workflow's artifacts and
+  refuses captures that were not made on Linux in CI by the checkout's MotionPR version;
+  `pnpm version:set` keeps the examples' `^version` range on the release.
+- Integration tests that run each example in Chromium, Firefox and WebKit (two runs of one build
+  agree; the change each README suggests is found), and unit tests that keep the examples
+  standalone, their configs valid, their READMEs accurate and every example in the workflow.
+- A documentation page, [Example projects](docs/getting-started/examples.md).
+
+### Fixed
+
+- **A timeline that played before the interaction stayed in the checkpoint.** Animations that
+  start before a checkpoint's first interaction belong to the previous state and are left out
+  (`PRE_TRIGGER_ANIMATIONS`), but the GSAP or Anime.js timeline they played in was kept, without
+  children: a load-time intro appeared, empty, in every later checkpoint of the scenario. Such a
+  timeline is now left out too, unless an animation of it remains in the checkpoint.
+- **GSAP: a timeline emptied by `revert()` was reported** as a 0 ms timeline. `useGSAP` reverts its
+  context when React unmounts a component, and React's StrictMode mounts every component twice in
+  development, so each timeline appeared twice, once empty, with names numbered `#2`. A timeline
+  with nothing to play is no longer reported, like a zero-duration tween.
+
 ## [0.5.0-alpha] — 2026-11-22
 
 Motion inside shadow roots is recorded, identified through each component's host and compared
@@ -533,6 +585,7 @@ published or tagged, so this release collects their work and the version starts 
 - Filled values are never written to captures or reports; inputs are masked in screenshots; query
   values in recorded URLs are redacted by default. MotionPR sends no telemetry.
 
+[0.6.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.6.0-alpha
 [0.5.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.5.0-alpha
 [0.4.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.3.0-alpha

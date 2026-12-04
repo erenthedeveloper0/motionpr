@@ -1,0 +1,64 @@
+# The example projects (examples/) run like a user's project runs MotionPR in CI: install the
+# browser, capture every scenario and compare with the baseline committed in the example. They run
+# the CLI built from this checkout (the workspace links it), so a change to MotionPR that moves an
+# example's motion fails here. Read-only token, no secrets, and nothing here publishes anything.
+#
+# The committed baselines come from this job: each run uploads its capture, and
+# `pnpm examples:accept <artifacts>` approves them (see CONTRIBUTING.md).
+name: Examples
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: examples-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  example:
+    name: example ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [plain-html, react-gsap, astro-lenis]
+    defaults:
+      run:
+        working-directory: examples/${{ matrix.example }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The CLI the examples run: agent bundle, report viewer and the package itself.
+      - run: pnpm build
+        working-directory: .
+      # What each example's README tells its users to run.
+      - run: pnpm exec motionpr install --with-deps
+      - run: pnpm exec motionpr run --ci
+      - name: Upload capture
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: example-${{ matrix.example }}-capture
+          path: examples/${{ matrix.example }}/.motionpr/captures
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Upload report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: example-${{ matrix.example }}-report
+          path: examples/${{ matrix.example }}/.motionpr/report
+          retention-days: 7
+          if-no-files-found: ignore

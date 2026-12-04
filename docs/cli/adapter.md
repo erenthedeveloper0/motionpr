@@ -79,7 +79,7 @@ tween(el, {
 ### Output and exit codes
 
 ```text
-◐ motionpr 0.5.0-alpha  ·  adapter check
+◐ motionpr 0.6.0-alpha  ·  adapter check
 
   my-engine  protocol 2 · engine 2.3.0 (tested >=2.0.0 <3.0.0)
   Chromium 158.0.8127.18 · test/motion.html

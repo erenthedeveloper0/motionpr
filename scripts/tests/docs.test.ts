@@ -51,6 +51,14 @@ const ROOT_DOCS = [
   "CONTRIBUTORS.md",
 ];
 
+/** The example projects' READMEs (examples/), which users read on GitHub like the root docs. */
+const EXAMPLE_DOCS = [
+  "examples/README.md",
+  ...readdirSync(join(root, "examples"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => `examples/${entry.name}/README.md`),
+];
+
 describe("docs", () => {
   it("documents every export of the public package", () => {
     const names = exportedNames(read("packages/cli/src/index.ts"));
@@ -81,7 +89,9 @@ describe("docs", () => {
   });
 
   it("has no broken relative links", () => {
-    const files = [...markdownFiles("docs"), ...ROOT_DOCS].filter((f) => existsSync(join(root, f)));
+    const files = [...markdownFiles("docs"), ...ROOT_DOCS, ...EXAMPLE_DOCS].filter((f) =>
+      existsSync(join(root, f)),
+    );
     const broken: string[] = [];
     for (const file of files) {
       for (const m of read(file).matchAll(/\]\((?!https?:|mailto:|#)([^)\s]+?)(#[^)]*)?\)/g)) {
@@ -222,7 +232,7 @@ describe("docs", () => {
 describe("versions", () => {
   it("keeps every package and MOTIONPR_VERSION on the public package's version", () => {
     const version = (JSON.parse(read("packages/cli/package.json")) as { version: string }).version;
-    expect(version).toBe("0.5.0-alpha");
+    expect(version).toBe("0.6.0-alpha");
     for (const dir of [
       "core",
       "capture",
@@ -310,7 +320,9 @@ describe("package identity", () => {
     expect(Object.keys(pkg.bin)).toEqual(["motionpr"]);
     // Manual publishing: provenance can only be generated in CI, so it must not be requested.
     expect(pkg.publishConfig).toEqual({ access: "public" });
-    const files = [...markdownFiles("docs"), ...ROOT_DOCS].filter((f) => existsSync(join(root, f)));
+    const files = [...markdownFiles("docs"), ...ROOT_DOCS, ...EXAMPLE_DOCS].filter((f) =>
+      existsSync(join(root, f)),
+    );
     for (const file of files) {
       const text = read(file);
       expect(text, file).not.toMatch(

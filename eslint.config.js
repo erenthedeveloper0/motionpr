@@ -18,6 +18,7 @@ export default tseslint.config(
       "apps/docs/public/**",
       "fixtures/demo-app/dist/**",
       "**/.motionpr/**",
+      "**/.astro/**",
     ],
   },
   js.configs.recommended,

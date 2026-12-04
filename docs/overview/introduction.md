@@ -49,7 +49,7 @@ measured. See [Motion comparison](../features/motion-comparison.md).
 
 ## Status
 
-MotionPR is in **alpha** (`0.5.0-alpha`). It is published on npm's `alpha` dist-tag for
+MotionPR is in **alpha** (`0.6.0-alpha`). It is published on npm's `alpha` dist-tag for
 feedback. The capture format can still change between minor versions, and older captures are
 migrated when they are read. It captures with Chromium, Firefox and WebKit, each against its own
 baseline ([Browser support](../browsers/support.md)). The full list of limitations is in
@@ -61,4 +61,6 @@ baseline ([Browser support](../browsers/support.md)). The full list of limitatio
 - [How it works](how-it-works.md): capture, analyze, compare, inspect, report.
 - [Getting started](../getting-started/requirements.md): a reviewed motion change in about ten
   minutes.
+- [Example projects](../getting-started/examples.md): plain HTML, React with GSAP, and Astro
+  with Lenis, ready to run.
 - [Interactive demo](https://erenthedeveloper0.github.io/motionpr/demo/): the demo app's real baseline and candidate.

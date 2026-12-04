@@ -47,6 +47,9 @@ The capture's engine decides which baseline it becomes, so approving a Firefox c
 updates `.motionpr/baseline/firefox/` and nothing else. With a matrix of engines, approve each
 engine's capture from its own artifact.
 
+The [example projects](../getting-started/examples.md) keep their baselines this way: each
+example's CI job uploads its capture, and the baselines in the repository are those captures.
+
 The comparison warns (`PLATFORM_DIFFERS`, `BROWSER_VERSION_DIFFERS`) whenever baseline and
 candidate come from different platforms or browser builds, so a mismatch never goes unnoticed.
 The alternative that avoids the question entirely is

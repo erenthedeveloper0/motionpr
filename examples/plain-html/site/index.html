@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbit · MotionPR plain HTML example</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="logo" href="/">Orbit</a>
+      <button
+        class="menu-button"
+        type="button"
+        data-testid="menu-toggle"
+        aria-controls="menu"
+        aria-expanded="false"
+      >
+        Menu
+      </button>
+    </header>
+
+    <main>
+      <section class="hero" data-testid="hero">
+        <p class="eyebrow">Week 49</p>
+        <h1>Three projects, one launch.</h1>
+      </section>
+
+      <section class="cards" aria-label="Projects">
+        <article class="card" data-testid="card-1" style="--i: 0">
+          <span class="tag">Design</span>
+          <h2>Pricing page</h2>
+          <p>Final comps are in review.</p>
+          <div class="meter"><span style="width: 80%"></span></div>
+        </article>
+        <article class="card" data-testid="card-2" style="--i: 1">
+          <span class="tag">Build</span>
+          <h2>Checkout</h2>
+          <p>Two tasks left before QA.</p>
+          <div class="meter"><span style="width: 55%"></span></div>
+        </article>
+        <article class="card" data-testid="card-3" style="--i: 2">
+          <span class="tag">Launch</span>
+          <h2>Announcement</h2>
+          <p>Draft due on Thursday.</p>
+          <div class="meter"><span style="width: 20%"></span></div>
+        </article>
+      </section>
+
+      <section class="tasks">
+        <div class="tasks-head">
+          <h2>Launch checklist</h2>
+          <button class="button" type="button" data-testid="show-tasks" aria-expanded="false">
+            Show tasks
+          </button>
+        </div>
+        <ul class="task-list" data-testid="task-list" hidden>
+          <li data-testid="task-1">Freeze the pricing copy</li>
+          <li data-testid="task-2">Run the checkout QA pass</li>
+          <li data-testid="task-3">Record the product video</li>
+          <li data-testid="task-4">Schedule the newsletter</li>
+          <li data-testid="task-5">Publish the changelog</li>
+        </ul>
+      </section>
+    </main>
+
+    <div class="backdrop" data-testid="menu-backdrop" aria-hidden="true"></div>
+    <nav class="panel" id="menu" data-testid="menu-panel" aria-label="Main" inert>
+      <p class="panel-title">Workspace</p>
+      <a href="#">Projects</a>
+      <a href="#">Calendar</a>
+      <a href="#">People</a>
+      <a href="#">Settings</a>
+    </nav>
+  </body>
+</html>

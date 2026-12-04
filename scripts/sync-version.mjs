@@ -1,10 +1,10 @@
 // Keeps every workspace package and packages/core/src/version.ts on the version of the public
-// package (packages/cli/package.json).
+// package (packages/cli/package.json), and the example projects on a range that includes it.
 //
 //   node scripts/sync-version.mjs 0.1.0-alpha.1   set the version everywhere
 //   node scripts/sync-version.mjs                 copy packages/cli's version everywhere
 //   node scripts/sync-version.mjs --check         exit 1 when anything is out of sync
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -45,6 +45,21 @@ for (const dir of packages) {
   console.log(`${dir}: ${json.version} → ${version}`);
   if (!check)
     await writeFile(file, text.replace(`"version": "${json.version}"`, `"version": "${version}"`));
+}
+// The example projects depend on the published package by range, so each one installs with npm
+// outside the repository; in the workspace the range resolves to packages/cli (linked).
+const PACKAGE = "@erenthedeveloper0/motionpr";
+for (const entry of await readdir(`${root}examples`, { withFileTypes: true })) {
+  if (!entry.isDirectory()) continue;
+  const file = `${root}examples/${entry.name}/package.json`;
+  const text = await readFile(file, "utf8");
+  const json = JSON.parse(text);
+  const range = json.devDependencies?.[PACKAGE] ?? json.dependencies?.[PACKAGE];
+  if (range === undefined || range === `^${version}`) continue;
+  drift++;
+  console.log(`examples/${entry.name}: ${PACKAGE} ${range} → ^${version}`);
+  if (!check)
+    await writeFile(file, text.replace(`"${PACKAGE}": "${range}"`, `"${PACKAGE}": "^${version}"`));
 }
 const versionFile = `${root}packages/core/src/version.ts`;
 const source = await readFile(versionFile, "utf8");

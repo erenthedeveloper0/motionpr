@@ -53,6 +53,33 @@ pnpm pack:check --install       # what ships to npm, installed into a clean proj
 | `pnpm bench`                      | Performance measurements of comparison and report building                                                                                                                     |
 | `pnpm dev:docs`                   | Builds and serves the website on `http://localhost:4321/motionpr/`                                                                                                             |
 
+## Example projects
+
+[`examples/`](examples/README.md) holds projects that users copy out of the repository, so each
+one depends on the published package by range (`"@erenthedeveloper0/motionpr": "^<version>"`)
+rather than `workspace:*`. Inside the workspace pnpm resolves that range to `packages/cli` and
+links it (`linkWorkspacePackages`), so the examples always run the code in your checkout (after
+`pnpm build`); `pnpm version:set` moves the range with each release.
+
+- `pnpm test` keeps them standalone (exact third-party versions, nothing only the workspace can
+  resolve), validates their configs and checks that each README shows the change the integration
+  tests make; `pnpm test:integration` runs each one in the engine under test: two runs of one
+  build agree, and the README's change is found.
+- [The Examples workflow](.github/workflows/examples.yml) compares each example with its committed
+  baseline on Linux. When a change alters what an example records on purpose, approve new
+  baselines from that workflow's artifacts, never from your machine (text renders differently on
+  every platform):
+
+  ```bash
+  gh run download <run-id> --pattern 'example-*-capture' --dir .tmp/example-captures
+  pnpm examples:accept .tmp/example-captures
+  git add examples/*/.motionpr/baseline
+  ```
+
+  Without `gh`, download the `example-<name>-capture` artifacts from the run's page and unzip
+  each into a folder of that name. `examples:accept` refuses captures that were not made on Linux
+  in CI by your checkout's MotionPR version, and approves nothing unless every example has one.
+
 ## The conventions
 
 These are not style preferences. A pull request that breaks one needs an argument in its

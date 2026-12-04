@@ -103,6 +103,13 @@
       const $ = (s) => document.querySelector(`[data-testid=${s}]`);
       const on = (id, fn) => $(id).addEventListener("click", fn);
 
+      // ?intro: a timeline that plays on load, before any interaction.
+      if (new URLSearchParams(location.search).has("intro")) {
+        const intro = timeline({ defaults: { duration: 200, ease: "outQuad" } });
+        intro.add($("tl-c"), { translateX: [0, 40] });
+        motion.track(intro, "load-tl");
+      }
+
       on("basic", () => {
         track($("box"), {
           translateX: [0, 200],

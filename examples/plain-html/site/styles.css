@@ -1,0 +1,265 @@
+/* Orbit: one stylesheet, no build step. The motion lives in the custom properties below and in
+   app.js; change one of them and run `npx motionpr run` to see MotionPR report it. */
+:root {
+  --ink: #17161f;
+  --muted: #5f5c70;
+  --line: #e6e3ef;
+  --paper: #f6f5fa;
+  --card: #ffffff;
+  --accent: #6c4ae0;
+  --accent-soft: #ede8ff;
+
+  --rise-duration: 560ms;
+  --rise-stagger: 90ms;
+  --panel-duration: 320ms;
+  --panel-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --hover-duration: 200ms;
+
+  color-scheme: light;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 40px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+
+.logo {
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.menu-button,
+.button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px 40px 48px;
+}
+
+.hero {
+  animation: fade-down 480ms ease-out backwards;
+}
+
+.eyebrow {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  margin-top: 6px;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  animation: rise var(--rise-duration) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i) * var(--rise-stagger));
+  transition:
+    transform var(--hover-duration) ease,
+    box-shadow var(--hover-duration) ease;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 28px rgb(23 22 31 / 0.1);
+}
+
+.card h2 {
+  margin-top: 14px;
+  font-size: 18px;
+}
+
+.card p {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.tag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.meter {
+  height: 6px;
+  margin-top: 18px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.tasks {
+  margin-top: 22px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.tasks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tasks h2 {
+  font-size: 18px;
+}
+
+.task-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-list li {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(23 22 31 / 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms linear;
+}
+
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 300px;
+  padding: 28px;
+  background: var(--card);
+  box-shadow: -16px 0 40px rgb(23 22 31 / 0.12);
+  /* Far enough out that the shadow does not show while the panel is closed. */
+  transform: translateX(calc(100% + 64px));
+  transition: transform var(--panel-duration) var(--panel-ease);
+}
+
+.panel-title {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.panel a {
+  padding: 10px 0;
+  color: var(--ink);
+  font-size: 17px;
+  text-decoration: none;
+}
+
+.menu-open .backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.menu-open .panel {
+  transform: none;
+}
+
+@keyframes fade-down {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

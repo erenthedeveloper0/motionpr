@@ -35,6 +35,11 @@ them must become ready.
 - Servers are stopped when MotionPR finishes, fails or is interrupted: the whole process tree gets
   SIGTERM, then SIGKILL after 5 s.
 - `--no-web-server` skips starting servers for one run.
+- The command has to keep running until MotionPR stops it. One that hands the server to a background
+  process and exits fails with the server's last output. Astro 7 does this for `astro dev` and
+  `astro preview` when it detects an AI coding agent in the environment; `--ignore-lock` keeps
+  them in the foreground, as in the
+  [Astro example](https://github.com/erenthedeveloper0/motionpr/tree/main/examples/astro-lenis).
 
 ## Production builds
 
@@ -48,3 +53,7 @@ webServer: {
   timeout: 180_000,
 },
 ```
+
+The server inherits MotionPR's environment, `NODE_ENV` included, and a build reads it: when it is
+set to anything but `production` (test runners such as Vitest set `NODE_ENV=test`), Vite bundles
+React's development build. Unset it, or pass `env: { NODE_ENV: "production" }`.

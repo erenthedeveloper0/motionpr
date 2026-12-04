@@ -1098,6 +1098,15 @@ export function installAgent(win: Window & typeof globalThis): void {
         });
         for (const r of before) records.splice(records.indexOf(r), 1);
       }
+      // So do the timelines they played in: a timeline that started before the interaction and
+      // has no animation left in this checkpoint is an empty shell of the previous state (a
+      // load-time intro would otherwise show up, childless, in every later checkpoint).
+      const linked = new Set(records.map((r) => r.parent).filter((p) => p !== null));
+      for (let i = timelines.length - 1; i >= 0; i--) {
+        const tl = timelines[i]!;
+        if (linked.has(tl.uid) || tl.startTime === null) continue;
+        if (tl.startTime < trigger.time - 17) timelines.splice(i, 1);
+      }
     }
     // Earliest start of any record's interval (for reversed playback that is not its local zero).
     const starts = records

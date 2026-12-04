@@ -39,6 +39,7 @@ schema sources.
 | `packages/cli`                           | The `motionpr` CLI and the public entry points                                                                                       | **`@erenthedeveloper0/motionpr`**       |
 | `apps/docs`                              | The website: landing page, documentation, interactive demo, playground                                                               | no                                      |
 | `fixtures/demo-app`                      | The demo app with baseline and candidate variants                                                                                    | inside the package, for `motionpr demo` |
+| `examples/*`                             | Runnable example projects (plain HTML, React with GSAP, Astro with Lenis) with baselines from CI                                     | no                                      |
 
 ## Invariants
 

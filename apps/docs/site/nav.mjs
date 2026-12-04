@@ -20,6 +20,7 @@ export const NAV = [
       ["getting-started/first-capture.md", "First capture"],
       ["getting-started/first-comparison.md", "First comparison"],
       ["getting-started/first-report.md", "Your first report"],
+      ["getting-started/examples.md", "Example projects"],
     ],
   },
   {
