@@ -46,6 +46,11 @@ timelines reports it once as removed (a warning) until the baseline is approved 
   standalone, their configs valid, their READMEs accurate and every example in the workflow.
 - A documentation page, [Example projects](docs/getting-started/examples.md).
 
+### Changed
+
+- The Lenis adapter is verified with Lenis 1.3.30 (supported range `>=1.1 <2`, unchanged); the
+  demo app and the Astro + Lenis example use it.
+
 ### Fixed
 
 - **A timeline that played before the interaction stayed in the checkpoint.** Animations that

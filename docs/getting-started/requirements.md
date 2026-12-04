@@ -25,7 +25,7 @@ Animations installs nothing extra.
 | -------- | --------------- | ------------- | ------------------------------------- |
 | GSAP     | `>=3.12 <4`     | 3.15.1        | `@erenthedeveloper0/motionpr/gsap`    |
 | Anime.js | `>=4 <5`        | 4.5.0         | `@erenthedeveloper0/motionpr/animejs` |
-| Lenis    | `>=1.1 <2`      | 1.3.27        | `@erenthedeveloper0/motionpr/lenis`   |
+| Lenis    | `>=1.1 <2`      | 1.3.30        | `@erenthedeveloper0/motionpr/lenis`   |
 
 "Verified" means covered by automated tests against a real browser in this repository. Versions
 inside the range but other than the verified one are expected to work; versions outside it are

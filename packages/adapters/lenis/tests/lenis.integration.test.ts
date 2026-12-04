@@ -89,7 +89,7 @@ describe("Lenis adapter: recording (real Lenis 1.3)", () => {
     );
     expect(bundle.scenarios[0]!.adapters[0]).toMatchObject({
       id: "lenis",
-      engineVersion: "1.3.27",
+      engineVersion: "1.3.30",
       versionStatus: "supported",
       status: "active",
     });
