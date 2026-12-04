@@ -109,7 +109,7 @@ you can see which override applies.
 | `scroll-removed`   | critical (info if the scroller did not move)              | A scroller recorded in the baseline is missing                                                    |
 | `scroll-added`     | warning (info if it did not move)                         | A new scroller moved                                                                              |
 | `scroll-position`  | warning ≥ `warnPositionPx`, else info                     | Start, end or target position                                                                     |
-| `scroll-duration`  | warning above both duration thresholds, else info         | Time from first movement to settling                                                              |
+| `scroll-duration`  | warning above both duration thresholds, else info         | Time from the interaction until the scroller stays within half a pixel of where it stopped        |
 | `scroll-curve`     | warning ≥ `warnCurveDeviation`, else info                 | Normalized progress curve, scroll-linked progress at the same position, engine and option changes |
 | `scroll-velocity`  | warning above 2 × `velocityTolerance`, else info          | Peak velocity, smooth-scroll lag                                                                  |
 | `scroll-overshoot` | warning when overshoot appears or disappears              | Travel past the final position                                                                    |

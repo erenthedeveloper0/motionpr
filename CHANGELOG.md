@@ -12,10 +12,11 @@ baseline captured in CI and a change to try: plain HTML, React with GSAP, and As
 (roadmap: example projects). A workflow runs them against their baselines with the MotionPR built
 from the same commit, and the integration tests run them in Chromium, Firefox and WebKit. Writing
 them turned up two capture bugs, both fixed: a timeline that played before the interaction stayed
-in the checkpoint as an empty record, and a GSAP timeline emptied by `revert()` was reported.
-Capture schema, comparison schema and adapter protocol are unchanged, and 0.5 captures read
-unchanged; a 0.5 baseline that holds one of those timelines reports it once as removed (a warning)
-until the baseline is approved again.
+in the checkpoint as an empty record, and a GSAP timeline emptied by `revert()` was reported. Two
+scroll comparison fixes keep the same scroll reading the same: from run to run in headless WebKit,
+and across Lenis 1.3.28's finer snap to the target. Capture schema, comparison schema and adapter
+protocol are unchanged, and 0.5 captures read unchanged; a 0.5 baseline that holds one of those
+timelines reports it once as removed (a warning) until the baseline is approved again.
 
 ### Added
 
@@ -56,6 +57,18 @@ until the baseline is approved again.
   context when React unmounts a component, and React's StrictMode mounts every component twice in
   development, so each timeline appeared twice, once empty, with names numbered `#2`. A timeline
   with nothing to play is no longer reported, like a zero-duration tween.
+- **The same scroll's easing differed between runs.** A scroll's easing curve began at the
+  interaction, which falls anywhere in the frame before the scroll's first new position, so the
+  curve began up to a frame earlier or later from run to run. At the steep start of a Lenis scroll
+  in headless WebKit (30 frames a second) two runs of one build read as _Scroll easing changed:
+  progress deviates up to 13% of the distance at 3% of the movement_, a warning. The curve now
+  begins a frame before the first new position. The settle time still counts from the
+  interaction, so a scroll that begins later still takes longer.
+- **A scroll settled at its last sub-pixel step.** Lenis 1.3.28 snaps to its target within 0.05 px
+  instead of half a pixel, so the same scroll moved on for about 23 frames by fractions of a pixel
+  and read as _Scroll takes 1299ms → 1683ms to settle (+384ms)_ and as a changed easing, both
+  warnings, after a patch update of Lenis. A scroll has now settled once it stays within half a
+  pixel of where it stopped.
 
 ## [0.5.0-alpha] — 2026-11-22
 

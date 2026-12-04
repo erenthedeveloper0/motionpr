@@ -129,7 +129,10 @@ settle time (_Scroll takes 1228ms → 2045ms to settle (+817ms)_, a warning), th
 numbers move by a few milliseconds between runs; the thresholds are built for that.
 
 Metrics are derived from `animatedScroll` over time and normalized to the movement, so a scroll
-that begins a frame later does not register:
+that begins a frame later does not register. A scroll has settled once it stays within half a
+pixel of where it stopped: Lenis 1.3.28 and later snap to the target within 0.05 px instead of
+half a pixel, and the scroll's last half pixel (about 23 frames at `lerp: 0.1`) is not counted.
+The metrics and their thresholds:
 
 | Metric                                              | Rule               | Default threshold                                 |
 | --------------------------------------------------- | ------------------ | ------------------------------------------------- |
