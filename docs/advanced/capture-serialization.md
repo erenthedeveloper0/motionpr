@@ -15,7 +15,7 @@ and screenshots, `assets/<sha256 prefix>.png`). The JSON is validated with the s
 CaptureBundle
 ├─ environment                browser { name, version, headless, channel, userAgent }, platform,
 │                              arch, osRelease, node, playwright, ci, capabilities
-├─ settings, configHash
+├─ settings, configHash, selection?  (the --scenario / --viewport filters of a partial capture)
 ├─ assets: { "<id>.png": { file: "assets/<id>.png", width, height, bytes } }
 └─ scenarios[]: ScenarioResult
    ├─ adapters[]: AdapterStatus        (id, protocol, engineVersion, supportedRange, versionStatus, status, capabilities, diagnostics)
@@ -96,6 +96,12 @@ could not see as `uncertain` ([Shadow DOM](../integrations/shadow-dom.md#upgradi
 [adapter protocol](custom-adapters.md#protocol-2) each adapter declared (`1` when it declared
 none, `null` when it declared one this MotionPR does not support); it is absent for adapters that
 never registered and in older captures. The capture schema stays at version 2.
+
+The unreleased version after `0.6.0-alpha` adds optional `selection` to captures made with
+`--scenario` or `--viewport`: the filters as given (`{ scenarios?: string[], viewports?: string[] }`).
+A comparison with such a candidate leaves the baseline scenarios outside the selection out
+(diagnostic `PARTIAL_CAPTURE`) instead of reporting them as removed. A capture without it covers
+every scenario, as every older capture is read; `0.6.0-alpha` ignores it.
 
 ## Untrusted input
 

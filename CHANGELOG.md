@@ -28,6 +28,17 @@ prerelease may change the capture format or the API, and every such change is li
   `false`.
 - Error codes `GIT_FAILED`, `GIT_REF_NOT_FOUND` and `INSTALL_FAILED`; `CaptureOptions.git` records
   another checkout's commit in a capture.
+- Optional `selection` in captures made with `--scenario` or `--viewport` (the filters as given).
+  Capture schema unchanged at 2; older captures read as complete.
+
+### Fixed
+
+- **A filtered run compared every other scenario as removed.** `run -s menu` against a complete
+  baseline reported each scenario it did not run as a critical _Scenario removed_ and exited `1`,
+  although the documentation suggests exactly that command; `--viewport` did the same. A
+  filtered capture now records its filters, and is compared with the baseline scenarios they
+  select (info diagnostic `PARTIAL_CAPTURE` with the number left out); a selected scenario that
+  was not captured is still removed.
 
 ## [0.6.0-alpha] — 2026-12-04
 

@@ -25,6 +25,12 @@ any scenario failed, or if a requested engine is not installed (nothing is captu
 | `--no-web-server`     | Do not start configured web servers                                    |
 | `-o, --output <dir>`  | Write the capture to `<dir>` instead (`<dir>/<browser>` for several)   |
 
+A capture made with `--scenario` or `--viewport` records those filters (`selection`). Compared
+with a complete baseline (by `run -s menu`, or `compare`), it is compared with the baseline's
+scenarios that the same filters select; the others are left out with a `PARTIAL_CAPTURE` note
+rather than reported as removed. Before the unreleased version after `0.6.0-alpha`, every other
+scenario was reported as a critical _Scenario removed_.
+
 ## Examples
 
 ```bash
