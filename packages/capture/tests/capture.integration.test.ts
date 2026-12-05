@@ -194,22 +194,35 @@ describe("native animation capture", () => {
   });
 
   it("produces identical frames and samples on a second run", async () => {
-    const again = await capture([
-      {
-        id: "toggle",
-        path: "/native.html",
-        steps: [
-          { type: "click", selector: "[data-testid=toggle]" },
-          { type: "capture", label: "open" },
-        ],
-      },
-    ]);
     const a = result.bundle.scenarios[0]!.checkpoints[0]!;
-    const b = again.bundle.scenarios[0]!.checkpoints[0]!;
+    const starts = (c: typeof a) => c.animations.map((x) => x.startTime);
+    // Where each animation starts in the window is observed live, in frames: on a busy CI runner
+    // the browser can start one a frame later, which moves the window's end and every frame with
+    // it (WebKit did, once: 16 frames instead of 17). Replay is what must be deterministic, so the
+    // frames are compared with a capture whose animations start where the first one's did; when a
+    // capture's do not, another one is made, up to three. (Trigger latency is measured to the
+    // microsecond and differs in every run; it does not move the frames.)
+    let b = a;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const again = await capture([
+        {
+          id: "toggle",
+          path: "/native.html",
+          steps: [
+            { type: "click", selector: "[data-testid=toggle]" },
+            { type: "capture", label: "open" },
+          ],
+        },
+      ]);
+      b = again.bundle.scenarios[0]!.checkpoints[0]!;
+      // Whatever the timing, every run records the same animations and the same end state.
+      expect(b.animations.map((x) => x.id)).toEqual(a.animations.map((x) => x.id));
+      expect(b.screenshot).toBe(a.screenshot);
+      if (b.window.end === a.window.end && starts(b).join() === starts(a).join()) break;
+    }
+    expect(b.window.end).toBe(a.window.end);
+    expect(starts(b)).toEqual(starts(a));
     expect(b.frames.map((f) => f.asset)).toEqual(a.frames.map((f) => f.asset));
-    expect(b.animations.map((x) => x.id)).toEqual(a.animations.map((x) => x.id));
-    expect(b.animations.map((x) => x.startTime)).toEqual(a.animations.map((x) => x.startTime));
-    expect(b.screenshot).toBe(a.screenshot);
   });
 });
 

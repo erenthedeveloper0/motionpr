@@ -85,7 +85,9 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   for (const checkout of opened.splice(0)) await checkout.remove();
-  await rm(dir, { recursive: true, force: true });
+  // On Windows a git process that is still exiting keeps the directory busy (EBUSY) for a moment;
+  // rm retries those errors, as the worktree removal itself does.
+  await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe("detectInstall", () => {
@@ -286,7 +288,7 @@ describe("checkoutBase", () => {
     const root = await repo();
     await commit(root, { "index.html": "x" }, "base");
     const checkout = await checkoutBase(loaded(root), { ref: "main" });
-    await rm(checkout.worktree, { recursive: true, force: true });
+    await rm(checkout.worktree, { recursive: true, force: true, maxRetries: 5 });
     await checkout.remove();
     expect(await listWorktrees(root)).toEqual([root]);
   });
