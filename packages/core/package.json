@@ -1,6 +1,6 @@
 {
   "name": "@motionpr/core",
-  "version": "0.6.0-alpha",
+  "version": "0.7.0-alpha",
   "private": true,
   "description": "MotionPR core: capture/comparison schemas, configuration, easing math, storage.",
   "type": "module",
@@ -14,7 +14,8 @@
     "./easing": "./src/easing/index.ts",
     "./timeline": "./src/timeline.ts",
     "./values": "./src/values.ts",
-    "./markdown": "./src/markdown.ts"
+    "./markdown": "./src/markdown.ts",
+    "./report-link": "./src/report-link.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

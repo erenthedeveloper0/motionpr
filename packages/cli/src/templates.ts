@@ -106,6 +106,9 @@ ${scenarios}
     failOn: "critical",
   },
 
+  // Motion budgets: rules every capture is checked against, even without a baseline.
+  // budgets: { maxDuration: 600, durations: [160, 240, 400], easings: ["cubic-bezier(0.2, 0, 0, 1)", "linear"] },
+
   // Elements with changing content (clocks, carousels) can be excluded:
   // ignore: { selectors: [".live-clock"] },
 

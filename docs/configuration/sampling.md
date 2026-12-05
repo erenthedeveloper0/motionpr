@@ -72,3 +72,10 @@ comparison ([Severity](../features/severity.md#scroll-and-timeline-rules)).
 `capture.concurrency` runs scenarios in parallel contexts of one browser. Replay is deterministic,
 but start times and latency are observed live, and a loaded machine can make them noisier. Keep
 `1` for baselines on slow CI runners.
+
+`--workers <n>` on `capture` and `run` (since `0.7.0-alpha`) sets it for one run,
+from 1 to 16. `capture.concurrency` is part of the config hash, so changing it in the config
+changes the hash of the next capture: a comparison notes `CONFIG_DIFFERS`, and
+[`motionpr merge`](../cli/merge.md) and `baseline accept` of a partial capture refuse to combine
+captures whose hashes differ. `--workers` changes neither; prefer it to a concurrency that
+depends on the environment (`ci ? 2 : 1`).

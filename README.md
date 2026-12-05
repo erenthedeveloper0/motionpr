@@ -122,7 +122,7 @@ in [Severity & thresholds](docs/features/severity.md).
 
 ## Status
 
-**Alpha — `0.6.0-alpha`.** It works end to end in Chromium, Firefox and WebKit for the engines below, and
+**Alpha — `0.7.0-alpha`.** It works end to end in Chromium, Firefox and WebKit for the engines below, and
 every claim in the documentation is backed by an automated test. Do not put it on a path that
 blocks production releases yet: the capture format and the public API may change before `1.0`.
 Older captures are migrated when they are read.
@@ -145,14 +145,15 @@ Older captures are migrated when they are read.
   with severities from named, overridable rules and uncertainty kept separate from regressions.
 - **An offline report viewer**: side by side, overlay, onion skin with motion paths, wipe, pixel
   difference, a shared timeline with easing curves, an inspector, and keyboard navigation.
-- **A CLI** (`init`, `install`, `capture`, `compare`, `run`, `baseline`, `report`, `doctor`, `demo`)
-  with CI exit codes, JSON and Markdown output, and a least-privilege GitHub Actions template.
+- **A CLI** (`init`, `install`, `capture`, `merge`, `compare`, `run`, `baseline`, `report`,
+  `doctor`, `adapter`, `demo`) with CI exit codes, JSON and Markdown output, and a least-privilege
+  GitHub Actions template.
 
 ### Not built yet
 
-Engines in parallel within one run. The
-[roadmap](ROADMAP.md) orders them, and [Limitations](docs/advanced/limitations.md) lists every
-known gap.
+A Motion adapter · a motion accessibility audit · a scenario recorder · motion in canvas, WebGL and
+video. The [roadmap](ROADMAP.md) orders them, and [Limitations](docs/advanced/limitations.md) lists
+every known gap.
 
 <img alt="" src=".github/images/divider.svg" width="100%" height="4">
 

@@ -1,15 +1,17 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import {
   BROWSER_LABELS,
   MotionprError,
   captureBrowser,
   comparisonConfigSchema,
+  previewsConfigSchema,
   isBrowserName,
   readCaptureBundle,
   resolveCaptureRef,
   resolvePaths,
   type BrowserName,
   type ComparisonResult,
+  type ReportPreview,
   type ResolvedConfig,
 } from "@motionpr/core";
 import { exitCodeFor } from "@motionpr/comparison";
@@ -57,7 +59,7 @@ export function parseThreshold(value: string | undefined): (typeof THRESHOLDS)[n
 }
 
 type OptionalConfig = Pick<LoadedConfig, "paths"> & {
-  config: Pick<ResolvedConfig, "comparison" | "project"> & {
+  config: Pick<ResolvedConfig, "comparison" | "project" | "previews"> & {
     browser: Pick<ResolvedConfig["browser"], "name">;
   };
 };
@@ -91,6 +93,7 @@ async function loadOptionalConfig(options: CompareCommandOptions): Promise<Optio
         paths: resolvePaths(defaults, cwdOf(options)),
         config: {
           comparison: comparisonConfigSchema.parse({}),
+          previews: previewsConfigSchema.parse({}),
           project: {},
           browser: { name: "chromium" },
         },
@@ -165,7 +168,12 @@ export async function compareCommand(options: CompareCommandOptions): Promise<nu
   const comparisonConfig = threshold
     ? { ...loaded.config.comparison, failOn: threshold }
     : loaded.config.comparison;
-  const results: { result: ComparisonResult; report: string | null }[] = [];
+  const results: {
+    result: ComparisonResult;
+    report: string | null;
+    summaryFile: string | null;
+    previews: ReportPreview[];
+  }[] = [];
   for (const pair of pairs) {
     const [baselineBundle, candidateBundle] = await Promise.all([
       readCaptureBundle(pair.baselineDir),
@@ -197,6 +205,8 @@ export async function compareCommand(options: CompareCommandOptions): Promise<nu
       `Compared ${result.summary.animations.matched + result.summary.animations.added + result.summary.animations.removed} animations across ${result.scenarios.length} scenarios`,
     );
     let reportPath: string | null = null;
+    let summaryFile: string | null = null;
+    let previews: ReportPreview[] = [];
     if (options.report !== false) {
       const out = reportDir(loaded.paths, key);
       const report = await writeReport({
@@ -211,7 +221,10 @@ export async function compareCommand(options: CompareCommandOptions): Promise<nu
               ],
             }
           : {}),
+        previews: loaded.config.previews,
       });
+      summaryFile = report.summaryPath;
+      previews = report.previews.map((p) => ({ ...p, file: join(out, p.file) }));
       await writeBrowserReportSummary(out, {
         key,
         browser: crossBrowser
@@ -229,20 +242,25 @@ export async function compareCommand(options: CompareCommandOptions): Promise<nu
       });
       reportPath = report.indexPath;
     }
-    results.push({ result, report: reportPath });
+    results.push({ result, report: reportPath, summaryFile, previews });
     if (format === "text") {
       t.write();
-      printComparison(t, result, reportPath ? { reportPath } : {});
+      printComparison(t, result, {
+        ...(reportPath ? { reportPath } : {}),
+        ...(summaryFile ? { previews: { count: previews.length, summaryPath: summaryFile } } : {}),
+      });
     }
   }
 
   if (format === "json") {
-    if (results.length === 1) printJson({ ...results[0]!.result, report: results[0]!.report });
-    else
-      printJson({
-        kind: "motionpr-comparisons",
-        comparisons: results.map((r) => ({ ...r.result, report: r.report })),
-      });
+    const json = (r: (typeof results)[number]) => ({
+      ...r.result,
+      report: r.report,
+      summaryFile: r.summaryFile,
+      previews: r.previews,
+    });
+    if (results.length === 1) printJson(json(results[0]!));
+    else printJson({ kind: "motionpr-comparisons", comparisons: results.map(json) });
   } else if (format === "markdown") {
     for (const r of results) {
       if (results.length > 1)

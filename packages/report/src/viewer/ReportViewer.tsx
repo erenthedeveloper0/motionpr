@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import type { ReportData } from "@motionpr/core";
+import { parseReportLink, reportLinkHash } from "@motionpr/core/report-link";
 import { CommandMenu, ShortcutsDialog } from "./components/Overlays.tsx";
 import { Inspector } from "./components/Inspector.tsx";
 import { DifferenceExplorer, ScenarioNav } from "./components/Navigator.tsx";
@@ -11,7 +12,7 @@ import { TopBar } from "./components/TopBar.tsx";
 import { Transport, usePlaybackLoop } from "./components/Transport.tsx";
 import { cx } from "./components/ui.tsx";
 import { useElementSize, usePersistentNumber, usePrefersReducedMotion } from "./hooks.ts";
-import { buildModel, findDifferenceTarget, frameTimes, stepTime } from "./model.ts";
+import { buildModel, findDifferenceTarget, frameTimes, resolveLink, stepTime } from "./model.ts";
 import { ViewerProvider, sevRank, useViewer, type StageMode } from "./state.tsx";
 
 const MODE_KEYS: Record<string, StageMode> = {
@@ -191,10 +192,71 @@ function RightPanel() {
   );
 }
 
-function Layout() {
-  const { checkpoint, time } = useViewer();
+/** Replaces the URL fragment without a history entry (file:// pages may refuse replaceState). */
+function replaceHash(hash: string): void {
+  try {
+    history.replaceState(history.state, "", hash);
+  } catch {
+    location.replace(hash);
+  }
+}
+
+/**
+ * Keeps the URL fragment on the selected scenario, checkpoint and (while paused) time, so the
+ * address is a link to what is shown, and follows a fragment edited by hand.
+ */
+function useHashSync(enabled: boolean) {
+  const { model, state, dispatch, time, scenario, checkpoint, pendingTime } = useViewer();
+  const written = useRef<string | null>(null);
+  useEffect(() => {
+    if (!enabled || !scenario) return;
+    const write = () => {
+      const t = time.get();
+      const hash = reportLinkHash({
+        scenario: scenario.key,
+        ...(checkpoint ? { checkpoint: checkpoint.label } : {}),
+        ...(t >= 0.5 ? { time: t } : {}),
+      });
+      written.current = hash;
+      if (location.hash !== hash) replaceHash(hash);
+    };
+    write();
+    if (state.playing) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = time.subscribe(() => {
+      clearTimeout(timer);
+      timer = setTimeout(write, 250);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [enabled, scenario, checkpoint, state.playing, time]);
+  useEffect(() => {
+    if (!enabled) return;
+    const onHash = () => {
+      if (location.hash === written.current) return;
+      const target = resolveLink(model, parseReportLink(location.hash));
+      if (!target) return;
+      pendingTime.current = { checkpointId: target.checkpointId, time: target.time };
+      dispatch({
+        type: "navigate",
+        scenarioKey: target.scenarioKey,
+        checkpointId: target.checkpointId,
+        trackKey: null,
+      });
+      time.set(target.time);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [enabled, model, dispatch, time, pendingTime]);
+}
+
+function Layout({ syncHash }: { syncHash: boolean }) {
+  const { checkpoint, time, pendingTime } = useViewer();
   usePlaybackLoop();
   useShortcuts();
+  useHashSync(syncHash);
   const root = useRef<HTMLDivElement>(null);
   const { width } = useElementSize(root);
   const reduced = usePrefersReducedMotion();
@@ -206,9 +268,12 @@ function Layout() {
   const compact = width > 0 && width < 1180;
   const narrow = width > 0 && width < 760;
 
+  // A new checkpoint starts at 0, or at the time a report link asked for.
   useEffect(() => {
-    time.set(0);
-  }, [checkpoint?.id, time]);
+    const pending = pendingTime.current;
+    if (pending && pending.checkpointId !== (checkpoint?.id ?? null)) pendingTime.current = null;
+    time.set(pendingTime.current?.time ?? 0);
+  }, [checkpoint?.id, time, pendingTime]);
 
   useEffect(() => {
     if (reduced || !root.current) return;
@@ -315,15 +380,31 @@ export interface ReportViewerProps {
   /** Prefix for asset URLs (e.g. "/demo/" when the data was copied elsewhere). */
   assetBase?: string;
   className?: string;
+  /**
+   * Open at the report link in the URL fragment (`#scenario=…&checkpoint=…&t=…`), and keep the
+   * fragment on what is shown. Generated reports do; an embedded viewer usually should not.
+   */
+  syncHash?: boolean;
 }
 
 /** The interactive MotionPR report. Used by generated HTML reports and the docs site demo. */
-export function ReportViewer({ data, assetBase = "", className }: ReportViewerProps) {
+export function ReportViewer({
+  data,
+  assetBase = "",
+  className,
+  syncHash = false,
+}: ReportViewerProps) {
   const model = useMemo(() => buildModel(data, assetBase), [data, assetBase]);
+  // Read once: later fragments are followed by useHashSync.
+  const [link] = useState(() =>
+    syncHash && typeof location !== "undefined"
+      ? resolveLink(model, parseReportLink(location.hash))
+      : null,
+  );
   return (
     <div className={cx("h-full", className)}>
-      <ViewerProvider model={model}>
-        <Layout />
+      <ViewerProvider model={model} link={link}>
+        <Layout syncHash={syncHash} />
       </ViewerProvider>
     </div>
   );

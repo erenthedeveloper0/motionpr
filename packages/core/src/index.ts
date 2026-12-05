@@ -63,8 +63,52 @@ export * from "./identity.ts";
 export * from "./protocol.ts";
 export * from "./adapter-contract.ts";
 
+// Filtered captures
+export {
+  captureSelectionSchema,
+  captureShardSchema,
+  describeSelection,
+  parseShard,
+  scenarioPatterns,
+  selectionCovers,
+  selectionOf,
+  shardRange,
+  withoutShard,
+  type CaptureSelection,
+  type CaptureShard,
+} from "./selection.ts";
+
+// Motion budgets
+export {
+  budgetsConfigured,
+  type BudgetFinding,
+  type BudgetResult,
+  type BudgetSeverity,
+} from "./budgets.ts";
+
+// Merging captures (shards, partial captures into a baseline)
+export {
+  absorbPartialCapture,
+  mergeShardBundles,
+  orderShards,
+  referencedAssets,
+  writeCombinedCapture,
+  type AbsorbedCapture,
+  type CapturePart,
+} from "./merge.ts";
+
 // Markdown summaries
-export { captureMarkdown, comparisonMarkdown, mdEscape } from "./markdown.ts";
+export {
+  budgetsMarkdown,
+  captureMarkdown,
+  comparisonMarkdown,
+  mdEscape,
+  previewsMarkdown,
+  previewsNote,
+} from "./markdown.ts";
+// Animated previews and report links
+export type { PreviewSkipReason, ReportPreview, SkippedPreview } from "./previews.ts";
+export { parseReportLink, reportLinkHash, type ReportLink } from "./report-link.ts";
 
 // Storage & privacy
 export * from "./storage.ts";

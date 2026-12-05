@@ -102,11 +102,83 @@ jobs:
 ```
 
 Or keep one job: `npx motionpr install --all --with-deps` and `npx motionpr run --ci --browser all`
-(the engines run one after another; the step summary has a section per engine, and
+(the engines run one after another, or at the same time with `--parallel`; the step summary has a
+section per engine, in engine order, and
 `.motionpr/report/index.html` lists every engine's report). Every engine needs its own committed
 baseline in `.motionpr/baseline/<browser>/`. WebKit needs the most system libraries; the Ubuntu
 runners Playwright supports install them with `--with-deps`. See
 [Cross-browser testing](../browsers/cross-browser-testing.md).
+
+## Sharding a large suite
+
+Since `0.7.0-alpha`. When one job takes too long, split the scenario runs over a
+matrix with `--shard`, then merge the shards and compare the whole run in a last job, so the
+pull request gets one report and one exit code:
+
+```yaml
+jobs:
+  capture:
+    name: capture (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx motionpr install --with-deps
+      - run: npx motionpr capture --ci --shard ${{ matrix.shard }}/4 -o shards/${{ matrix.shard }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: motionpr-shard-${{ matrix.shard }}
+          path: shards/${{ matrix.shard }}
+          if-no-files-found: ignore
+          retention-days: 1
+
+  compare:
+    needs: capture
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: motionpr-shard-*
+          path: shards
+      - run: npx motionpr merge shards/motionpr-shard-*
+      - run: npx motionpr compare --format markdown >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: motionpr-report
+          path: .motionpr/report
+          if-no-files-found: ignore
+          retention-days: 14
+```
+
+Every shard job must capture the same commit with the same browser build on the same platform:
+`merge` refuses shards that differ (`MERGE_FAILED`), and a missing shard. The capture jobs run on
+the same runner image, so they match. `fail-fast: false` and `!cancelled()` keep the shards and
+the comparison going when one shard's capture exits `1` ([motion budgets](../configuration/budgets.md)
+are checked in each shard job) or `2` (a failed scenario); the shard's job still fails. The
+comparison job needs no browser.
+
+Alternatively, `run --ci --shard ${{ matrix.shard }}/4` in each job compares each part with its
+part of the baseline, with a report and an exit code per job. See
+[`motionpr merge`](../cli/merge.md).
 
 ## Next
 

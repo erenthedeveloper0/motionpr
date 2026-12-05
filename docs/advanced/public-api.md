@@ -51,7 +51,7 @@ The `motionpr capture` behaviour: starts `webServer`s, runs all scenarios, write
 `.motionpr/captures/<browser>/<id>`, marks it that engine's latest and prunes old captures.
 Returns a `ProjectCapture` (`{ bundle, dir }`). `CaptureProjectOptions`: `browserName`,
 `scenarios`, `viewports`, `headless`, `debug`, `outputDir`, `webServer`, `signal`, `onEvent`,
-`serverLogger`, `onServers`.
+`serverLogger`, `onServers`, `shard` and `workers` (as in `CaptureOptions`; since `0.7.0-alpha`).
 
 ### `startProjectServers(loaded, options?)`
 
@@ -63,11 +63,15 @@ Starts the configured web servers once (for several captures, e.g. one per engin
 
 Lower level: captures with an already resolved config into `outputDir` without managing servers.
 `CaptureOptions`: `config`, `rootDir`, `outputDir`, `browserName` (`chromium`, `firefox` or
-`webkit`; default `config.browser.name`), `scenarios`, `viewports`, `headless`, `debug`,
-`signal`, `onEvent`, `id`, `browser` (reuse a Playwright `Browser`; its engine is used, and a
-different `browserName` throws `BROWSER_MISMATCH`). Returns a `CaptureOutcome`.
-`onEvent` receives `CaptureEvent`s (`scenario:start`, `step`, `checkpoint`, `scenario:end`,
-`diagnostic`, `browser`, `debug`).
+`webkit`; default `config.browser.name`), `scenarios`, `viewports`, `headless`, `debug`, `signal`,
+`onEvent`, `id`, `browser` (reuse a Playwright `Browser`; its engine is used, and a different
+`browserName` throws `BROWSER_MISMATCH`), `git` (`{ commit?, branch? }` to record as `project.git`
+for a capture of another checkout, as `run --against` does; since `0.7.0-alpha`), `shard`
+(`{ index, total }`: capture that contiguous part of the selected scenario runs, recorded as
+`selection.shard`, as `--shard` does) and `workers` (scenario runs at the same time, instead of
+`capture.concurrency`, without changing the config hash); both since `0.7.0-alpha`. Returns a
+`CaptureOutcome`. `onEvent` receives `CaptureEvent`s (`scenario:start`, `step`, `checkpoint`,
+`scenario:end`, `diagnostic`, `browser`, `debug`).
 
 ### `compareDirs(options)` and `compareCaptures(options)`
 
@@ -99,6 +103,22 @@ latency are graded `uncertain`, unless `comparison.severity` sets their rule exp
 
 `0` when the comparison is within thresholds, `1` otherwise.
 
+### `checkBudgets(bundle, budgets)`
+
+Checks a `CaptureBundle` against the [motion budgets](../configuration/budgets.md) of a resolved
+config (`loaded.config.budgets`, a `ResolvedConfig["budgets"]`) and returns a `BudgetResult`
+(`{ status, failOn, rules, checked, counts, findings }`, each finding a `BudgetFinding`), or
+`null` when the config sets no budget. It needs no baseline and writes nothing; `status` is
+`failed` when a finding reaches `budgets.failOn`, which is when `motionpr run` and `capture` exit
+`1`. Since `0.7.0-alpha`.
+
+```ts
+const loaded = await loadConfig();
+const { bundle } = await captureProject(loaded);
+const budgets = checkBudgets(bundle, loaded.config.budgets);
+if (budgets?.status === "failed") process.exitCode = 1;
+```
+
 ### `writeReport(options)` and `generateReport(options)`
 
 `writeReport` (`WriteReportOptions`) writes the HTML report with the bundled viewer:
@@ -113,7 +133,19 @@ await writeReport({
 ```
 
 `generateReport` (`GenerateReportOptions`) is the same with an explicit `template` string. Both
-return a `GeneratedReport` (`{ indexPath, assets, bytes }`).
+return a `GeneratedReport` (`{ indexPath, assets, bytes, previews, skippedPreviews, summaryPath }`).
+Pass `budgets` (a `BudgetResult`) to show budget findings in the report; it becomes
+`ReportData.budgets` (since `0.7.0-alpha`).
+
+Since `0.7.0-alpha`: `previews` (`writeReport`: `loaded.config.previews`;
+`generateReport`: `{ max, size, crop }`) writes an [animated preview](../ci/animated-previews.md)
+of each changed checkpoint to `previews/`, returned as `previews` (`ReportPreview[]`: `file`
+relative to the output directory, `scenario`, `checkpoint`, `severity`, `time`, `width`,
+`height`, `frames`, `bytes`) and `skippedPreviews` (`SkippedPreview[]`, with a
+`PreviewSkipReason`: `no-frames`, `jpeg-frames` or `limit`). `summary` is the Markdown written to
+`summary.md` before the previews (`summaryPath`); `writeReport` writes the comparison's (or the
+capture's) summary and the budget findings when it is left out, `generateReport` writes no
+`summary.md` then.
 
 ### `startWebServers(servers, options)`
 
@@ -222,6 +254,8 @@ Window-relative interval of an `AnimationRecord` (`start`, `windowStart`, `windo
 
 - `MOTIONPR_VERSION`: the package version.
 - `SEVERITY_RULES`: rule names accepted by `comparison.severity`.
+- `BUDGET_RULES`: rule names accepted by `budgets.severity` (`max-duration`, `max-concurrent`,
+  `duration`, `easing`, `layout-property`).
 - `PROTOCOL_VERSION`: the adapter protocol this MotionPR implements (`2`), and
   `SUPPORTED_PROTOCOLS`: the ones its agent accepts from adapters (`[1, 2]`). See
   [Custom adapters](custom-adapters.md#protocol-2).
@@ -232,14 +266,18 @@ Window-relative interval of an `AnimationRecord` (`start`, `windowStart`, `windo
 
 Configuration: `MotionprConfig` (input), `ResolvedConfig` (with defaults), `ConfigContext`,
 `ConfigFactory`, `ScenarioConfig`, `Step`, `StepType`, `WebServerConfig`, `ViewportConfig`,
-`ComparisonConfig`, `SeverityRule`, `SeverityOverride`, `IgnoreRegion`, `BrowserName`,
-`BrowserPaths`, `BrowserCapabilities`.
+`ComparisonConfig`, `SeverityRule`, `SeverityOverride`, `IgnoreRegion`, `BudgetsConfig`,
+`BudgetRule`, `PreviewsConfig`, `BrowserName`, `BrowserPaths`, `BrowserCapabilities`.
 
 Capture data: `CaptureBundle`, `ScenarioResult`, `Checkpoint`, `AnimationRecord`, `FrameSample`,
 `FilmstripFrame`, `ElementIdentity`, `EasingDescriptor`, `Timing`, `PropertyTrack`, `Diagnostic`.
 
 Comparison data: `ComparisonResult`, `ScenarioComparison`, `CheckpointComparison`,
 `AnimationComparison`, `Change`, `ChangeKind`, `Difference`, `Severity`, `Measurement`.
+
+Budgets: `BudgetResult`, `BudgetFinding`, `BudgetSeverity` (`critical`, `warning`, `info`).
+
+Animated previews: `ReportPreview`, `SkippedPreview`, `PreviewSkipReason`.
 
 Report: `ReportData`. Errors: `MotionprErrorCode`.
 

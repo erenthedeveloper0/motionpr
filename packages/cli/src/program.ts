@@ -15,6 +15,7 @@ import {
   baselineStatusCommand,
 } from "./commands/baseline.ts";
 import { captureCommand } from "./commands/capture.ts";
+import { mergeCommand } from "./commands/merge.ts";
 import { compareCommand } from "./commands/compare.ts";
 import { demoCommand } from "./commands/demo.ts";
 import { doctorCommand } from "./commands/doctor.ts";
@@ -184,7 +185,16 @@ Docs:    ${MOTIONPR_DOCS_URL}`,
       .option("--browser <name>", BROWSER_HELP, collect)
       .option("--headed", "show the browser window")
       .option("--debug", "headed, with verbose capture details")
-      .option("--no-web-server", "do not start configured web servers");
+      .option("--no-web-server", "do not start configured web servers")
+      .option(
+        "--shard <index/total>",
+        "capture one part of the scenario runs, e.g. 2/4; `motionpr merge` puts the parts together",
+      )
+      .option(
+        "--workers <n>",
+        "scenario runs captured at the same time (default: capture.concurrency)",
+      )
+      .option("--parallel", "with several browsers, capture with every engine at the same time");
 
   captureOptions(
     program
@@ -195,6 +205,16 @@ Docs:    ${MOTIONPR_DOCS_URL}`,
         "write the capture to <dir> instead of .motionpr/captures/<id>",
       ),
   ).action(action(captureCommand));
+
+  program
+    .command("merge")
+    .description("merge the captures of a --shard run into one capture")
+    .argument("<captures...>", "every shard's capture: directories, or capture ids")
+    .option(
+      "-o, --output <dir>",
+      "write the merged capture to <dir> instead of .motionpr/captures/<browser>/<id>",
+    )
+    .action(action(mergeCommand));
 
   program
     .command("compare")
@@ -226,6 +246,10 @@ Docs:    ${MOTIONPR_DOCS_URL}`,
       .option("-t, --threshold <severity>", "fail on: critical | warning | info | never")
       .option("--open", "open the report afterwards")
       .option("--allow-missing-baseline", "exit 0 in CI when no baseline exists yet")
+      .option(
+        "--against <ref>",
+        "compare with a git branch, tag or commit, built and captured in this run, instead of the committed baseline",
+      )
       .option("--no-summary", "do not write $GITHUB_STEP_SUMMARY"),
   ).action(action(runCommand));
 

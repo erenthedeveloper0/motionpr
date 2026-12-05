@@ -11,7 +11,7 @@ description: Browsers, runtimes, engines and platforms MotionPR is tested with, 
 | Chromium                            | Chrome for Testing 158.0.8127.18 (Playwright 1.65) | Every browser test                                                                                                |
 | Firefox                             | Firefox 159.0, Playwright build 1572               | Every browser test except the multi-engine CLI runs                                                               |
 | WebKit                              | WebKit 27.2, Playwright build 2388                 | Every browser test except the multi-engine CLI runs                                                               |
-| Several engines in one project      | Verified                                           | CLI runs with `--browser all`, per-engine baselines, cross-browser comparison, 0.1 migration                      |
+| Several engines in one project      | Verified                                           | CLI runs with `--browser all` and `--parallel`, per-engine baselines, cross-browser comparison, 0.1 migration     |
 | Native CSS transitions / animations | Verified in all three engines                      | Capture engine and engine edge-case tests, demo app                                                               |
 | Web Animations API                  | Verified in all three engines                      | Reversed, cancelled, finished, delayed, keyframed, reused                                                         |
 | CSS scroll-driven animations        | Metadata only                                      | Progress follows scroll                                                                                           |
@@ -40,11 +40,11 @@ CI runs Chromium in the main job, Firefox and WebKit in a matrix, and Chromium a
 | Native scroll containers                                                               |       12 |      12 |     12 |
 | Shadow DOM                                                                             |       12 |      12 |     12 |
 | Adapter protocol 2 and the conformance suite                                           |       25 |      25 |     25 |
-| CLI end to end                                                                         |       18 |      15 |     15 |
+| CLI end to end (incl. `--against`, budgets, shards and `merge`, previews)              |       24 |      21 |     21 |
 | Demo app: every intended change, nothing else (e2e)                                    |       15 |      15 |     15 |
 
 The three CLI tests that only Chromium's run lists start all three engines in one project; they
-run once, in the main CI job, where every engine is installed. The Windows job runs the other 15.
+run once, in the main CI job, where every engine is installed. The Windows job runs the other 21.
 
 "Verified" means covered by automated tests against a real browser in this repository. Outside a
 tested range, an adapter reports the engine as _untested_ and keeps running. How the engines

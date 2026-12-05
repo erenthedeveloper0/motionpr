@@ -2,13 +2,14 @@ import type {
   AnimationComparison,
   AnimationRecord,
   Asset,
+  BudgetFinding,
   CaptureBundle,
   Checkpoint,
   CheckpointComparison,
   Difference,
-  FilmstripFrame,
   MotionCorrelation,
   ReportData,
+  ReportLink,
   ScenarioComparison,
   ScenarioResult,
   ScrollComparison,
@@ -17,7 +18,7 @@ import type {
   TimelineComparison,
   TimelineRecord,
 } from "@motionpr/core";
-import { animationInterval, interpolateSamples } from "@motionpr/core/timeline";
+import { animationInterval, frameAt, interpolateSamples } from "@motionpr/core/timeline";
 
 export type Side = "baseline" | "candidate";
 export type TrackStatus = "unchanged" | "changed" | "added" | "removed" | "captured";
@@ -480,18 +481,36 @@ export function buildModel(data: ReportData, assetBase = ""): ReportModel {
   };
 }
 
-/** The filmstrip frame shown at window time `t`: the last frame at or before `t`. */
-export function frameAt(frames: readonly FilmstripFrame[], t: number): FilmstripFrame | null {
-  if (!frames.length) return null;
-  let lo = 0;
-  let hi = frames.length - 1;
-  if (t <= frames[0]!.time) return frames[0]!;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (frames[mid]!.time <= t + 0.5) lo = mid;
-    else hi = mid - 1;
-  }
-  return frames[lo]!;
+/** The filmstrip frame shown at window time `t` (shared with the animated previews). */
+export { frameAt };
+
+/** A report link resolved against the report: what to select, and the time to show. */
+export interface LinkTarget {
+  scenarioKey: string;
+  checkpointId: string | null;
+  time: number;
+}
+
+/**
+ * Where a report link (`#scenario=…&checkpoint=…&t=…`) opens in this report: an unknown scenario
+ * opens nothing, an unknown or missing checkpoint the scenario's first, and the time is kept
+ * within the checkpoint's window.
+ */
+export function resolveLink(model: ReportModel, link: ReportLink | null): LinkTarget | null {
+  if (!link) return null;
+  const scenario = model.scenarios.find((s) => s.key === link.scenario);
+  if (!scenario) return null;
+  const checkpoint =
+    (link.checkpoint !== undefined
+      ? scenario.checkpoints.find((c) => c.label === link.checkpoint)
+      : undefined) ??
+    scenario.checkpoints[0] ??
+    null;
+  const time =
+    checkpoint && link.time !== undefined
+      ? Math.min(Math.max(0, link.time), checkpoint.duration)
+      : 0;
+  return { scenarioKey: scenario.key, checkpointId: checkpoint?.id ?? null, time };
 }
 
 /** Sorted union of frame times of both sides, used for frame stepping. */
@@ -658,4 +677,18 @@ export function scrollVelocities(r: ScrollMotionRecord | null): { t: number; v: 
       out.push({ t: (a.time + b.time) / 2, v: (b.animatedScroll - a.animatedScroll) / dt });
   }
   return out;
+}
+
+/** Budget findings of one checkpoint (`<scenario key>/<label>`), optionally only one track's. */
+export function budgetFindings(
+  data: ReportData,
+  checkpointId: string,
+  track?: TrackView,
+): BudgetFinding[] {
+  const id = track?.candidate?.id;
+  return (data.budgets?.findings ?? []).filter(
+    (f) =>
+      `${f.scenario}/${f.checkpoint}` === checkpointId &&
+      (!track || (id !== undefined && f.animations.includes(id))),
+  );
 }

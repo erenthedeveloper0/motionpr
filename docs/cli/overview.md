@@ -14,6 +14,7 @@ npx motionpr <command> [options]
 | [`init`](init.md)         | Create `motionpr.config.ts` with a guided setup                                                              |
 | [`install`](install.md)   | Download Chromium, Firefox or WebKit for MotionPR                                                            |
 | [`capture`](capture.md)   | Capture the configured scenarios                                                                             |
+| [`merge`](merge.md)       | Put the shard captures of a `--shard` run back together                                                      |
 | [`compare`](compare.md)   | Compare two captures and generate the report                                                                 |
 | [`run`](run.md)           | Capture, compare with the baseline, report: the everyday command                                             |
 | [`baseline`](baseline.md) | Approve a capture as its engine's baseline (`accept`), show them (`status`), move a 0.1 baseline (`migrate`) |
@@ -50,12 +51,12 @@ without `--force`.
 
 ## Exit codes
 
-| Code          | Meaning                                                                             |
-| ------------- | ----------------------------------------------------------------------------------- |
-| `0`           | Success; the comparison is within the configured thresholds                         |
-| `1`           | A configured regression threshold was exceeded (`comparison.failOn`, `--threshold`) |
-| `2`           | Configuration, execution or comparison error, including usage errors                |
-| `130` / `143` | Interrupted by Ctrl+C / SIGTERM, after servers and the browser were shut down       |
+| Code          | Meaning                                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`           | Success; the comparison is within the configured thresholds                                                                                                                    |
+| `1`           | A configured regression threshold was exceeded (`comparison.failOn`, `--threshold`), or a capture is over its [motion budgets](../configuration/budgets.md) (`budgets.failOn`) |
+| `2`           | Configuration, execution or comparison error, including usage errors                                                                                                           |
+| `130` / `143` | Interrupted by Ctrl+C / SIGTERM, after servers and the browser were shut down                                                                                                  |
 
 See [CI exit codes](../ci/exit-codes.md) for how `run` decides between them.
 
@@ -63,17 +64,22 @@ See [CI exit codes](../ci/exit-codes.md) for how `run` decides between them.
 
 With `--json`, a command prints exactly one JSON document to stdout:
 
-| Command                        | Shape                                                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `run`, `compare`               | The [`ComparisonResult`](../advanced/capture-serialization.md#comparison-result) plus `report` (and `browser`, `capture` for `run`)        |
-| `run` without baseline         | `{ status: "no-baseline", browser, capture, report }`                                                                                      |
-| `run` with several engines     | `{ kind: "motionpr-run", exitCode, reportIndex, browsers: [{ browser, status, exitCode, capture, report, summary, differences, error }] }` |
-| `compare` with several engines | `{ kind: "motionpr-comparisons", comparisons: [ComparisonResult + report] }`                                                               |
-| `capture`                      | `{ id, dir, browser, scenarios: [{ key, status, checkpoints, error }] }`; several engines: `{ captures: [ … ] }`                           |
-| `baseline status`              | `{ baseline, baselines: { chromium, firefox, webkit } }`                                                                                   |
-| `doctor`                       | `{ ok, checks: [{ name, status, detail, fix }] }`                                                                                          |
-| `adapter check`                | `{ page, url, browser, browserVersion, adapter, checks, passed, counts }`; several engines: `{ passed, reports: [ … ] }`                   |
-| errors                         | `{ error: { code, message, hint, issues } }`                                                                                               |
+| Command                        | Shape                                                                                                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run`, `compare`               | The [`ComparisonResult`](../advanced/capture-serialization.md#comparison-result) plus `report` (and `browser`, `capture` for `run`)                                     |
+| `run`, `compare` with previews | Plus `summaryFile` and `previews: [{ file, scenario, checkpoint, severity, time, … }]` ([Animated previews](../ci/animated-previews.md)), per engine with several       |
+| `run --against <ref>`          | As `run`, plus `against: { ref, commit }` (also in the several-engines shape)                                                                                           |
+| `run`, `capture` with budgets  | Plus `budgets: { status, failOn, rules, checked, counts, findings }` ([Motion budgets](../configuration/budgets.md#where-budgets-are-checked)), per engine with several |
+| `run` without baseline         | `{ status: "no-baseline", browser, capture, report, summaryFile }`                                                                                                      |
+| `run` with several engines     | `{ kind: "motionpr-run", exitCode, reportIndex, browsers: [{ browser, status, exitCode, capture, report, summary, differences, error }] }`                              |
+| `compare` with several engines | `{ kind: "motionpr-comparisons", comparisons: [ComparisonResult + report] }`                                                                                            |
+| `capture`                      | `{ id, dir, browser, scenarios: [{ key, status, checkpoints, error }], selection? }`; several engines: `{ captures: [ … ] }`                                            |
+| `merge`                        | `{ id, dir, browser, shards: [{ id, dir }], scenarios: [ … ] }`                                                                                                         |
+| `baseline accept`              | `{ baseline, browser, accepted, replaced, partial? }`; several engines: `{ baselines: [ … ] }`                                                                          |
+| `baseline status`              | `{ baseline, baselines: { chromium, firefox, webkit } }`                                                                                                                |
+| `doctor`                       | `{ ok, checks: [{ name, status, detail, fix }] }`                                                                                                                       |
+| `adapter check`                | `{ page, url, browser, browserVersion, adapter, checks, passed, counts }`; several engines: `{ passed, reports: [ … ] }`                                                |
+| errors                         | `{ error: { code, message, hint, issues } }`                                                                                                                            |
 
 ```bash
 npx motionpr run --json > motionpr.json; echo "exit $?"

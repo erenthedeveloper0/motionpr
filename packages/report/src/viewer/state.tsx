@@ -7,6 +7,7 @@ import {
   useRef,
   useSyncExternalStore,
   type Dispatch,
+  type MutableRefObject,
   type ReactNode,
 } from "react";
 import type { DifferenceCategory, Severity } from "@motionpr/core";
@@ -14,6 +15,7 @@ import type {
   Channel,
   CheckpointView,
   EngineKey,
+  LinkTarget,
   ReportModel,
   ScenarioView,
   ScrollTrackView,
@@ -157,8 +159,8 @@ export interface TimeStore {
   subscribe(cb: () => void): () => void;
 }
 
-function createTimeStore(): TimeStore {
-  let t = 0;
+function createTimeStore(initial = 0): TimeStore {
+  let t = initial;
   const subs = new Set<() => void>();
   return {
     get: () => t,
@@ -184,18 +186,23 @@ interface ViewerContextValue {
   track: TrackView | null;
   /** Selected scroll record (selection shares `trackKey`, prefixed `scroll:`). */
   scroll: ScrollTrackView | null;
+  /**
+   * The time a report link asked for, applied when its checkpoint is selected (instead of 0).
+   */
+  pendingTime: MutableRefObject<{ checkpointId: string | null; time: number } | null>;
 }
 
 const ViewerContext = createContext<ViewerContextValue | null>(null);
 
-export function initialState(model: ReportModel): ViewerState {
+/** The first view: the link's target, or the most severe scenario and its first change. */
+export function initialState(model: ReportModel, link: LinkTarget | null = null): ViewerState {
   const first =
     [...model.scenarios].sort((a, b) => sevRank(b.severity) - sevRank(a.severity))[0] ??
     model.scenarios[0];
   const checkpoint = first?.checkpoints.find((c) => c.severity !== null) ?? first?.checkpoints[0];
   return {
-    scenarioKey: first?.key ?? null,
-    checkpointId: checkpoint?.id ?? null,
+    scenarioKey: link ? link.scenarioKey : (first?.key ?? null),
+    checkpointId: link ? link.checkpointId : (checkpoint?.id ?? null),
     trackKey: null,
     playing: false,
     speed: 1,
@@ -220,10 +227,20 @@ export function sevRank(s: Severity | null | undefined): number {
   return s === "critical" ? 4 : s === "warning" ? 3 : s === "uncertain" ? 2 : s === "info" ? 1 : 0;
 }
 
-export function ViewerProvider({ model, children }: { model: ReportModel; children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, model, initialState);
+export function ViewerProvider({
+  model,
+  link = null,
+  children,
+}: {
+  model: ReportModel;
+  /** Open at this target (a resolved report link) instead of the default selection. */
+  link?: LinkTarget | null;
+  children: ReactNode;
+}) {
+  const [state, dispatch] = useReducer(reducer, null, () => initialState(model, link));
   const timeRef = useRef<TimeStore | null>(null);
-  timeRef.current ??= createTimeStore();
+  timeRef.current ??= createTimeStore(link?.time ?? 0);
+  const pendingTime = useRef(link ? { checkpointId: link.checkpointId, time: link.time } : null);
   const value = useMemo<ViewerContextValue>(() => {
     const scenario = model.scenarios.find((s) => s.key === state.scenarioKey) ?? null;
     const checkpoint =
@@ -232,7 +249,17 @@ export function ViewerProvider({ model, children }: { model: ReportModel; childr
       null;
     const track = checkpoint?.tracks.find((t) => t.key === state.trackKey) ?? null;
     const scroll = checkpoint?.scroll.find((t) => t.key === state.trackKey) ?? null;
-    return { model, state, dispatch, time: timeRef.current!, scenario, checkpoint, track, scroll };
+    return {
+      model,
+      state,
+      dispatch,
+      time: timeRef.current!,
+      scenario,
+      checkpoint,
+      track,
+      scroll,
+      pendingTime,
+    };
   }, [model, state]);
   return <ViewerContext.Provider value={value}>{children}</ViewerContext.Provider>;
 }

@@ -27,10 +27,12 @@ export default defineConfig({
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `baseURL`, `project`, `output` | below                                                                                                          |
 | `scenarios`                    | [Scenarios](scenarios.md)                                                                                      |
-| `webServer`                    | [Web server](web-server.md)                                                                                    |
+| `webServer`, `against`         | [Web server](web-server.md)                                                                                    |
 | `browser`                      | [Browser settings](browser.md), [Viewports](viewports.md)                                                      |
 | `capture`                      | [Sampling](sampling.md)                                                                                        |
 | `comparison`                   | [Comparison thresholds](comparison.md)                                                                         |
+| `budgets`                      | [Motion budgets](budgets.md)                                                                                   |
+| `previews`                     | [Animated previews](../ci/animated-previews.md)                                                                |
 | `identity`, `ignore`           | [Ignore rules](ignore-rules.md)                                                                                |
 | `privacy`                      | [Privacy](privacy.md)                                                                                          |
 | `adapters`                     | [Combining adapters](../integrations/combining-adapters.md), [Custom adapters](../advanced/custom-adapters.md) |
@@ -38,14 +40,15 @@ export default defineConfig({
 
 ## Top level
 
-| Option         | Type                              | Default             | Description                                                                   |
-| -------------- | --------------------------------- | ------------------- | ----------------------------------------------------------------------------- |
-| `baseURL`      | `string`                          | —                   | Base for scenario paths (http/https). Falls back to the first `webServer.url` |
-| `scenarios`    | `Scenario[]`                      | required            | At least one; see [Scenarios](scenarios.md)                                   |
-| `project.name` | `string`                          | `package.json` name | Shown in reports                                                              |
-| `webServer`    | `WebServer \| WebServer[]`        | —                   | Servers to start before capturing                                             |
-| `adapters`     | `{ name, script?, required? }[]`  | `[]`                | Engine adapters expected in the page                                          |
-| `environments` | `Record<string, Partial<Config>>` | —                   | Overrides selected with `--env` or `MOTIONPR_ENV`                             |
+| Option         | Type                              | Default               | Description                                                                                          |
+| -------------- | --------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `baseURL`      | `string`                          | —                     | Base for scenario paths (http/https). Falls back to the first `webServer.url`                        |
+| `scenarios`    | `Scenario[]`                      | required              | At least one; see [Scenarios](scenarios.md)                                                          |
+| `project.name` | `string`                          | `package.json` name   | Shown in reports                                                                                     |
+| `webServer`    | `WebServer \| WebServer[]`        | —                     | Servers to start before capturing                                                                    |
+| `adapters`     | `{ name, script?, required? }[]`  | `[]`                  | Engine adapters expected in the page                                                                 |
+| `against`      | `{ install? }`                    | `{ install: "auto" }` | How `run --against` installs the base commit ([Web server](web-server.md#the-base-commit---against)) |
+| `environments` | `Record<string, Partial<Config>>` | —                     | Overrides selected with `--env` or `MOTIONPR_ENV`                                                    |
 
 ## `output`
 

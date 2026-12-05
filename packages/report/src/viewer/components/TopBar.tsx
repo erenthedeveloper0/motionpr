@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { comparisonMarkdown, captureMarkdown } from "@motionpr/core/markdown";
+import { budgetsMarkdown, comparisonMarkdown, captureMarkdown } from "@motionpr/core/markdown";
 import { engineLabel, relativeDate, shortId } from "../format.ts";
 import { useViewer } from "../state.tsx";
 import { Icon } from "./icons.tsx";
@@ -48,6 +48,7 @@ function ExportMenu({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("pointerdown", onDown);
   }, [onClose]);
   const d = model.data;
+  const budgetSection = d.budgets ? `\n${budgetsMarkdown(d.budgets)}` : "";
   const items: { label: string; hint: string; run: () => void | Promise<void> }[] = [
     ...(d.comparison
       ? [
@@ -61,7 +62,7 @@ function ExportMenu({ onClose }: { onClose: () => void }) {
             hint: "for a pull request or issue",
             run: async () =>
               setNote(
-                (await copyText(comparisonMarkdown(d.comparison!)))
+                (await copyText(comparisonMarkdown(d.comparison!) + budgetSection))
                   ? "Copied to clipboard"
                   : "Copy failed",
               ),
@@ -73,7 +74,9 @@ function ExportMenu({ onClose }: { onClose: () => void }) {
             hint: "capture overview",
             run: async () =>
               setNote(
-                (await copyText(captureMarkdown(d.candidate, "Capture-only report.")))
+                (await copyText(
+                  captureMarkdown(d.candidate, "Capture-only report.") + budgetSection,
+                ))
                   ? "Copied to clipboard"
                   : "Copy failed",
               ),
@@ -216,6 +219,25 @@ export function TopBar({
       ) : (
         <span className="shrink-0 rounded-full bg-g-800 px-3 py-1 text-xs whitespace-nowrap text-g-300">
           Capture only · no baseline
+        </span>
+      )}
+      {d.budgets && (
+        <span
+          className={cx(
+            "hidden h-7 shrink-0 items-center gap-2 rounded-full px-3 text-xs whitespace-nowrap md:flex",
+            d.budgets.status === "failed"
+              ? "bg-sev-critical/12 text-sev-critical"
+              : d.budgets.findings.length
+                ? "bg-sev-warning/12 text-sev-warning"
+                : "bg-ok/10 text-ok",
+          )}
+          data-testid="budgets"
+          title={`Motion budgets: ${d.budgets.findings.length} finding${d.budgets.findings.length === 1 ? "" : "s"}, fails on ${d.budgets.failOn}. Each checkpoint lists its own.`}
+        >
+          {d.budgets.status === "failed" ? "Over budget" : "Within budget"}
+          {d.budgets.findings.length > 0 && (
+            <span className="font-mono text-2xs">{d.budgets.findings.length}</span>
+          )}
         </span>
       )}
       {d.notes.length > 0 && (

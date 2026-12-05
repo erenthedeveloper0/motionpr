@@ -68,7 +68,11 @@ function killTree(child: ChildProcess, signal: NodeJS.Signals): void {
   }
 }
 
-async function stopChild(child: ChildProcess): Promise<void> {
+/**
+ * Stops a child started with `detached` (its own process group on POSIX) and everything it
+ * started: SIGTERM, then SIGKILL after 5 s. Safe to call when it already exited.
+ */
+export async function stopProcessTree(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const exited = new Promise<void>((r) => child.once("exit", () => r()));
   killTree(child, "SIGTERM");
@@ -93,7 +97,7 @@ export async function startWebServers(
   const stop = async () => {
     if (stopped) return;
     stopped = true;
-    await Promise.all(children.map(stopChild));
+    await Promise.all(children.map(stopProcessTree));
   };
 
   try {

@@ -1,6 +1,7 @@
 import {
   browserLabel,
   captureBrowser,
+  type BudgetResult,
   type CaptureBundle,
   type ComparisonResult,
   type Difference,
@@ -40,7 +41,12 @@ function countsLine(t: Terminal, counts: Record<Severity, number>): string {
 export function printComparison(
   t: Terminal,
   result: ComparisonResult,
-  options: { reportPath?: string; maxPerScenario?: number } = {},
+  options: {
+    reportPath?: string;
+    maxPerScenario?: number;
+    /** Animated previews written next to the report, and the summary that shows them. */
+    previews?: { count: number; summaryPath: string };
+  } = {},
 ): void {
   const max = options.maxPerScenario ?? 4;
   const engine = (ref: ComparisonResult["baseline"]) =>
@@ -91,6 +97,10 @@ export function printComparison(
     `  ${t.c.bold("Result")}  ${failed ? t.c.red(t.c.bold("FAILED")) : t.c.green(t.c.bold("PASSED"))}  ${t.c.dim(`fail on: ${result.failOn}${result.failOnUncertain ? " + uncertain" : ""}`)}  ${countsLine(t, result.summary.counts)}`,
   );
   if (options.reportPath) t.write(`  ${t.c.bold("Report")}  ${t.tech(options.reportPath)}`);
+  if (options.previews?.count)
+    t.write(
+      `  ${t.c.bold("Previews")}  ${options.previews.count} animated ${t.c.dim("·")} ${t.tech(options.previews.summaryPath)}`,
+    );
 }
 
 export function printCaptureSummary(t: Terminal, bundle: CaptureBundle, dir: string): void {
@@ -123,8 +133,23 @@ export function printCaptureSummary(t: Terminal, bundle: CaptureBundle, dir: str
   }
 }
 
+/** Motion budget findings for the terminal: a count line, then the findings. */
+export function printBudgets(t: Terminal, result: BudgetResult, max = 12): void {
+  t.write();
+  const counts = { ...result.counts, uncertain: 0 };
+  t.write(
+    `  ${t.c.bold("Budgets")}  ${result.status === "failed" ? t.c.red(t.c.bold("OVER BUDGET")) : t.c.green(t.c.bold("WITHIN BUDGET"))}  ${t.c.dim(`fail on: ${result.failOn}`)}  ${result.findings.length ? countsLine(t, counts) : t.c.dim(`${result.checked.animations} animations checked`)}`,
+  );
+  for (const f of result.findings.slice(0, max))
+    t.write(
+      `    ${severityIcon(t, f.severity)} ${t.c.dim(`${f.scenario} › ${f.checkpoint}:`)} ${truncate(f.message, 140)}`,
+    );
+  if (result.findings.length > max)
+    t.write(`    ${t.c.dim(`+${result.findings.length - max} more in the report and in --json`)}`);
+}
+
 function truncate(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
 
-export { captureMarkdown, comparisonMarkdown, mdEscape } from "@motionpr/core";
+export { budgetsMarkdown, captureMarkdown, comparisonMarkdown, mdEscape } from "@motionpr/core";

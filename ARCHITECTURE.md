@@ -29,17 +29,17 @@ schema sources.
 
 ## Packages
 
-| Package                                  | Role                                                                                                                                 | Published                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
-| `packages/core`                          | Schemas (capture and comparison v2) and migrations, config schema and resolution, easing math, the adapter protocol, storage, errors | bundled                                 |
-| `packages/capture`                       | The Playwright runner (one runner for Chromium, Firefox and WebKit) and the in-page agent                                            | bundled                                 |
-| `packages/comparison`                    | Matching, animation/stagger/timeline/scroll comparison, severity rules, pixel diff                                                   | bundled                                 |
-| `packages/report`                        | The report viewer (React, one HTML file) and its generator                                                                           | bundled                                 |
-| `packages/adapters/{gsap,animejs,lenis}` | Browser-side engine adapters                                                                                                         | bundled as entry points                 |
-| `packages/cli`                           | The `motionpr` CLI and the public entry points                                                                                       | **`@erenthedeveloper0/motionpr`**       |
-| `apps/docs`                              | The website: landing page, documentation, interactive demo, playground                                                               | no                                      |
-| `fixtures/demo-app`                      | The demo app with baseline and candidate variants                                                                                    | inside the package, for `motionpr demo` |
-| `examples/*`                             | Runnable example projects (plain HTML, React with GSAP, Astro with Lenis) with baselines from CI                                     | no                                      |
+| Package                                  | Role                                                                                                                                                                                     | Published                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `packages/core`                          | Schemas (capture and comparison v2) and migrations, config schema and resolution, easing math, the adapter protocol, storage, errors, scenario selection and shard merging, report links | bundled                                 |
+| `packages/capture`                       | The Playwright runner (one runner for Chromium, Firefox and WebKit) and the in-page agent                                                                                                | bundled                                 |
+| `packages/comparison`                    | Matching, animation/stagger/timeline/scroll comparison, severity rules, pixel diff, motion budgets                                                                                       | bundled                                 |
+| `packages/report`                        | The report viewer (React, one HTML file), its generator and the animated previews                                                                                                        | bundled                                 |
+| `packages/adapters/{gsap,animejs,lenis}` | Browser-side engine adapters                                                                                                                                                             | bundled as entry points                 |
+| `packages/cli`                           | The `motionpr` CLI (and the base-commit worktree of `run --against`) and the public entry points                                                                                         | **`@erenthedeveloper0/motionpr`**       |
+| `apps/docs`                              | The website: landing page, documentation, interactive demo, playground                                                                                                                   | no                                      |
+| `fixtures/demo-app`                      | The demo app with baseline and candidate variants                                                                                                                                        | inside the package, for `motionpr demo` |
+| `examples/*`                             | Runnable example projects (plain HTML, React with GSAP, Astro with Lenis) with baselines from CI                                                                                         | no                                      |
 
 ## Invariants
 
@@ -69,3 +69,11 @@ schema sources.
 - The data model: `packages/core/src/schema/capture.ts` and `comparison.ts`
 - The comparison of one pair of animations: `packages/comparison/src/diff-animation.ts`
 - The severity rules: `packages/comparison/src/severity.ts`
+- Motion budgets, which need no baseline: `packages/comparison/src/budgets.ts` (the result types
+  are in `packages/core/src/budgets.ts`)
+- Which scenarios a capture covers (`--scenario`, `--viewport`, `--shard`):
+  `packages/core/src/selection.ts`; merging shards and partial baselines:
+  `packages/core/src/merge.ts`
+- Runs against another commit: `packages/cli/src/against.ts`
+- Animated previews: `packages/report/src/generator/previews.ts` and the APNG writer `apng.ts`
+  beside it; report links: `packages/core/src/report-link.ts`

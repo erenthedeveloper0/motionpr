@@ -8,7 +8,9 @@ import {
   browserLabel,
   captureBrowser,
   contentId,
+  describeSelection,
   maxSeverity,
+  selectionCovers,
   severityRank,
   writeComparisonResult,
   type AnimationComparison,
@@ -696,6 +698,10 @@ export async function compareCaptures(options: CompareOptions): Promise<Comparis
   const assets: ComparisonResult["assets"] = {};
   const scenarios: ScenarioComparison[] = [];
   const cByKey = new Map(c.scenarios.map((s) => [s.key, s]));
+  // A filtered candidate (`--scenario`, `--viewport`) is compared with the part of the baseline
+  // it selected: a scenario it never ran is not evidence that the scenario was removed.
+  const compared = b.scenarios.filter((s) => selectionCovers(c.selection, s));
+  const outside = b.scenarios.length - compared.length;
   const bKeys = new Set(b.scenarios.map((s) => s.key));
 
   const structural = (
@@ -725,7 +731,7 @@ export async function compareCaptures(options: CompareOptions): Promise<Comparis
     return severity;
   };
 
-  for (const sb of b.scenarios) {
+  for (const sb of compared) {
     const sc = cByKey.get(sb.key);
     if (!sc) {
       const severity = structural(
@@ -871,7 +877,18 @@ export async function compareCaptures(options: CompareOptions): Promise<Comparis
     scenarios,
     differences,
     assets,
-    diagnostics: environmentDiagnostics(b, c),
+    diagnostics: [
+      ...environmentDiagnostics(b, c),
+      ...(c.selection && outside > 0
+        ? [
+            {
+              level: "info" as const,
+              code: "PARTIAL_CAPTURE",
+              message: `The current capture covers part of the scenarios (${describeSelection(c.selection)}): ${outside} baseline scenario${outside === 1 ? "" : "s"} outside it ${outside === 1 ? "was" : "were"} not compared.`,
+            },
+          ]
+        : []),
+    ],
   };
   if (options.outputDir) await writeComparisonResult(options.outputDir, result);
   return result;

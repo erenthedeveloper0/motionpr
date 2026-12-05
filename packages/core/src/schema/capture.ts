@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { captureSelectionSchema } from "../selection.ts";
 
 /**
  * MotionPR capture format, version 1.
@@ -553,6 +554,12 @@ export const captureBundleSchema = z.object({
   settings: captureSettingsSchema,
   /** Hash of the capture-relevant configuration; differing hashes are reported as a diagnostic. */
   configHash: z.string(),
+  /**
+   * The part of the configured scenarios this capture covers, when it was filtered
+   * (`--scenario`, `--viewport`). Absent when it covers them all, and in captures made before
+   * MotionPR recorded it: those are compared as complete.
+   */
+  selection: captureSelectionSchema.optional(),
   scenarios: z.array(scenarioResultSchema),
   assets: z.record(assetId, assetSchema),
   diagnostics: z.array(diagnosticSchema),

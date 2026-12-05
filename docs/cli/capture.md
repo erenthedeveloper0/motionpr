@@ -14,16 +14,54 @@ Starts the configured web servers, captures the scenarios and stores the capture
 `output.keep` (5) are removed per engine, oldest first; baselines are never touched. Exits `2` if
 any scenario failed, or if a requested engine is not installed (nothing is captured then).
 
-| Option                | Description                                                            |
-| --------------------- | ---------------------------------------------------------------------- |
-| `-s, --scenario <id>` | Only matching scenario ids; repeatable, comma lists and `*` globs work |
-| `--viewport <name>`   | Only these viewports; repeatable                                       |
-| `--project <name>`    | Alias of `--viewport`                                                  |
-| `--browser <name>`    | `chromium`, `firefox`, `webkit` or `all`; repeatable, comma lists work |
-| `--headed`            | Show the browser window                                                |
-| `--debug`             | Headed, with verbose capture details                                   |
-| `--no-web-server`     | Do not start configured web servers                                    |
-| `-o, --output <dir>`  | Write the capture to `<dir>` instead (`<dir>/<browser>` for several)   |
+| Option                | Description                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `-s, --scenario <id>` | Only matching scenario ids; repeatable, comma lists and `*` globs work                          |
+| `--viewport <name>`   | Only these viewports; repeatable                                                                |
+| `--project <name>`    | Alias of `--viewport`                                                                           |
+| `--browser <name>`    | `chromium`, `firefox`, `webkit` or `all`; repeatable, comma lists work                          |
+| `--headed`            | Show the browser window                                                                         |
+| `--debug`             | Headed, with verbose capture details                                                            |
+| `--no-web-server`     | Do not start configured web servers                                                             |
+| `-o, --output <dir>`  | Write the capture to `<dir>` instead (`<dir>/<browser>` for several)                            |
+| `--shard <i/n>`       | Capture part `i` of `n` of the scenario runs ([below](#shards-workers-and-engines-in-parallel)) |
+| `--workers <n>`       | Scenario runs captured at the same time (default: `capture.concurrency`)                        |
+| `--parallel`          | With several engines, capture with all of them at the same time                                 |
+
+A capture made with `--scenario` or `--viewport` records those filters (`selection`). Compared
+with a complete baseline (by `run -s menu`, or `compare`), it is compared with the baseline's
+scenarios that the same filters select; the others are left out with a `PARTIAL_CAPTURE` note
+rather than reported as removed. Before `0.7.0-alpha`, every other
+scenario was reported as a critical _Scenario removed_.
+
+With [motion budgets](../configuration/budgets.md) configured (since `0.7.0-alpha`),
+each capture is checked against them and the findings are printed; `--json` adds a `budgets`
+object. A finding at or above `budgets.failOn` makes `capture` exit `1` (a failed scenario still
+exits `2`).
+
+## Shards, workers and engines in parallel
+
+Since `0.7.0-alpha`. Three ways to spread a capture, each holding what a serial
+capture holds:
+
+- **`--shard <index>/<total>`** captures one contiguous part of the selected scenario runs
+  (scenario × viewport, in config order; the first shards take one more when they do not divide
+  evenly), for CI jobs that each capture a part. The capture records its part in
+  `selection.shard`; [`motionpr merge`](merge.md) puts the shards back together. Compared on its
+  own, a shard is compared with its part of the baseline (`PARTIAL_CAPTURE`).
+- **`--workers <n>`** captures `n` scenario runs at the same time, each in its own browser
+  context, like `capture.concurrency` but without changing the config, so the config hash and
+  every baseline stay comparable. Replay is deterministic; live observations (start offsets,
+  scroll samples) get noisier on a busy machine.
+- **`--parallel`** captures with every engine of `--browser all` (or a list) at the same time,
+  against the same web server. Each engine's output is held and printed whole, in engine order.
+
+```bash
+npx motionpr capture --shard 2/4 -o shards/2     # one CI job's part
+npx motionpr merge shards/1 shards/2 shards/3 shards/4
+npx motionpr capture --workers 4                 # four scenario runs at a time
+npx motionpr capture --browser all --parallel    # three engines at a time
+```
 
 ## Examples
 

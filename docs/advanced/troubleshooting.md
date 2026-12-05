@@ -71,6 +71,25 @@ webServer: { command: "npm run dev", url: "http://localhost:3000", reuseExisting
 The generated config uses `reuseExistingServer: !process.env.CI`: reuse locally, always start fresh
 in CI.
 
+With `run --against`, MotionPR serves the base commit and then the current checkout on that URL
+itself, so a running server is never reused: stop it first.
+
+## `--against`: "No commit … in this repository" (`GIT_REF_NOT_FOUND`)
+
+The ref is not in this clone. A remote branch needs a fetch (`git fetch origin main`); in GitHub
+Actions, `actions/checkout` fetches one commit by default, so check out with `fetch-depth: 0` (or
+fetch the base branch in a step before MotionPR). MotionPR says when the clone is shallow. Refs
+that start with `-` are refused before git runs.
+
+## `--against`: "Installing the base commit's dependencies failed" (`INSTALL_FAILED`)
+
+The error shows the command, where it ran and its last output. `against.install: "auto"` runs the
+frozen install of the lockfile it finds; set `against.install` to the command your project uses,
+or to `false` when the web server needs no dependencies
+([Web server](../configuration/web-server.md#the-base-commit---against)). `GIT_FAILED` means git is
+missing, the config is not in a git repository, or the config's directory does not exist at the
+base commit.
+
 ## "Web server command exited" or "Timed out waiting for …"
 
 The error includes the last lines of the server's output. Check that `webServer.url` is the URL
@@ -125,6 +144,25 @@ are compared exactly.
 Validation errors show the file and the exact path, for example `scenarios[0].steps[2].selector`.
 TypeScript configs get completion and type errors in your editor through `defineConfig`.
 
+## `motionpr merge`: "… are not shards of one run" (`MERGE_FAILED`)
+
+`merge` (since `0.7.0-alpha`) puts together the captures of one run split with
+`--shard`, and the message names what differs between them. Shards captured on different
+commits, with a different config, MotionPR version, engine, browser build or platform, or with
+different `--scenario` / `--viewport` filters cannot be merged: capture every shard again from
+the same commit on the same runner image. `Missing shard 2/4` means a shard job failed before its
+capture was uploaded, or its artifact was not downloaded; `is not a shard` means a capture made
+without `--shard` was given. See [`motionpr merge`](../cli/merge.md).
+
+## `baseline accept`: "covers part of the scenarios … and cannot be combined" (`CAPTURE_PARTIAL`)
+
+A capture made with `--scenario`, `--viewport` or `--shard` replaces only the baseline scenarios it
+selected; the others stay as approved (since `0.7.0-alpha`). That is only done when
+both captures come from the same config, MotionPR version, engine, browser build and platform, or
+the baseline would hold scenarios that cannot be compared with one another. Capture every
+scenario (or merge the shards of a run) and accept that capture. A `capture.concurrency` that
+depends on the environment (`ci ? 2 : 1`) changes the config hash; pass `--workers` instead.
+
 ## The report shows "Report unavailable"
 
 The HTML file has no data embedded (for example the bare template was copied). Regenerate:
@@ -138,7 +176,7 @@ npx motionpr report --regenerate
 | Code      | Meaning                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------- |
 | 0         | Success; comparison within thresholds                                                          |
-| 1         | A configured regression threshold was exceeded (`comparison.failOn`)                           |
+| 1         | A configured regression threshold was exceeded (`comparison.failOn` or `budgets.failOn`)       |
 | 2         | Configuration, execution or comparison error (including failed captures in `motionpr capture`) |
 | 130 / 143 | Interrupted (Ctrl+C / SIGTERM); servers and the browser are shut down first                    |
 
@@ -198,4 +236,5 @@ Captures and comparisons carry diagnostics; the report lists them per checkpoint
 | `SCROLL_NATIVE`, `SCROLL_LOW_FRAME_RATE`                   | info                              | `scrollTo` used native scrolling; few frames were sampled while waiting for scroll                                                               |
 | `BROWSER_VERSION_DIFFERS`, `PLATFORM_DIFFERS`              | warning                           | Baseline and candidate come from different browsers or platforms                                                                                 |
 | `CONFIG_DIFFERS`                                           | info                              | The capture configuration changed between baseline and candidate                                                                                 |
+| `PARTIAL_CAPTURE`                                          | info                              | The candidate was filtered (`--scenario`, `--viewport`): baseline scenarios outside the filter were not compared                                 |
 | `SAMPLE_COUNT_DIFFERS`                                     | info                              | Different `capture.samples`; path comparisons use endpoints only                                                                                 |

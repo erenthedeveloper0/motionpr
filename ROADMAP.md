@@ -1,12 +1,35 @@
 # Roadmap
 
-What comes after `0.6.0-alpha`, roughly in order. Nothing under "Towards a beta" or "Later" is
+What comes after `0.7.0-alpha`, roughly in order. Nothing under "Towards a beta" or "Later" is
 built yet; what is built is in [the changelog](CHANGELOG.md) and
 [Limitations](docs/advanced/limitations.md). Order changes with what users run into; open an
 issue to argue for something.
 
 ## Done
 
+- **Animated previews for pull requests** (`0.7.0-alpha`). Each changed
+  checkpoint as an animated PNG, baseline and current side by side on one clock, cropped to where
+  elements move, in a `summary.md` next to the report, and report links
+  (`#scenario=…&checkpoint=…&t=…`) that open the report at a scenario, a checkpoint and a time.
+  See [Animated previews](docs/ci/animated-previews.md).
+- **Parallel and sharded runs** (`0.7.0-alpha`). `--shard 2/4` captures one part
+  of the scenario runs, and `motionpr merge` puts the shards of a CI matrix back into the capture a
+  serial run would have made; `--workers` spreads scenarios over contexts within an engine, and
+  `--parallel` runs the engines of a multi-engine run at the same time against one web server.
+  See [`motionpr merge`](docs/cli/merge.md) and
+  [Sharding a large suite](docs/ci/github-actions.md#sharding-a-large-suite).
+- **Motion budgets** (`0.7.0-alpha`). Rules in `budgets` that every capture is
+  checked against without a baseline: a ceiling on how long an interaction's motion runs and on
+  how many elements move at once, the durations and easing tokens a design system allows
+  (compared as curves), and layout properties animated where `transform` would do. `capture` and
+  `run` report the findings in the terminal, the report, the step summary and `--json`, and exit
+  `1` when one reaches `budgets.failOn`. See [Motion budgets](docs/configuration/budgets.md).
+- **Base-branch comparison as a run mode** (`0.7.0-alpha`).
+  `motionpr run --against main` checks the base commit out into a temporary git worktree,
+  installs its dependencies, builds and serves it with the same `webServer`, captures both sides
+  with the same engines on the same machine, and compares them: a pull request needs no committed
+  baseline. See [`motionpr run`](docs/cli/run.md#against-a-branch) and
+  [Pull request workflow](docs/ci/pull-request-workflow.md#strategy-b-compare-against-the-base-branch).
 - **Example projects** (`0.6.0-alpha`). Three standalone projects in
   [`examples/`](examples/README.md): plain HTML, React with GSAP through `useGSAP`, and Astro with
   Lenis, each with scenarios, a baseline captured by CI on Linux and a change to try. The Examples
@@ -55,50 +78,29 @@ Two features per release, in this order. A beta follows when the capture schema 
 `1.0`, the public API has been reviewed, the documentation is versioned, and everything below is
 verified in Chromium, Firefox and WebKit.
 
-### `0.7.0-alpha`
+### `0.8.0-alpha`
 
-1. **Base-branch comparison as a run mode.** `motionpr run --against main` checks out the base
-   commit in a temporary git worktree, builds and serves it with the same `webServer`, captures
-   both sides in the same browser on the same machine, and compares them. A pull request then
-   needs no committed baseline and no capture from a matching platform. Today this is a
-   [workflow recipe](docs/ci/pull-request-workflow.md#strategy-b-compare-against-the-base-branch).
-2. **A Motion adapter** (the library formerly Framer Motion): `animate()`, `motion` components and
+1. **A Motion adapter** (the library formerly Framer Motion): `animate()`, `motion` components and
    layout animations, recorded with their declared springs (stiffness, damping, mass, bounce,
    visual duration) and compared as springs, so a spring that now overshoots, settles later or
    starts with another velocity is named as such rather than as an easing curve that moved. Where
    Motion hands an animation to the Web Animations API, MotionPR already sees it; the adapter adds
    what runs on Motion's own frame loop.
-
-### `0.8.0-alpha`
-
-3. **A motion accessibility audit.** Each scenario captured a second time with
+2. **A motion accessibility audit.** Each scenario captured a second time with
    `prefers-reduced-motion: reduce`, and the recorded motion checked against what reduced motion
    should take away: large translations, zoom and parallax, scroll-linked motion, smooth scrolling
    and loops that play on their own. Findings name the element, how far and how fast it still
    moves, and the WCAG success criterion concerned (2.3.3 Animation from Interactions, 2.2.2 Pause,
    Stop, Hide). They form their own category and fail a run only when a rule says so.
-4. **Motion budgets**: rules that need no baseline, checked on every capture and in CI from the
-   first run. A ceiling on an interaction's duration, the durations and easing tokens a design
-   system allows (`--ease-out-expo`; `200ms` or `320ms`), a limit on simultaneous animations, and
-   layout properties (`width`, `top`) animated where `transform` would do.
 
 ### `0.9.0-alpha`
 
-5. **A scenario recorder.** `motionpr record <url>` opens a browser and writes what you do there
+3. **A scenario recorder.** `motionpr record <url>` opens a browser and writes what you do there
    (clicks, hovers, typing, wheel, keys) as scenario steps, with the most robust selectors it can
    find (test ids, roles, labels) and `waitForAnimations` and `capture` steps where the motion
    settles. Storybook stories, with their `play` functions, become scenarios without a config
    written by hand.
-6. **Parallel and sharded runs.** The engines of a `--browser all` run in parallel against one web
-   server, scenarios spread over workers within an engine, and `--shard 2/4` with a merge step for
-   CI matrices, with the same results as a serial run.
-
-### `0.10.0-alpha`
-
-7. **Animated previews for pull requests.** Each changed checkpoint rendered as a short animated
-   image, baseline and candidate side by side on one clock, next to the Markdown summary
-   `motionpr run` writes, and report links that open at a scenario, a checkpoint and a time.
-8. **Motion without an adapter: canvas, WebGL and video.** Optical flow over the deterministic
+4. **Motion without an adapter: canvas, WebGL and video.** Optical flow over the deterministic
    frames: where pixels move, in which direction, how far and with what velocity profile, compared
    like scroll motion. It covers what no adapter reports (Three.js and PixiJS scenes, `<video>`,
    Lottie), with a Lottie adapter for declared timing where it is available.

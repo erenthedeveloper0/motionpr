@@ -122,3 +122,15 @@ each change with a rule ([Severity](../features/severity.md)), diffs screenshots
 writes `comparison.json`. `@motionpr/report` copies a prebuilt viewer (React, Tailwind, fonts,
 inlined into one HTML file) and embeds both captures and the comparison as inert JSON. Frames stay
 separate files in `assets/`.
+
+## Runs against another commit
+
+`motionpr run --against <ref>` (since `0.7.0-alpha`; `packages/cli/src/against.ts`)
+resolves the ref with `git rev-parse`, adds a detached worktree in the system's temporary
+directory (`git worktree add`; git runs without a shell, and refs starting with `-` are refused),
+runs the base commit's frozen install there, and starts the configured web servers with the
+worktree as their working directory. The capture itself is an ordinary `runCapture()` with the
+current checkout's config and adapter scripts and `git` set to the base commit, written to
+`.motionpr/tmp/base/<browser>/`. The servers stop and the worktree is removed (`git worktree
+remove`, also on errors and Ctrl+C) before the servers start again in the current checkout. The
+two captures then go through the same comparison and report as a committed baseline would.

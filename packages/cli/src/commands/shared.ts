@@ -97,39 +97,58 @@ export function banner(t: Terminal, title: string): void {
 }
 
 /** Renders capture progress: one spinner per scenario, diagnostics in verbose mode. */
-export function captureProgress(t: Terminal): (event: CaptureEvent) => void {
-  let spinner: Spinner | null = null;
-  let current = "";
-  let checkpoints = 0;
-  let animations = 0;
+/**
+ * Progress lines for a capture. With `concurrent` (several scenario runs at once), each run gets a
+ * line when it starts and one when it ends, with its own counts; otherwise one spinner follows
+ * the current run.
+ */
+export function captureProgress(
+  t: Terminal,
+  options: { concurrent?: boolean } = {},
+): (event: CaptureEvent) => void {
+  const runs = new Map<
+    string,
+    { spinner: Spinner | null; checkpoints: number; animations: number }
+  >();
   return (event) => {
     switch (event.type) {
       case "browser":
         t.debug(`${BROWSER_LABELS[event.name]} ${event.version}`);
         break;
-      case "scenario:start":
-        current = `${event.key}`;
-        checkpoints = 0;
-        animations = 0;
-        spinner = t.spinner(`${t.c.dim(`[${event.index + 1}/${event.total}]`)} ${current}`);
+      case "scenario:start": {
+        const label = `${t.c.dim(`[${event.index + 1}/${event.total}]`)} ${event.key}`;
+        let spinner: Spinner | null = null;
+        if (options.concurrent) t.step(label);
+        else spinner = t.spinner(label);
+        runs.set(event.key, { spinner, checkpoints: 0, animations: 0 });
         break;
+      }
       case "step":
-        spinner?.update(`${t.c.dim(`${current} ›`)} ${event.description}`);
+        runs.get(event.key)?.spinner?.update(`${t.c.dim(`${event.key} ›`)} ${event.description}`);
         break;
-      case "checkpoint":
-        checkpoints++;
-        animations += event.animations;
+      case "checkpoint": {
+        const run = runs.get(event.key);
+        if (run) {
+          run.checkpoints++;
+          run.animations += event.animations;
+        }
         break;
+      }
       case "scenario:end": {
+        const run = runs.get(event.key) ?? { spinner: null, checkpoints: 0, animations: 0 };
+        runs.delete(event.key);
+        const { checkpoints, animations } = run;
         const detail = t.c.dim(
           `${checkpoints} checkpoint${checkpoints === 1 ? "" : "s"} · ${animations} animation${animations === 1 ? "" : "s"} · ${formatDuration(event.durationMs)}`,
         );
-        if (event.status === "passed") spinner?.succeed(`${event.key}  ${detail}`);
-        else {
-          spinner?.fail(`${event.key}  ${t.c.red("failed")}`);
+        if (event.status === "passed") {
+          if (run.spinner) run.spinner.succeed(`${event.key}  ${detail}`);
+          else t.success(`${event.key}  ${detail}`);
+        } else {
+          if (run.spinner) run.spinner.fail(`${event.key}  ${t.c.red("failed")}`);
+          else t.fail(`${event.key}  ${t.c.red("failed")}`);
           if (event.error) t.hint(event.error);
         }
-        spinner = null;
         break;
       }
       case "diagnostic":
@@ -140,6 +159,53 @@ export function captureProgress(t: Terminal): (event: CaptureEvent) => void {
         break;
     }
   };
+}
+
+/** `--workers <n>`: a positive integer, or undefined when not given. */
+export function parseWorkers(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 16)
+    throw new MotionprError("CONFIG_INVALID", `Invalid --workers "${value}".`, {
+      hint: "Use a whole number from 1 to 16.",
+    });
+  return n;
+}
+
+/**
+ * Runs `work` for every engine: one after another, or with `parallel` all at once, each writing
+ * to its own buffered terminal that is printed in engine order as soon as the engines before it
+ * are done. Results come back in engine order; the first error is thrown once every engine has
+ * finished and printed.
+ */
+export async function forEachEngine<T>(
+  t: Terminal,
+  browsers: readonly BrowserName[],
+  parallel: boolean,
+  work: (browser: BrowserName, t: Terminal) => Promise<T>,
+): Promise<T[]> {
+  if (!parallel || browsers.length < 2) {
+    const out: T[] = [];
+    for (const browser of browsers) out.push(await work(browser, t));
+    return out;
+  }
+  const terminals = browsers.map(() => t.buffered());
+  const settled = browsers.map((browser, i) =>
+    work(browser, terminals[i]!).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    ),
+  );
+  const out: T[] = [];
+  let failure: { error: unknown } | null = null;
+  for (let i = 0; i < browsers.length; i++) {
+    const result = await settled[i]!;
+    terminals[i]!.flush();
+    if (result.ok) out.push(result.value);
+    else failure ??= { error: result.error };
+  }
+  if (failure) throw failure.error;
+  return out;
 }
 
 function logDiagnostic(t: Terminal, d: Diagnostic): void {

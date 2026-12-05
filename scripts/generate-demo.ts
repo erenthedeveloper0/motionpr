@@ -10,7 +10,7 @@
  */
 import { mkdir, rm, writeFile, cp } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { isBrowserName, resolveConfig } from "@motionpr/core";
+import { comparisonMarkdown, isBrowserName, resolveConfig } from "@motionpr/core";
 import { launchBrowser, runCapture } from "@motionpr/capture";
 import { compareCaptures } from "@motionpr/comparison";
 import { readFile } from "node:fs/promises";
@@ -99,6 +99,9 @@ if (htmlDir) {
     baseline: { dir: captures.baseline!.dir, value: captures.baseline!.bundle },
     comparison: { dir: comparisonDir, value: result },
     project: "MotionPR demo · Halcyon Studio",
+    // Animated previews and summary.md, as `motionpr run` writes them (checked by the e2e specs).
+    previews: { max: 10, size: 400, crop: true },
+    summary: comparisonMarkdown(result),
   });
   await writeFile(join(htmlDir, "comparison.json"), JSON.stringify(result));
   console.log(`wrote ${report.indexPath}`);

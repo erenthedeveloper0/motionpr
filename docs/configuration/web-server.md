@@ -41,6 +41,44 @@ them must become ready.
   them in the foreground, as in the
   [Astro example](https://github.com/erenthedeveloper0/motionpr/tree/main/examples/astro-lenis).
 
+## The base commit (`--against`)
+
+`motionpr run --against <ref>` (since `0.7.0-alpha`) starts the same servers in a
+temporary git worktree of another commit, to build and serve it, before it starts them in the
+current checkout ([`motionpr run`](../cli/run.md#against-a-branch)). `cwd` resolves from the
+worktree's copy of the config file's directory, and the worktree needs the commit's dependencies
+first:
+
+```ts
+import { defineConfig } from "@erenthedeveloper0/motionpr";
+
+export default defineConfig({
+  baseURL: "http://localhost:4173",
+  webServer: { command: "npm run build && npm run preview", url: "http://localhost:4173" },
+  against: { install: "npm ci --ignore-scripts" },
+  scenarios: [{ id: "home", steps: [{ type: "capture", label: "loaded" }] }],
+});
+```
+
+| Option            | Default  | Description                                                                                     |
+| ----------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `against.install` | `"auto"` | Installs the base commit's dependencies in the worktree before its servers start (values below) |
+
+- `"auto"` looks for a lockfile from the config file's directory up to the repository's root and
+  runs its frozen install where the lockfile is: `pnpm install --frozen-lockfile`
+  (`pnpm-lock.yaml`), `npm ci` (`package-lock.json`, `npm-shrinkwrap.json`),
+  `yarn install --immutable` (`yarn.lock` with `.yarnrc.yml`) or `yarn install --frozen-lockfile`
+  (`yarn.lock`), `bun install --frozen-lockfile` (`bun.lock`, `bun.lockb`). Without a lockfile it
+  installs nothing.
+- A string is a shell command, run in the worktree's copy of the config file's directory.
+- `false` installs nothing, for a site that needs no dependencies.
+
+The base commit is built with its own dependencies, not the current checkout's, so a pull request
+that upgrades an animation engine compares against the version it upgrades from. The install's
+output is printed with `--verbose`, and its last lines when it fails (`INSTALL_FAILED`). Files git
+does not track (`.env`, generated code) are not in the worktree, and submodules are not checked
+out: make the install command create what the build needs.
+
 ## Production builds
 
 Motion in development builds can differ from production (dev-only CSS, unminified engines,

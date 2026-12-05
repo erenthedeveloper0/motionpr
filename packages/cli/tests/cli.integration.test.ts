@@ -4,12 +4,13 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_ENGINE_RUN, TEST_BROWSER } from "../../capture/tests/helpers/browser.ts";
+import { readApng } from "../../report/tests/apng-reader.ts";
 
 const BIN = fileURLToPath(new URL("../dist/bin.js", import.meta.url));
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -356,7 +357,7 @@ export default defineConfig({
 });
 
 /** A project whose page and server live in a temporary directory (see PAGE and SERVER). */
-async function pageProject(prefix: string, steps: unknown[] = DEFAULT_STEPS) {
+async function pageProject(prefix: string, steps: unknown[] = DEFAULT_STEPS, extra = "") {
   const project = await mkdtemp(join(tmpdir(), prefix));
   const projectPort = 45000 + Math.floor(Math.random() * 3000);
   await writeFile(join(project, "package.json"), JSON.stringify({ name: prefix, type: "module" }));
@@ -378,7 +379,7 @@ export default defineConfig({
   webServer: { command: "node server.mjs", url: ${JSON.stringify(url)}, env: { PORT: "${projectPort}" } },
   browser: { viewport: { width: 800, height: 500 } },
   capture: { waitForNetworkIdle: false },
-  scenarios: [{ id: "panel", steps: ${JSON.stringify(steps)} }],
+  scenarios: [{ id: "panel", steps: ${JSON.stringify(steps)} }],${extra}
 });
 `,
   );
@@ -572,7 +573,33 @@ describe.runIf(DEFAULT_ENGINE_RUN)(
         "firefox:passed",
         "webkit:failed",
       ]);
-    }, 300_000);
+
+      // The same run with every engine at the same time: the same results, each engine's output
+      // and step summary in engine order.
+      const summary = join(project, "parallel-summary.md");
+      const together = await cli(["run", "--browser", "all", "--parallel", "--json"], project, {
+        GITHUB_STEP_SUMMARY: summary,
+      });
+      expect(together.code, together.stderr).toBe(1);
+      const parallel = JSON.parse(together.stdout) as MultiRun;
+      expect(parallel.exitCode).toBe(1);
+      expect(parallel.browsers.map((b) => `${b.browser}:${b.status}`)).toEqual([
+        "chromium:failed",
+        "firefox:passed",
+        "webkit:failed",
+      ]);
+      for (const b of [parallel.browsers[0]!, parallel.browsers[2]!])
+        expect(b.differences.map((d) => d.title).join("\n"), b.browser).toContain(
+          "Duration 300ms → 650ms",
+        );
+      expect(together.stderr).toContain("engines at the same time");
+      expect(together.stderr).toMatch(
+        /\n {2}Chromium\n[\s\S]*\n {2}Firefox\n[\s\S]*\n {2}WebKit\n/,
+      );
+      expect(await readFile(summary, "utf8")).toMatch(
+        /### Chromium[\s\S]*### Firefox[\s\S]*### WebKit/,
+      );
+    }, 420_000);
 
     it("refuses to compare different engines unless asked, and marks cross-browser results", async () => {
       const refused = await cli(
@@ -640,3 +667,501 @@ describe.runIf(DEFAULT_ENGINE_RUN)(
     }, 120_000);
   },
 );
+
+describe(`motionpr run --against (${TEST_BROWSER})`, () => {
+  let project: string;
+  let againstPort: number;
+  let commit: string;
+
+  const git = async (...args: string[]) => {
+    const { execFileSync } = await import("node:child_process");
+    return execFileSync("git", args, {
+      cwd: project,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "t",
+        GIT_AUTHOR_EMAIL: "t@example.com",
+        GIT_COMMITTER_NAME: "t",
+        GIT_COMMITTER_EMAIL: "t@example.com",
+      },
+    }).trim();
+  };
+
+  beforeAll(async () => {
+    const { realpath, symlink } = await import("node:fs/promises");
+    project = await realpath(await mkdtemp(join(tmpdir(), "motionpr-against-cli-")));
+    againstPort = 45000 + Math.floor(Math.random() * 2000);
+    await writeFile(
+      join(project, "package.json"),
+      JSON.stringify({ name: "against", type: "module" }),
+    );
+    await writeFile(join(project, "server.mjs"), SERVER);
+    await writeFile(join(project, "index.html"), PAGE(300));
+    await writeFile(join(project, ".gitignore"), "node_modules/\n.motionpr/\nsummary.md\n");
+    await writeFile(
+      join(project, "motionpr.config.mjs"),
+      `import { defineConfig } from "@erenthedeveloper0/motionpr";
+export default defineConfig({
+  baseURL: "http://127.0.0.1:${againstPort}",
+  webServer: { command: "node server.mjs", url: "http://127.0.0.1:${againstPort}" },
+  capture: { frames: { enabled: false } },
+  scenarios: [{ id: "panel", steps: [{ type: "click", selector: "[data-testid=toggle]" }, { type: "capture", label: "open" }] }],
+});
+`,
+    );
+    await writeFile(
+      join(project, "no-server.config.mjs"),
+      `export default { baseURL: "http://127.0.0.1:${againstPort}", scenarios: [{ id: "panel" }] };\n`,
+    );
+    await mkdir(join(project, "node_modules/@erenthedeveloper0"), { recursive: true });
+    await symlink(
+      join(ROOT, "packages/cli"),
+      join(project, "node_modules/@erenthedeveloper0/motionpr"),
+      "junction",
+    );
+    await git("init", "-q", "-b", "main");
+    await git("config", "commit.gpgsign", "false");
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "base");
+    commit = await git("rev-parse", "HEAD");
+  });
+
+  afterAll(async () => {
+    await rm(project, { recursive: true, force: true });
+  });
+
+  it("compares the working tree with a commit built and captured in a temporary worktree", async () => {
+    await writeFile(join(project, "index.html"), PAGE(600));
+    const env = { PORT: String(againstPort), GITHUB_STEP_SUMMARY: join(project, "summary.md") };
+    const changed = await cli(["run", "--against", "main", "--json"], project, env);
+    expect(changed.code, changed.stderr).toBe(1);
+    const result = JSON.parse(changed.stdout) as {
+      against: { ref: string; commit: string };
+      browser: string;
+      differences: { title: string }[];
+      report: string;
+    };
+    expect(result.against).toEqual({ ref: "main", commit });
+    expect(result.browser).toBe(TEST_BROWSER);
+    expect(result.differences.map((d) => d.title)).toEqual(
+      expect.arrayContaining([expect.stringContaining("Duration 300ms → 600ms")]),
+    );
+    expect(changed.stderr).toContain(
+      `Checking out main (${commit.slice(0, 7)}) in a temporary worktree`,
+    );
+    expect(await readFile(join(project, "summary.md"), "utf8")).toContain(
+      `Compared with \`main\` (\`${commit.slice(0, 7)}\`), built and captured in this run.`,
+    );
+    expect(await readFile(result.report, "utf8")).toContain("temporary git worktree");
+    const base = JSON.parse(
+      await readFile(join(project, `.motionpr/tmp/base/${TEST_BROWSER}/capture.json`), "utf8"),
+    ) as { project: { git?: { commit?: string; branch?: string } } };
+    expect(base.project.git).toEqual({ commit, branch: "main" });
+    // No committed baseline was needed or written, and the worktree is gone.
+    expect(existsSync(join(project, ".motionpr/baseline"))).toBe(false);
+    expect((await git("worktree", "list", "--porcelain")).match(/^worktree /gm)).toHaveLength(1);
+
+    await writeFile(join(project, "index.html"), PAGE(300));
+    const same = await cli(["run", "--against", "HEAD", "--json"], project, env);
+    expect(same.code, same.stderr).toBe(0);
+    const sameResult = JSON.parse(same.stdout) as {
+      summary: { status: string; counts: { critical: number; warning: number } };
+    };
+    expect(sameResult.summary.status).toBe("passed");
+    expect(sameResult.summary.counts.critical + sameResult.summary.counts.warning).toBe(0);
+  }, 180_000);
+
+  it("refuses what it cannot compare with exit 2, before checking anything out", async () => {
+    const env = { PORT: String(againstPort) };
+    const unknown = await cli(["run", "--against", "no-such-branch", "--json"], project, env);
+    expect(unknown.code).toBe(2);
+    expect((JSON.parse(unknown.stdout) as { error: { code: string } }).error.code).toBe(
+      "GIT_REF_NOT_FOUND",
+    );
+    const option = await cli(["run", "--against=--output=x", "--json"], project, env);
+    expect(option.code).toBe(2);
+    expect((JSON.parse(option.stdout) as { error: { code: string } }).error.code).toBe(
+      "GIT_REF_NOT_FOUND",
+    );
+    const noServer = await cli(["run", "--against", "main", "--no-web-server"], project, env);
+    expect(noServer.code).toBe(2);
+    expect(noServer.stderr).toContain("--against cannot be combined with --no-web-server");
+    const unconfigured = await cli(
+      ["run", "--against", "main", "-c", "no-server.config.mjs"],
+      project,
+      env,
+    );
+    expect(unconfigured.code).toBe(2);
+    expect(unconfigured.stderr).toContain("--against needs a configured webServer");
+
+    const { createServer } = await import("node:http");
+    const running = createServer((_req, res) => res.end("someone else"));
+    await new Promise<void>((done) => running.listen(againstPort, "127.0.0.1", () => done()));
+    try {
+      const busy = await cli(["run", "--against", "main"], project, env);
+      expect(busy.code).toBe(2);
+      expect(busy.stderr).toContain(`Something is already serving http://127.0.0.1:${againstPort}`);
+    } finally {
+      await new Promise<void>((done) => running.close(() => done()));
+    }
+    expect((await git("worktree", "list", "--porcelain")).match(/^worktree /gm)).toHaveLength(1);
+  }, 120_000);
+});
+
+describe(`filtered runs (${TEST_BROWSER})`, () => {
+  it("compares `run -s` with the selected part of the baseline (was: the rest critical as removed)", async () => {
+    const { symlink } = await import("node:fs/promises");
+    const project = await mkdtemp(join(tmpdir(), "motionpr-filtered-"));
+    const filteredPort = 47000 + Math.floor(Math.random() * 2000);
+    try {
+      await writeFile(join(project, "package.json"), JSON.stringify({ name: "f", type: "module" }));
+      await writeFile(join(project, "server.mjs"), SERVER);
+      await writeFile(join(project, "index.html"), PAGE(300));
+      const open = `steps: [{ type: "click", selector: "[data-testid=toggle]" }, { type: "capture", label: "open" }]`;
+      await writeFile(
+        join(project, "motionpr.config.mjs"),
+        `export default {
+  baseURL: "http://127.0.0.1:${filteredPort}",
+  webServer: { command: "node server.mjs", url: "http://127.0.0.1:${filteredPort}" },
+  capture: { frames: { enabled: false } },
+  scenarios: [{ id: "one", ${open} }, { id: "two", ${open} }],
+};
+`,
+      );
+      await mkdir(join(project, "node_modules/@erenthedeveloper0"), { recursive: true });
+      await symlink(
+        join(ROOT, "packages/cli"),
+        join(project, "node_modules/@erenthedeveloper0/motionpr"),
+        "junction",
+      );
+      const env = { PORT: String(filteredPort) };
+      expect((await cli(["run"], project, env)).code).toBe(0);
+      expect((await cli(["baseline", "accept"], project)).code).toBe(0);
+
+      const filtered = await cli(["run", "-s", "one", "--json"], project, env);
+      expect(filtered.code, filtered.stderr).toBe(0);
+      const result = JSON.parse(filtered.stdout) as {
+        scenarios: { key: string }[];
+        differences: unknown[];
+        diagnostics: { code: string }[];
+        capture: { dir: string };
+      };
+      expect(result.scenarios.map((s) => s.key)).toEqual(["one@default"]);
+      expect(result.differences).toEqual([]);
+      expect(result.diagnostics.map((d) => d.code)).toContain("PARTIAL_CAPTURE");
+      const capture = JSON.parse(
+        await readFile(join(result.capture.dir, "capture.json"), "utf8"),
+      ) as {
+        selection?: unknown;
+      };
+      expect(capture.selection).toEqual({ scenarios: ["one"] });
+      // No budget configured: the JSON output has no budgets field.
+      expect(result).not.toHaveProperty("budgets");
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+describe(`motion budgets (${TEST_BROWSER})`, () => {
+  const BUDGETS = (failOn = "warning") => `
+  budgets: {
+    maxDuration: 1000,
+    durations: { fast: 200, base: 300 },
+    easings: { "--ease-out-expo": "cubic-bezier(.16,1,.3,1)" },
+    layoutProperties: true,
+    failOn: "${failOn}",
+  },`;
+  interface Budgets {
+    status: string;
+    rules: string[];
+    findings: { rule: string; element?: string; value: string; allowed: string }[];
+  }
+
+  it("checks every capture and run against the budgets, without a baseline", async () => {
+    const project = await pageProject("motionpr-budgets-", DEFAULT_STEPS, BUDGETS());
+    const summary = join(project, "summary.md");
+    try {
+      const within = await cli(["capture", "--json"], project);
+      expect(within.code, within.stderr).toBe(0);
+      const ok = (JSON.parse(within.stdout) as { budgets: Budgets }).budgets;
+      expect(ok.status).toBe("passed");
+      expect(ok.rules).toEqual(["max-duration", "duration", "easing", "layout-property"]);
+      expect(ok.findings).toEqual([]);
+
+      await writeFile(join(project, "index.html"), PAGE(450));
+      const over = await cli(["capture", "--json"], project);
+      expect(over.code, over.stderr).toBe(1);
+      const broken = (JSON.parse(over.stdout) as { budgets: Budgets }).budgets;
+      expect(broken.status).toBe("failed");
+      expect(broken.findings).toEqual([
+        expect.objectContaining({
+          rule: "duration",
+          element: "test-id:panel",
+          value: "450ms",
+          allowed: "fast or base",
+        }),
+      ]);
+
+      // run: the budgets fail it even without a baseline, in the terminal, the step summary and the report.
+      const run = await cli(["run"], project, { GITHUB_STEP_SUMMARY: summary });
+      expect(run.code, run.stderr).toBe(1);
+      expect(run.stderr).toContain("OVER BUDGET");
+      expect(run.stderr).toContain("test-id:panel animates transform for 450ms");
+      const markdown = await readFile(summary, "utf8");
+      expect(markdown).toContain("### Motion budgets · over budget");
+      expect(markdown).toContain("| `duration` |");
+      const html = await readFile(
+        join(project, ".motionpr/report", TEST_BROWSER, "index.html"),
+        "utf8",
+      );
+      expect(html).toContain('"budgets":{"status":"failed"');
+
+      // With a baseline: an unchanged comparison still fails on the budgets.
+      expect((await cli(["baseline", "accept", "--yes"], project)).code).toBe(0);
+      const compared = await cli(["run", "--json"], project);
+      expect(compared.code, compared.stderr).toBe(1);
+      const result = JSON.parse(compared.stdout) as {
+        summary: { status: string };
+        diagnostics: { code: string }[];
+        budgets: Budgets;
+      };
+      expect(result.summary.status).toBe("passed");
+      expect(result.budgets.status).toBe("failed");
+
+      // Budgets are not part of the config hash: changing them leaves the baseline comparable.
+      const config = join(project, "motionpr.config.mjs");
+      await writeFile(
+        config,
+        (await readFile(config, "utf8")).replace('failOn: "warning"', 'failOn: "never"'),
+      );
+      const reported = await cli(["run", "--json"], project);
+      expect(reported.code, reported.stderr).toBe(0);
+      const only = JSON.parse(reported.stdout) as typeof result;
+      expect(only.budgets.status).toBe("passed");
+      expect(only.budgets.findings).toHaveLength(1);
+      expect(only.diagnostics.map((d) => d.code)).not.toContain("CONFIG_DIFFERS");
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+});
+
+describe(`animated previews and report links (${TEST_BROWSER})`, () => {
+  interface Preview {
+    file: string;
+    scenario: string;
+    checkpoint: string;
+    time: number;
+    width: number;
+    height: number;
+    frames: number;
+  }
+
+  it("writes a preview of each changed checkpoint next to the report, with summary.md", async () => {
+    // The real path: the CLI prints paths under the resolved temporary directory.
+    const project = await realpath(await pageProject("motionpr-previews-"));
+    const report = join(project, ".motionpr/report", TEST_BROWSER);
+    const stepSummary = join(project, "step-summary.md");
+    try {
+      // Without a baseline: summary.md holds the capture summary, and there is nothing to preview.
+      const first = await cli(["run"], project);
+      expect(first.code, first.stderr).toBe(0);
+      expect(await readFile(join(report, "summary.md"), "utf8")).toContain("capture only");
+      expect(existsSync(join(report, "previews"))).toBe(false);
+      expect((await cli(["baseline", "accept", "--yes"], project)).code).toBe(0);
+
+      await writeFile(join(project, "index.html"), PAGE(650));
+      const run = await cli(["run", "--json"], project, { GITHUB_STEP_SUMMARY: stepSummary });
+      expect(run.code, run.stderr).toBe(1);
+      const result = JSON.parse(run.stdout) as { summaryFile: string; previews: Preview[] };
+      expect(result.summaryFile).toBe(join(report, "summary.md"));
+      expect(result.previews).toEqual([
+        expect.objectContaining({
+          file: join(report, "previews/01-panel-default-open.png"),
+          scenario: "panel@default",
+          checkpoint: "open",
+        }),
+      ]);
+      const preview = result.previews[0]!;
+      // An animated PNG: both sides side by side, more than a start and an end.
+      const apng = readApng(await readFile(preview.file));
+      expect([apng.width, apng.height]).toEqual([preview.width, preview.height]);
+      expect(apng.frames.length).toBe(preview.frames);
+      expect(apng.frames.length).toBeGreaterThan(5);
+      expect(apng.plays).toBe(0);
+
+      const summary = await readFile(result.summaryFile, "utf8");
+      expect(summary).toContain("motion regression detected");
+      expect(summary).toContain("### Animated previews");
+      expect(summary).toContain(
+        `(previews/01-panel-default-open.png)](index.html#scenario=panel%40default&checkpoint=open&t=${Math.round(preview.time)})`,
+      );
+      expect(await readFile(stepSummary, "utf8")).toContain(
+        `Animated previews of 1 changed checkpoint, baseline and current side by side: \`${TEST_BROWSER}/summary.md\` in the \`motionpr-report\` artifact.`,
+      );
+
+      const compared = await cli(["compare"], project);
+      expect(compared.code).toBe(1);
+      expect(compared.stderr).toMatch(/Previews {2}1 animated · .*summary\.md/);
+
+      // previews.enabled: false removes them; summary.md stays.
+      const config = join(project, "motionpr.config.mjs");
+      await writeFile(
+        config,
+        (await readFile(config, "utf8")).replace(
+          "scenarios: [",
+          "previews: { enabled: false },\n  scenarios: [",
+        ),
+      );
+      const regenerated = await cli(["report", "--regenerate", "--no-open"], project);
+      expect(regenerated.code, regenerated.stderr).toBe(0);
+      expect(existsSync(join(report, "previews"))).toBe(false);
+      expect(await readFile(join(report, "summary.md"), "utf8")).not.toContain("Animated previews");
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 240_000);
+});
+
+describe(`sharded and parallel captures (${TEST_BROWSER})`, () => {
+  interface CaptureJson {
+    id: string;
+    dir: string;
+    scenarios: { key: string; status: string }[];
+    selection?: { shard?: { index: number; total: number; keys: string[] } };
+  }
+  const ids = ["one", "two", "three"];
+
+  it("merges --shard captures into what a serial capture holds, and accepts shards into a baseline", async () => {
+    const project = await pageProject("motionpr-shards-");
+    try {
+      const config = join(project, "motionpr.config.mjs");
+      await writeFile(
+        config,
+        (await readFile(config, "utf8"))
+          .replace(
+            "browser: { viewport: { width: 800, height: 500 } },",
+            'browser: { viewports: [{ name: "wide", width: 900, height: 500 }, { name: "narrow", width: 500, height: 500 }] },',
+          )
+          .replace(
+            "capture: { waitForNetworkIdle: false },",
+            "capture: { waitForNetworkIdle: false, frames: { enabled: false } },",
+          )
+          .replace(
+            /scenarios: \[\{ id: "panel", steps: (.*) \}\],/,
+            (_, steps: string) =>
+              `scenarios: ${JSON.stringify(ids)}.map((id) => ({ id, steps: ${steps} })),`,
+          ),
+      );
+      const json = async (args: string[], code = 0) => {
+        const r = await cli([...args, "--json"], project);
+        expect(r.code, `${args.join(" ")}\n${r.stderr}`).toBe(code);
+        return JSON.parse(r.stdout) as CaptureJson;
+      };
+
+      const serial = await json(["capture", "-o", "serial"]);
+      const keys = serial.scenarios.map((s) => s.key);
+      expect(keys).toEqual([
+        "one@wide",
+        "one@narrow",
+        "two@wide",
+        "two@narrow",
+        "three@wide",
+        "three@narrow",
+      ]);
+
+      // Three shards, captured in any order, two runs each.
+      for (const i of [3, 1, 2]) {
+        const part = await json(["capture", "--shard", `${i}/3`, "-o", `shards/${i}`]);
+        expect(part.selection?.shard).toEqual({
+          index: i,
+          total: 3,
+          keys: keys.slice((i - 1) * 2, i * 2),
+        });
+        expect(part.scenarios.map((s) => s.key)).toEqual(keys.slice((i - 1) * 2, i * 2));
+      }
+      const missing = await cli(["merge", "shards/1", "shards/3", "--json"], project);
+      expect(missing.code).toBe(2);
+      expect(JSON.parse(missing.stdout)).toMatchObject({
+        error: { code: "MERGE_FAILED", message: "Missing shard 2/3." },
+      });
+      const merged = await json(["merge", "shards/2", "shards/3", "shards/1"]);
+      expect(merged.scenarios.map((s) => s.key)).toEqual(keys);
+      expect(merged.dir).toContain(join(".motionpr", "captures", TEST_BROWSER));
+
+      // The merged capture holds what the serial capture holds.
+      const same = await cli(
+        ["compare", "--baseline", "serial", "--current", merged.dir, "--json", "--no-report"],
+        project,
+      );
+      expect(same.code, same.stderr).toBe(0);
+      const comparison = JSON.parse(same.stdout) as {
+        scenarios: { key: string; status: string }[];
+        differences: { severity: string; title: string }[];
+        diagnostics: { code: string }[];
+      };
+      expect(comparison.scenarios.map((s) => `${s.key}:${s.status}`)).toEqual(
+        keys.map((k) => `${k}:unchanged`),
+      );
+      expect(comparison.differences.filter((d) => d.severity !== "info")).toEqual([]);
+      expect(comparison.diagnostics.map((d) => d.code)).not.toContain("PARTIAL_CAPTURE");
+      expect(comparison.diagnostics.map((d) => d.code)).not.toContain("CONFIG_DIFFERS");
+
+      // Three runs at a time hold the same as one at a time.
+      const workers = await json(["capture", "--workers", "3", "-o", "workers"]);
+      expect(workers.scenarios.map((s) => s.key)).toEqual(keys);
+      const parallelSame = await cli(
+        ["compare", "--baseline", "serial", "--current", "workers", "--json", "--no-report"],
+        project,
+      );
+      expect(parallelSame.code, parallelSame.stderr).toBe(0);
+      expect(
+        (JSON.parse(parallelSame.stdout) as typeof comparison).differences.filter(
+          (d) => d.severity !== "info",
+        ),
+      ).toEqual([]);
+
+      // run --shard compares the shard with its part of the baseline.
+      expect((await cli(["baseline", "accept", "--from", "serial", "--yes"], project)).code).toBe(
+        0,
+      );
+      await writeFile(join(project, "index.html"), PAGE(650));
+      const shardRun = await cli(["run", "--shard", "2/3", "--json"], project);
+      expect(shardRun.code, shardRun.stderr).toBe(1);
+      const shardResult = JSON.parse(shardRun.stdout) as typeof comparison;
+      expect(shardResult.scenarios.map((s) => `${s.key}:${s.status}`)).toEqual([
+        "two@wide:changed",
+        "two@narrow:changed",
+      ]);
+      expect(shardResult.diagnostics.map((d) => d.code)).toContain("PARTIAL_CAPTURE");
+
+      // Accepting the shard updates its two runs and keeps the other four (was: replaced the
+      // baseline with the shard, dropping them).
+      const accepted = await cli(["baseline", "accept", "--yes", "--json"], project);
+      expect(accepted.code, accepted.stderr).toBe(0);
+      expect(JSON.parse(accepted.stdout)).toMatchObject({
+        partial: {
+          replaced: ["two@wide", "two@narrow"],
+          added: [],
+          removed: [],
+          kept: ["one@wide", "one@narrow", "three@wide", "three@narrow"],
+        },
+      });
+      const full = await cli(["run", "--json"], project);
+      expect(full.code).toBe(1);
+      const after = JSON.parse(full.stdout) as typeof comparison;
+      expect(after.scenarios.map((s) => `${s.key}:${s.status}`)).toEqual([
+        "one@wide:changed",
+        "one@narrow:changed",
+        "two@wide:unchanged",
+        "two@narrow:unchanged",
+        "three@wide:changed",
+        "three@narrow:changed",
+      ]);
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 300_000);
+});

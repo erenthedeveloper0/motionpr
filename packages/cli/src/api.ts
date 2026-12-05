@@ -5,7 +5,10 @@
 import { join, relative, sep } from "node:path";
 import {
   browserPaths,
+  budgetsMarkdown,
   captureBrowser,
+  captureMarkdown,
+  comparisonMarkdown,
   generateCaptureId,
   isBrowserName,
   pruneCaptures,
@@ -13,11 +16,13 @@ import {
   setLatestCapture,
   webServers,
   type BrowserName,
+  type BudgetResult,
   type CaptureBundle,
   type ComparisonConfig,
   type ComparisonResult,
   type MotionprPaths,
   type ResolvedConfig,
+  type ResolvedPreviews,
 } from "@motionpr/core";
 import {
   runCapture,
@@ -49,6 +54,10 @@ export interface CaptureProjectOptions {
   serverLogger?: WebServerLogger;
   /** Called with a stop function so callers can register cleanup (e.g. on Ctrl+C). */
   onServers?: (stop: () => Promise<void>) => void;
+  /** Capture one shard of the scenario runs (`--shard 2/4`); see `CaptureOptions.shard`. */
+  shard?: { index: number; total: number };
+  /** Scenario runs captured at the same time (default: `capture.concurrency`). */
+  workers?: number;
 }
 
 export interface ProjectCapture {
@@ -107,6 +116,8 @@ export async function captureProject(
       ...(options.debug ? { debug: true } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.onEvent ? { onEvent: options.onEvent } : {}),
+      ...(options.shard ? { shard: options.shard } : {}),
+      ...(options.workers ? { workers: options.workers } : {}),
     });
     const insideCaptures =
       !relative(captures, dir).startsWith("..") && relative(captures, dir).split(sep).length === 1;
@@ -158,9 +169,33 @@ export interface WriteReportOptions {
   comparison?: { dir: string; result: ComparisonResult } | null;
   project?: string;
   notes?: string[];
+  /** Budget findings to show in the report (`checkBudgets`); none when null or left out. */
+  budgets?: BudgetResult | null;
+  /**
+   * Animated previews of the changed checkpoints (`loaded.config.previews`), written to
+   * `previews/` and shown in `summary.md`. None when left out, `false` or disabled.
+   */
+  previews?: ResolvedPreviews | false;
+  /**
+   * Markdown for `summary.md`, before the previews. Default: the comparison's summary (or the
+   * capture's) and the budget findings, as `motionpr run` writes them to `$GITHUB_STEP_SUMMARY`.
+   */
+  summary?: string;
+}
+
+/** The Markdown `writeReport` puts in `summary.md` when none is given. */
+function defaultSummary(options: WriteReportOptions): string {
+  const head = options.comparison
+    ? comparisonMarkdown(options.comparison.result)
+    : captureMarkdown(
+        options.candidate.bundle,
+        options.notes?.[0] ?? "No comparison: this report inspects the capture only.",
+      );
+  return options.budgets ? `${head}\n${budgetsMarkdown(options.budgets)}` : head;
 }
 
 export async function writeReport(options: WriteReportOptions): Promise<GeneratedReport> {
+  const previews = options.previews && options.previews.enabled ? options.previews : null;
   return generateReport({
     outputDir: options.outputDir,
     template: await readViewerTemplate(),
@@ -173,6 +208,9 @@ export async function writeReport(options: WriteReportOptions): Promise<Generate
       : null,
     ...(options.project ? { project: options.project } : {}),
     ...(options.notes ? { notes: options.notes } : {}),
+    ...(options.budgets ? { budgets: options.budgets } : {}),
+    previews: previews ? { max: previews.max, size: previews.size, crop: previews.crop } : null,
+    summary: options.summary ?? defaultSummary(options),
   });
 }
 

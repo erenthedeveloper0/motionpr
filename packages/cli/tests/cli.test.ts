@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createJiti } from "jiti";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { comparisonMarkdown, mdEscape, resolveConfig } from "@motionpr/core";
+import { budgetsConfigSchema, comparisonMarkdown, mdEscape, resolveConfig } from "@motionpr/core";
 import { PINNED_ACTIONS } from "../src/actions.ts";
 import { detectProject } from "../src/commands/init.ts";
 import { parseThreshold } from "../src/commands/compare.ts";
@@ -108,6 +108,20 @@ describe("templates", () => {
       default: true,
     });
     expect(resolveConfig(raw).adapters.map((a) => a.name)).toEqual(["gsap", "animejs", "lenis"]);
+  });
+
+  it("suggests motion budgets that are valid once uncommented", () => {
+    const source = configTemplate({
+      typescript: true,
+      baseURL: "http://localhost:3000",
+      devCommand: null,
+      framework: "Vite",
+      exampleScenario: true,
+    });
+    const line = /^ {2}\/\/ budgets: (\{.*\}),$/m.exec(source);
+    expect(line).not.toBeNull();
+    const budgets = new Function(`return (${line![1]});`)() as unknown;
+    expect(budgetsConfigSchema.parse(budgets).maxDuration).toBe(600);
   });
 
   it("pins workflow actions to full commit SHAs", () => {

@@ -7,8 +7,9 @@ description: The offline report viewer — stage modes, timeline, inspector, dif
 
 `motionpr run` and `motionpr compare` write `.motionpr/report/index.html`. It is a single,
 self-contained file plus an `assets/` folder of frames. It opens from disk (`file://`), needs no
-server and makes no network requests. Open it with `npx motionpr report --open`, or download it
-from a CI artifact.
+server and makes no network requests. Open it with `npx motionpr report --open`, or download it from
+a CI artifact. Next to it, `summary.md` holds the run's summary with an
+[animated preview](../ci/animated-previews.md) of each changed checkpoint (since `0.7.0-alpha`).
 
 ![The MotionPR report for the demo app, with the critical scenario selected: the removed clip-path reveal is tagged “gone” in the timeline](../images/report-overview.png)
 
@@ -80,7 +81,9 @@ that was (_input → motion latency_).
 ## Inspector (right)
 
 With no animation selected: checkpoint summary, changed animations, stagger changes, the
-settled-frame visual result and diagnostics (warnings first, informational notes folded).
+settled-frame visual result, [motion budget](../configuration/budgets.md) findings and diagnostics
+(warnings first, informational notes folded). A budget finding links to the animation it is about
+and to the moment a ceiling was crossed; the top bar says whether the capture is within budget.
 
 With an animation selected:
 
@@ -92,6 +95,7 @@ With an animation selected:
 - **Sampled values**: a measured channel (translate, scale, rotate, opacity, box x/y/size) over time;
 - **Properties**: declared keyframe values per property;
 - **Element**: identity key, matching method and confidence, selector, live bounds;
+- **Motion budgets**: the budget findings about this animation, if any;
 - **Capture completeness**: why data is partial, if it is.
 
 ## Differences explorer
@@ -108,6 +112,18 @@ checkpoint and animation. `N`/`P` cycle through differences from anywhere.
 | estimated   | Derived with tolerance; start times and latency are frame-quantized         |
 | incomplete  | At least one side has partial capture data                                  |
 | unsupported | The comparison cannot be made for this animation type                       |
+
+## Report links
+
+Since `0.7.0-alpha`. A report's address names what it shows:
+`index.html#scenario=menu%40desktop&checkpoint=open&t=240` opens the report on scenario
+`menu@desktop` (its key, `<id>@<viewport>`), at checkpoint `open`, 240 ms into the motion window.
+Values are URL-encoded (`@` is `%40`). The fragment follows the selection and, while paused, the
+playhead, so the address bar always holds a link to what is on screen; a fragment edited by hand
+is followed too. An unknown checkpoint opens the scenario's first, a time past the window stops
+at its end, and an unknown scenario opens the report as usual. The
+[animated previews](../ci/animated-previews.md) in `summary.md` link to their checkpoints this
+way.
 
 ## Keyboard
 

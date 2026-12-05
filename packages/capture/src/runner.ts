@@ -14,8 +14,11 @@ import {
   generateCaptureId,
   joinUrl,
   redactUrl,
+  scenarioPatterns,
   scenarioUrl,
   scenarioViewports,
+  selectionOf,
+  shardRange,
   writeCaptureBundle,
   effectiveBaseURL,
   type CaptureBundle,
@@ -149,6 +152,24 @@ export interface CaptureOptions {
   browserName?: BrowserName;
   /** Reuse an existing browser instead of launching one (its engine is used). */
   browser?: Browser;
+  /**
+   * Commit and branch to record as `project.git`, for a capture of another checkout than the
+   * one at `rootDir` (`motionpr run --against`). Default: `GITHUB_SHA` and the branch GitHub
+   * Actions names, else what git reports for `rootDir`.
+   */
+  git?: { commit?: string; branch?: string };
+  /**
+   * Capture one shard of the selected scenario runs (`--shard 2/4`): a contiguous block of the
+   * runs in config order, recorded in the capture's `selection` so that `motionpr merge` can put
+   * the shards back together and a comparison leaves the other shards' scenarios out.
+   */
+  shard?: { index: number; total: number };
+  /**
+   * Scenario runs captured at the same time, each in its own browser context (default:
+   * `capture.concurrency`). Not part of the config hash: it changes how fast, not what is
+   * captured.
+   */
+  workers?: number;
 }
 
 export interface CaptureOutcome {
@@ -162,25 +183,12 @@ interface Job {
   index: number;
 }
 
-function globToRegExp(glob: string): RegExp {
-  return new RegExp(
-    `^${glob
-      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-      .replace(/\*/g, ".*")
-      .replace(/\?/g, ".")}$`,
-  );
-}
-
 export function selectScenarios(
   config: ResolvedConfig,
   filters: string[] | undefined,
 ): ResolvedScenario[] {
   if (!filters?.length) return config.scenarios;
-  const patterns = filters
-    .flatMap((f) => f.split(","))
-    .map((f) => f.trim())
-    .filter(Boolean)
-    .map(globToRegExp);
+  const patterns = scenarioPatterns(filters);
   const selected = config.scenarios.filter((s) => patterns.some((p) => p.test(s.id)));
   if (!selected.length) {
     throw new MotionprError("SCENARIO_NOT_FOUND", `No scenario matches ${filters.join(", ")}.`, {
@@ -313,7 +321,7 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
   const id = options.id ?? generateCaptureId();
   const assets = new AssetStore(outputDir);
   const scenarios = selectScenarios(config, options.scenarios);
-  const jobs: Job[] = [];
+  let jobs: Job[] = [];
   for (const scenario of scenarios) {
     if (scenario.skip) continue;
     for (const viewport of scenarioViewports(config, scenario)) {
@@ -321,6 +329,16 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
       jobs.push({ scenario, viewport, index: jobs.length });
     }
   }
+  if (options.shard) {
+    const [start, end] = shardRange(jobs.length, options.shard.index, options.shard.total);
+    jobs = jobs.slice(start, end).map((job, index) => ({ ...job, index }));
+  }
+  const shard = options.shard
+    ? {
+        ...options.shard,
+        keys: jobs.map((job) => `${job.scenario.id}@${job.viewport.name}`),
+      }
+    : undefined;
   const bundleDiagnostics: Diagnostic[] = [];
   for (const scenario of scenarios) {
     if (scenario.skip) {
@@ -370,7 +388,10 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
       }
     };
     await Promise.all(
-      Array.from({ length: Math.min(config.capture.concurrency, jobs.length) || 1 }, worker),
+      Array.from(
+        { length: Math.min(options.workers ?? config.capture.concurrency, jobs.length) || 1 },
+        worker,
+      ),
     );
   } finally {
     if (!options.browser) await browser.close().catch(() => undefined);
@@ -385,7 +406,9 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
     createdAt: new Date().toISOString(),
     project: {
       name: await projectName(config, rootDir),
-      ...(await gitInfo(rootDir).then((git) => (git ? { git } : {}))),
+      ...(options.git
+        ? { git: { ...options.git } }
+        : await gitInfo(rootDir).then((git) => (git ? { git } : {}))),
     },
     environment: {
       browser: {
@@ -421,12 +444,19 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
       shadowRoots: true,
     },
     configHash: configHash(config),
+    ...withSelection(
+      selectionOf({ scenarios: options.scenarios, viewports: options.viewports, shard }),
+    ),
     scenarios: results.filter(Boolean),
     assets: assets.toRecord(),
     diagnostics: bundleDiagnostics,
   };
   await writeCaptureBundle(outputDir, bundle);
   return { bundle, dir: outputDir };
+}
+
+function withSelection(selection: CaptureBundle["selection"]): Pick<CaptureBundle, "selection"> {
+  return selection ? { selection } : {};
 }
 
 interface RuntimeInfo {

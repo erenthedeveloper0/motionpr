@@ -1,3 +1,4 @@
+import type { BudgetResult } from "../budgets.ts";
 import type { CaptureBundle } from "./capture.ts";
 import type { ComparisonResult } from "./comparison.ts";
 
@@ -20,4 +21,9 @@ export interface ReportData {
   comparison: ComparisonResult | null;
   /** Free-form notes shown in the report header, e.g. "Bundled demonstration fixtures". */
   notes: string[];
+  /**
+   * The candidate checked against the configured motion budgets. Absent when no budget is
+   * configured, and in reports written before budgets existed.
+   */
+  budgets?: BudgetResult;
 }

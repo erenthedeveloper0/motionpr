@@ -1,6 +1,9 @@
+import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { budgetsConfigSchema, serializeJsonForHtml, type ReportData } from "@motionpr/core";
+import { checkBudgets } from "@motionpr/comparison";
 
 const REPORT = pathToFileURL(resolve(".tmp/e2e/report/index.html")).href;
 
@@ -192,4 +195,129 @@ test("difference explorer jumps to scroll records", async ({ page }) => {
   await page.getByRole("tab", { name: /Differences/ }).click();
   await page.getByRole("button", { name: /Lenis scroll: Scroll setting lerp/ }).click();
   await expect(page.getByText("Scroll position over time")).toBeVisible();
+});
+
+test("shows motion budget findings in the top bar and the inspector", async ({ page }) => {
+  // The demo report checked against budgets its candidate breaks, written next to it.
+  const html = await readFile(resolve(".tmp/e2e/report/index.html"), "utf8");
+  const element =
+    /(<script id="motionpr-report-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
+  const data = JSON.parse(element.exec(html)![2]!) as ReportData;
+  const budgets = checkBudgets(
+    data.candidate,
+    budgetsConfigSchema.parse({ durations: { base: 320 }, maxDuration: 400 }),
+  )!;
+  const panel = budgets.findings.find(
+    (f) => f.rule === "duration" && f.element === "motionpr-id:nav-panel",
+  );
+  expect(panel).toBeDefined();
+  await writeFile(
+    resolve(".tmp/e2e/report/budgets.html"),
+    html.replace(element, (_, open: string, _data: string, close: string) =>
+      [open, serializeJsonForHtml({ ...data, budgets }), close].join(""),
+    ),
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(resolve(".tmp/e2e/report/budgets.html")).href);
+  await expect(page.getByTestId("budgets")).toHaveText(`Over budget${budgets.findings.length}`);
+
+  await page.getByRole("button", { name: /Navigation menu opens and closes/ }).click();
+  await page
+    .getByRole("navigation", { name: "Scenarios" })
+    .getByRole("button", { name: new RegExp(` ${panel!.checkpoint} [\\d.]+m?s$`) })
+    .click();
+  const inspector = page.getByRole("tabpanel");
+  const list = inspector.getByTestId("budget-findings");
+  await expect(list.getByText(panel!.message)).toBeVisible();
+  const row = list.getByRole("listitem").filter({ hasText: panel!.message });
+  await row.getByRole("button", { name: "Inspect the animation" }).click();
+  await expect(inspector.getByRole("heading", { name: "nav-panel" })).toBeVisible();
+  await expect(inspector.getByTestId("budget-findings").getByText(panel!.message)).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  const ceiling = inspector
+    .getByTestId("budget-findings")
+    .getByRole("listitem")
+    .filter({ hasText: "Motion runs until" });
+  await ceiling.getByRole("button", { name: /^Go to / }).click();
+  await expect(playhead(page)).not.toHaveText("00.000");
+  expect(errors).toEqual([]);
+});
+
+test("opens at a report link and keeps the address on what is shown", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${REPORT}#scenario=navigation%40default&checkpoint=closed&t=250`);
+  const nav = page.getByRole("navigation", { name: "Scenarios" });
+  await expect(nav.getByRole("button", { name: /^Warning closed / })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(playhead(page)).toHaveText("00.250");
+  // The fragment follows what is shown: a step while paused writes the new time.
+  await page.getByRole("button", { name: "Next frame" }).click();
+  await expect(playhead(page)).not.toHaveText("00.250");
+  const shown = (await playhead(page).textContent())!.replace(/^0+(?=\d)/, "");
+  await expect(page).toHaveURL(
+    new RegExp(
+      `#scenario=navigation%40default&checkpoint=closed&t=${Math.round(Number(shown) * 1000)}$`,
+    ),
+  );
+  // Another checkpoint starts at 0 and drops the time from the fragment.
+  await nav.getByRole("button", { name: /^Warning open / }).click();
+  await expect(page).toHaveURL(/#scenario=navigation%40default&checkpoint=open$/);
+  await expect(playhead(page)).toHaveText("00.000");
+  // A fragment edited by hand is followed.
+  await page.evaluate(() => {
+    location.hash = "#scenario=modal%40default&checkpoint=open&t=100";
+  });
+  await expect(
+    nav.getByRole("button", { name: /Booking dialog entrance and exit/ }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(
+    nav
+      .getByRole("list", { name: "Checkpoints of Booking dialog entrance and exit" })
+      .getByRole("button", { name: / open / }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(playhead(page)).toHaveText("00.100");
+  // An unknown scenario opens the report as usual.
+  await page.goto(`${REPORT}#scenario=nope%40default`);
+  await expect(nav).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("writes animated previews that browsers play, linked from summary.md", async ({ page }) => {
+  const dir = resolve(".tmp/e2e/report");
+  const summary = await readFile(resolve(dir, "summary.md"), "utf8");
+  const links = [
+    ...summary.matchAll(/\[!\[[^\]]*\]\((previews\/[^)]+\.png)\)\]\(index\.html(#[^)]+)\)/g),
+  ];
+  expect(links.length).toBeGreaterThan(1);
+  expect(links.length).toBeLessThanOrEqual(10);
+  const [, file, hash] = links[0]!;
+  // ImageDecoder needs a secure context: serve a blank page from a routed https origin.
+  await page.route("https://preview.test/**", (r) =>
+    r.fulfill({ contentType: "text/html", body: "<!doctype html><title>preview</title>" }),
+  );
+  await page.goto("https://preview.test/");
+  const bytes = (await readFile(resolve(dir, file!))).toString("base64");
+  const track = await page.evaluate(async (b64) => {
+    const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const decoder = new ImageDecoder({ data, type: "image/png" });
+    await decoder.tracks.ready;
+    const t = decoder.tracks.selectedTrack!;
+    const last = await decoder.decode({ frameIndex: t.frameCount - 1 });
+    return { animated: t.animated, frames: t.frameCount, last: last.image.displayWidth };
+  }, bytes);
+  expect(track.animated).toBe(true);
+  expect(track.frames).toBeGreaterThan(2);
+  expect(track.last).toBeGreaterThan(100);
+  // The preview's link opens the report at its checkpoint and moment.
+  await page.goto(`${REPORT}${hash}`);
+  await expect(page.getByRole("navigation", { name: "Scenarios" })).toBeVisible();
+  const t = Number(new URLSearchParams(hash!.slice(1)).get("t") ?? 0);
+  await expect(playhead(page)).toHaveText(
+    `${String(Math.floor(t / 1000)).padStart(2, "0")}.${String(t % 1000).padStart(3, "0")}`,
+  );
 });

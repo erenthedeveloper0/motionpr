@@ -15,9 +15,17 @@ variant on an M-series MacBook). Comparison and report generation take milliseco
 | To capture faster                                      | Trade-off                                               |
 | ------------------------------------------------------ | ------------------------------------------------------- |
 | `capture.concurrency: 2` or more                       | Noisier frame-quantized start times on a loaded machine |
+| `--workers <n>` for one run                            | The same, without changing the config                   |
+| `--parallel` with several engines                      | The engines share the machine; start times get noisier  |
+| `--shard i/n` over CI jobs, then `motionpr merge`      | A runner per shard, each installing its browser         |
 | `frames: false` on checkpoints that need no filmstrip  | No frames in the report for them                        |
 | Fewer, more focused scenarios (`--scenario`)           | Less coverage per run                                   |
 | `capture.waitForNetworkIdle: false` for apps that poll | No network-idle wait after navigation                   |
+
+[Animated previews](../ci/animated-previews.md) (since `0.7.0-alpha`) are written with the report:
+about 0.4 s per changed checkpoint on an Apple M5 (ten previews of the demo app in 4.2 s, 77–623 KB
+each), up to `previews.max`. A run without changes writes none; `previews: { enabled: false }` skips
+them.
 
 The agent polls the document for animations once per frame, and every shadow root it knows
 (since `0.5.0-alpha`): 1,000 shadow roots took 0.3 ms per frame in Firefox, 0.6 ms

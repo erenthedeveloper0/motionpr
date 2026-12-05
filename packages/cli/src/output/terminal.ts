@@ -8,6 +8,8 @@ export interface TerminalOptions {
   color?: boolean;
   /** Treat the session as non-interactive (CI or --ci). */
   ci?: boolean;
+  /** Where human output goes (default: stderr). */
+  stream?: NodeJS.WriteStream;
 }
 
 export type Colors = ReturnType<typeof pc.createColors>;
@@ -48,13 +50,15 @@ export class Terminal {
   readonly #stream: NodeJS.WriteStream;
   readonly #trueColor: boolean;
   readonly #unicode: boolean;
+  readonly #options: TerminalOptions;
 
   constructor(options: TerminalOptions = {}) {
+    this.#options = options;
     this.json = options.json ?? false;
     this.quiet = options.quiet ?? false;
     this.verbose = options.verbose ?? false;
     this.ci = options.ci ?? isCI();
-    this.#stream = process.stderr;
+    this.#stream = options.stream ?? process.stderr;
     const colorEnabled =
       options.color ??
       (process.env.NO_COLOR
@@ -174,6 +178,46 @@ export class Terminal {
 
   get stream(): NodeJS.WriteStream {
     return this.#stream;
+  }
+
+  /**
+   * A terminal with the same settings whose output is held until `flush()`, for work that runs
+   * alongside other work (engines captured in parallel) and must not interleave with it. It
+   * never animates and never prompts.
+   */
+  buffered(): BufferedTerminal {
+    return new BufferedTerminal(
+      { ...this.#options, color: this.c.isColorSupported, ci: this.ci },
+      this.#stream,
+    );
+  }
+}
+
+/** Collects what is written until it is flushed. */
+class BufferStream {
+  readonly isTTY = false;
+  chunks: string[] = [];
+  write(chunk: string): boolean {
+    this.chunks.push(chunk);
+    return true;
+  }
+}
+
+export class BufferedTerminal extends Terminal {
+  readonly #buffer: BufferStream;
+  readonly #target: NodeJS.WriteStream;
+
+  constructor(options: TerminalOptions, target: NodeJS.WriteStream) {
+    const buffer = new BufferStream();
+    super({ ...options, stream: buffer as unknown as NodeJS.WriteStream });
+    this.#buffer = buffer;
+    this.#target = target;
+  }
+
+  /** Writes what was held to the real output, and empties the buffer. */
+  flush(): void {
+    if (this.#buffer.chunks.length) this.#target.write(this.#buffer.chunks.join(""));
+    this.#buffer.chunks = [];
   }
 }
 
