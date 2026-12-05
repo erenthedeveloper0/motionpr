@@ -80,7 +80,9 @@ that was (_input → motion latency_).
 ## Inspector (right)
 
 With no animation selected: checkpoint summary, changed animations, stagger changes, the
-settled-frame visual result and diagnostics (warnings first, informational notes folded).
+settled-frame visual result, [motion budget](../configuration/budgets.md) findings and diagnostics
+(warnings first, informational notes folded). A budget finding links to the animation it is about
+and to the moment a ceiling was crossed; the top bar says whether the capture is within budget.
 
 With an animation selected:
 
@@ -92,6 +94,7 @@ With an animation selected:
 - **Sampled values**: a measured channel (translate, scale, rotate, opacity, box x/y/size) over time;
 - **Properties**: declared keyframe values per property;
 - **Element**: identity key, matching method and confidence, selector, live bounds;
+- **Motion budgets**: the budget findings about this animation, if any;
 - **Capture completeness**: why data is partial, if it is.
 
 ## Differences explorer

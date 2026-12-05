@@ -86,6 +86,7 @@ export const NAV = [
       ["configuration/web-server.md", "Web server"],
       ["configuration/sampling.md", "Sampling"],
       ["configuration/comparison.md", "Comparison thresholds"],
+      ["configuration/budgets.md", "Motion budgets"],
       ["configuration/ignore-rules.md", "Ignore rules"],
       ["configuration/privacy.md", "Privacy"],
       ["configuration/environment-variables.md", "Environment variables"],

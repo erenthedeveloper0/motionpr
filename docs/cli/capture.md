@@ -31,6 +31,11 @@ scenarios that the same filters select; the others are left out with a `PARTIAL_
 rather than reported as removed. Before the unreleased version after `0.6.0-alpha`, every other
 scenario was reported as a critical _Scenario removed_.
 
+With [motion budgets](../configuration/budgets.md) configured (unreleased, after `0.6.0-alpha`),
+each capture is checked against them and the findings are printed; `--json` adds a `budgets`
+object. A finding at or above `budgets.failOn` makes `capture` exit `1` (a failed scenario still
+exits `2`).
+
 ## Examples
 
 ```bash

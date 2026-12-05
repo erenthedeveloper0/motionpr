@@ -94,6 +94,17 @@ a hidden one.
 - The two sides are served on one URL one after the other, never side by side, and a server that
   is already running is not reused.
 
+## Motion budgets
+
+- [Budgets](../configuration/budgets.md) (unreleased, after `0.6.0-alpha`) check animations,
+  not scroll motion: a smooth `scrollTo` does not count towards `maxDuration`. Durations and
+  easings of loops and scroll-linked animations are not checked, nor easings MotionPR has no
+  curve for (custom JavaScript easings without samples).
+- `max-duration` is measured from the checkpoint's origin with the start times the browser
+  reports, which Firefox and WebKit round more coarsely than Chromium; keep
+  `tolerance.durationMs`, or the ceiling, a frame or two away from what you measure.
+- `motionpr compare` does not check budgets; `capture`, `run` and `report --regenerate` do.
+
 ## Format and API
 
 - The capture format may still change between minor versions; older captures are migrated when

@@ -17,6 +17,12 @@ npx motionpr run [options]
 5. Print the summary, and append it to `$GITHUB_STEP_SUMMARY` when that variable is set.
 6. Exit with `0`, `1` or `2` ([exit codes](../ci/exit-codes.md)).
 
+With [motion budgets](../configuration/budgets.md) configured (unreleased, after `0.6.0-alpha`),
+step 3 also checks each engine's capture against them, with or without a baseline: the findings
+follow the comparison in the terminal, the report and the step summary, `--json` adds a
+`budgets` object, and a finding at or above `budgets.failOn` makes the run exit `1` even when the
+comparison passes.
+
 Servers and browsers are stopped on every path, including failures and Ctrl+C.
 
 Accepts every [`capture`](capture.md) filter (`--scenario`, `--viewport`, `--headed`,
@@ -83,7 +89,8 @@ others, but the run still exits `2`.
 
 With `--json` and several engines the output is
 `{ "kind": "motionpr-run", "exitCode", "reportIndex", "browsers": [ … ] }`; with one engine it is
-the comparison (or `{ "status": "no-baseline" }`) with a `browser` field. See
+the comparison (or `{ "status": "no-baseline" }`) with a `browser` field, and `budgets` when
+budgets are configured (per engine in `browsers`). See
 [Cross-browser testing](../browsers/cross-browser-testing.md).
 
 ## Examples

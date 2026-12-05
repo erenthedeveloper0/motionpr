@@ -7,6 +7,12 @@ issue to argue for something.
 
 ## Done
 
+- **Motion budgets** (unreleased, after `0.6.0-alpha`). Rules in `budgets` that every capture is
+  checked against without a baseline: a ceiling on how long an interaction's motion runs and on
+  how many elements move at once, the durations and easing tokens a design system allows
+  (compared as curves), and layout properties animated where `transform` would do. `capture` and
+  `run` report the findings in the terminal, the report, the step summary and `--json`, and exit
+  `1` when one reaches `budgets.failOn`. See [Motion budgets](docs/configuration/budgets.md).
 - **Base-branch comparison as a run mode** (unreleased, after `0.6.0-alpha`).
   `motionpr run --against main` checks the base commit out into a temporary git worktree,
   installs its dependencies, builds and serves it with the same `webServer`, captures both sides
@@ -78,10 +84,6 @@ verified in Chromium, Firefox and WebKit.
    and loops that play on their own. Findings name the element, how far and how fast it still
    moves, and the WCAG success criterion concerned (2.3.3 Animation from Interactions, 2.2.2 Pause,
    Stop, Hide). They form their own category and fail a run only when a rule says so.
-4. **Motion budgets**: rules that need no baseline, checked on every capture and in CI from the
-   first run. A ceiling on an interaction's duration, the durations and easing tokens a design
-   system allows (`--ease-out-expo`; `200ms` or `320ms`), a limit on simultaneous animations, and
-   layout properties (`width`, `top`) animated where `transform` would do.
 
 ### `0.9.0-alpha`
 

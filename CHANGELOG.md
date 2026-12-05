@@ -28,6 +28,24 @@ prerelease may change the capture format or the API, and every such change is li
   `false`.
 - Error codes `GIT_FAILED`, `GIT_REF_NOT_FOUND` and `INSTALL_FAILED`; `CaptureOptions.git` records
   another checkout's commit in a capture.
+- **Motion budgets** (roadmap: motion budgets): rules in a new top-level `budgets` section that
+  every capture is checked against, with or without a baseline. `maxDuration` caps how long a
+  checkpoint's motion runs after its trigger; `maxConcurrent` caps the elements in motion at the
+  same moment; `durations` and `easings` list the durations (ms) and CSS easing curves a design
+  system allows, as lists or named tokens, with curves compared by shape (GSAP and Anime.js eases
+  through their samples); `layoutProperties: true` reports animations of `width`, `height`,
+  `top`, `margin` and the other layout properties. `overrides` set other ceilings for some
+  scenarios or checkpoints, `ignore` leaves scenarios and elements out, `severity` grades or turns
+  off each rule (`max-duration`, `max-concurrent`, `duration`, `easing`, `layout-property`), and
+  `failOn` (default `warning`) decides when they fail. `capture`, `run` and
+  `report --regenerate` check them: findings are printed, listed in the report (top bar,
+  checkpoint and track inspector, with links to the animation and the moment), added to
+  `$GITHUB_STEP_SUMMARY`, and given in `--json` as `budgets`; an over-budget capture makes
+  `capture` and `run` exit `1`, also without a baseline and when the comparison passes. Without
+  `budgets`, nothing changes. Budgets are not part of the config hash.
+- `checkBudgets()`, `BUDGET_RULES` and the types `BudgetsConfig`, `BudgetRule`, `BudgetResult`,
+  `BudgetFinding` and `BudgetSeverity` in the public API; `budgets` in `WriteReportOptions`,
+  `GenerateReportOptions` and `ReportData`.
 - Optional `selection` in captures made with `--scenario` or `--viewport` (the filters as given).
   Capture schema unchanged at 2; older captures read as complete.
 

@@ -31,6 +31,7 @@ export default defineConfig({
 | `browser`                      | [Browser settings](browser.md), [Viewports](viewports.md)                                                      |
 | `capture`                      | [Sampling](sampling.md)                                                                                        |
 | `comparison`                   | [Comparison thresholds](comparison.md)                                                                         |
+| `budgets`                      | [Motion budgets](budgets.md)                                                                                   |
 | `identity`, `ignore`           | [Ignore rules](ignore-rules.md)                                                                                |
 | `privacy`                      | [Privacy](privacy.md)                                                                                          |
 | `adapters`                     | [Combining adapters](../integrations/combining-adapters.md), [Custom adapters](../advanced/custom-adapters.md) |
