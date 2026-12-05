@@ -66,6 +66,11 @@ interface Tracked {
   /** Set once the animation finished; a later cancel (e.g. class removed) is not a truncation. */
   finished: boolean;
   /**
+   * Running or waiting to start when the window's first interaction began, and not played again
+   * since: it belongs to the state before the interaction, whatever start time it resolves.
+   */
+  liveAtTrigger: boolean;
+  /**
    * The shadow root its target was in when it was discovered: a target replaced in the DOM is
    * still identified through that root's host (and re-found there for replay).
    */
@@ -302,6 +307,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       start: typeof anim.startTime === "number" ? anim.startTime : null,
       canceledAt: null,
       finished: false,
+      liveAtTrigger: false,
       shadowRoot: null,
     };
     const target = anim.effect instanceof win.KeyframeEffect ? anim.effect.target : null;
@@ -326,6 +332,23 @@ export function installAgent(win: Window & typeof globalThis): void {
     anim.addEventListener("cancel", () => {
       if (entry.canceledAt === null && !entry.finished) entry.canceledAt = now();
     });
+  }
+
+  /**
+   * Marks what is running or waiting to start as the window's first interaction begins. A start
+   * time alone cannot tell: an animation waiting for its first frame has none yet, and the engine
+   * resolves it at that frame. On a busy CI runner the demo page had not drawn one when its first
+   * step began, so its load-time infinite pulse resolved a start after the interaction, was kept
+   * as caused by it, and became the checkpoint's origin with one 1.8 s iteration (_Removed_,
+   * critical, in one run and not the next). Polling first also finds CSS animations no event has
+   * announced yet (`animationstart` fires only once they start).
+   */
+  function markLiveAtTrigger(): void {
+    poll();
+    for (const entry of tracked.values()) {
+      if (entry.window !== windowIndex) continue;
+      if (entry.anim.playState === "running" || entry.anim.pending) entry.liveAtTrigger = true;
+    }
   }
 
   /** Running and filling animations of the document and of every shadow root MotionPR knows. */
@@ -368,9 +391,12 @@ export function installAgent(win: Window & typeof globalThis): void {
       entry.canceledAt = null;
       entry.finished = false;
       entry.finishedOnDiscovery = false;
+      entry.liveAtTrigger = false;
       entry.discoveredAt = now();
       lastDiscoveryAt = entry.discoveredAt;
     } else {
+      // Played again: what it shows from now on may be the interaction's doing.
+      if (entry) entry.liveAtTrigger = false;
       track(this);
     }
   };
@@ -1097,7 +1123,11 @@ export function installAgent(win: Window & typeof globalThis): void {
       // Animations that began before the first interaction belong to the previous state
       // (e.g. a page-load spinner); keep the checkpoint focused on what the interaction caused.
       // Engines date what the interaction started to their last frame (see earliestCaused).
+      const live = new Set<string>();
+      for (const entry of tracked.values())
+        if (entry.window === windowIndex && entry.liveAtTrigger) live.add(entry.uid);
       const before = records.filter((r) => {
+        if (live.has(r.uid)) return true;
         const ext = recordExtent(r);
         return ext !== null && ext.start < earliestCaused(trigger);
       });
@@ -1945,8 +1975,10 @@ export function installAgent(win: Window & typeof globalThis): void {
       Object.assign(config, partial);
     },
     beginStep(index, type) {
+      const interaction = type !== "none" && type !== "navigation";
       // Before the trigger time: the scan's own duration is not part of the latency.
-      if (type !== "none" && type !== "navigation") scanContainers();
+      if (interaction) scanContainers();
+      if (interaction && triggers.length === 0) markLiveAtTrigger();
       const time = now();
       const trigger: Trigger = {
         step: index,
