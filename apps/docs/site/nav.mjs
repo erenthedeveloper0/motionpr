@@ -100,6 +100,7 @@ export const NAV = [
       ["ci/pull-request-workflow.md", "Pull request workflow"],
       ["ci/baseline-management.md", "Baseline management"],
       ["ci/report-artifacts.md", "Report artifacts"],
+      ["ci/animated-previews.md", "Animated previews"],
       ["ci/exit-codes.md", "Exit codes"],
       ["ci/security.md", "Security"],
     ],

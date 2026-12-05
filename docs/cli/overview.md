@@ -67,9 +67,10 @@ With `--json`, a command prints exactly one JSON document to stdout:
 | Command                        | Shape                                                                                                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `run`, `compare`               | The [`ComparisonResult`](../advanced/capture-serialization.md#comparison-result) plus `report` (and `browser`, `capture` for `run`)                                     |
+| `run`, `compare` with previews | Plus `summaryFile` and `previews: [{ file, scenario, checkpoint, severity, time, … }]` ([Animated previews](../ci/animated-previews.md)), per engine with several       |
 | `run --against <ref>`          | As `run`, plus `against: { ref, commit }` (also in the several-engines shape)                                                                                           |
 | `run`, `capture` with budgets  | Plus `budgets: { status, failOn, rules, checked, counts, findings }` ([Motion budgets](../configuration/budgets.md#where-budgets-are-checked)), per engine with several |
-| `run` without baseline         | `{ status: "no-baseline", browser, capture, report }`                                                                                                                   |
+| `run` without baseline         | `{ status: "no-baseline", browser, capture, report, summaryFile }`                                                                                                      |
 | `run` with several engines     | `{ kind: "motionpr-run", exitCode, reportIndex, browsers: [{ browser, status, exitCode, capture, report, summary, differences, error }] }`                              |
 | `compare` with several engines | `{ kind: "motionpr-comparisons", comparisons: [ComparisonResult + report] }`                                                                                            |
 | `capture`                      | `{ id, dir, browser, scenarios: [{ key, status, checkpoints, error }], selection? }`; several engines: `{ captures: [ … ] }`                                            |

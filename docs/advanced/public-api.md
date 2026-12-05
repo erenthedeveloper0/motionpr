@@ -140,7 +140,7 @@ Pass `budgets` (a `BudgetResult`) to show budget findings in the report; it beco
 `ReportData.budgets` (unreleased, after `0.6.0-alpha`).
 
 Unreleased, after `0.6.0-alpha`: `previews` (`writeReport`: `loaded.config.previews`;
-`generateReport`: `{ max, size, crop }`) writes an animated preview
+`generateReport`: `{ max, size, crop }`) writes an [animated preview](../ci/animated-previews.md)
 of each changed checkpoint to `previews/`, returned as `previews` (`ReportPreview[]`: `file`
 relative to the output directory, `scenario`, `checkpoint`, `severity`, `time`, `width`,
 `height`, `frames`, `bytes`) and `skippedPreviews` (`SkippedPreview[]`, with a

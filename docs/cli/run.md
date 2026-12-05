@@ -12,7 +12,9 @@ npx motionpr run [options]
 1. Load and validate the config, and check that the selected engines are installed.
 2. Start configured web servers (or reuse running ones) and wait until they respond.
 3. For each engine: capture every scenario, load that engine's baseline, compare, and generate
-   its report in `.motionpr/report/<browser>/`.
+   its report in `.motionpr/report/<browser>/`, with `summary.md` and an
+   [animated preview](../ci/animated-previews.md) of each changed checkpoint (unreleased, after
+   `0.6.0-alpha`).
 4. Write `.motionpr/report/index.html`, which lists every engine's report.
 5. Print the summary, and append it to `$GITHUB_STEP_SUMMARY` when that variable is set.
 6. Exit with `0`, `1` or `2` ([exit codes](../ci/exit-codes.md)).
@@ -22,6 +24,10 @@ step 3 also checks each engine's capture against them, with or without a baselin
 follow the comparison in the terminal, the report and the step summary, `--json` adds a
 `budgets` object, and a finding at or above `budgets.failOn` makes the run exit `1` even when the
 comparison passes.
+
+The step summary names where the previews are (it cannot show images), the terminal prints
+`Previews  2 animated · …/summary.md` after the report path, and `--json` adds `summaryFile` and
+`previews` (per engine with several).
 
 Servers and browsers are stopped on every path, including failures and Ctrl+C.
 

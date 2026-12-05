@@ -7,6 +7,11 @@ issue to argue for something.
 
 ## Done
 
+- **Animated previews for pull requests** (unreleased, after `0.6.0-alpha`). Each changed
+  checkpoint as an animated PNG, baseline and current side by side on one clock, cropped to where
+  elements move, in a `summary.md` next to the report, and report links
+  (`#scenario=…&checkpoint=…&t=…`) that open the report at a scenario, a checkpoint and a time.
+  See [Animated previews](docs/ci/animated-previews.md).
 - **Parallel and sharded runs** (unreleased, after `0.6.0-alpha`). `--shard 2/4` captures one part
   of the scenario runs, and `motionpr merge` puts the shards of a CI matrix back into the capture a
   serial run would have made; `--workers` spreads scenarios over contexts within an engine, and
@@ -101,9 +106,6 @@ verified in Chromium, Firefox and WebKit.
 
 ### `0.10.0-alpha`
 
-7. **Animated previews for pull requests.** Each changed checkpoint rendered as a short animated
-   image, baseline and candidate side by side on one clock, next to the Markdown summary
-   `motionpr run` writes, and report links that open at a scenario, a checkpoint and a time.
 8. **Motion without an adapter: canvas, WebGL and video.** Optical flow over the deterministic
    frames: where pixels move, in which direction, how far and with what velocity profile, compared
    like scroll motion. It covers what no adapter reports (Three.js and PixiJS scenes, `<video>`,

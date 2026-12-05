@@ -32,6 +32,7 @@ export default defineConfig({
 | `capture`                      | [Sampling](sampling.md)                                                                                        |
 | `comparison`                   | [Comparison thresholds](comparison.md)                                                                         |
 | `budgets`                      | [Motion budgets](budgets.md)                                                                                   |
+| `previews`                     | [Animated previews](../ci/animated-previews.md)                                                                |
 | `identity`, `ignore`           | [Ignore rules](ignore-rules.md)                                                                                |
 | `privacy`                      | [Privacy](privacy.md)                                                                                          |
 | `adapters`                     | [Combining adapters](../integrations/combining-adapters.md), [Custom adapters](../advanced/custom-adapters.md) |

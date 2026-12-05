@@ -11,7 +11,9 @@ npx motionpr compare [options]
 
 Compares two captures, writes `comparison.json` (and diff images) and the HTML report. Without
 options it compares the configured engine's latest capture with that engine's baseline. Captures
-of two different engines are only compared when you ask for it.
+of two different engines are only compared when you ask for it. Next to the report it writes
+`summary.md` with an [animated preview](../ci/animated-previews.md) of each changed checkpoint
+(unreleased, after `0.6.0-alpha`; not with `--no-report`).
 
 | Option                       | Description                                                                  |
 | ---------------------------- | ---------------------------------------------------------------------------- |

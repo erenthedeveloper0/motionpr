@@ -13,6 +13,8 @@ description: Download, open and share the report a CI run produced.
 └── chromium/          (and firefox/, webkit/ for the engines you ran)
     ├── index.html     the viewer with both captures and the comparison embedded
     ├── summary.json   the result the index lists
+    ├── summary.md     the run's summary, with the animated previews (unreleased)
+    ├── previews/      an animated PNG per changed checkpoint (unreleased)
     └── assets/        frames, screenshots and diff images
 ```
 
@@ -33,8 +35,10 @@ own artifact (e.g. `motionpr-report-firefox`).
 
 ## What to look at
 
-The run page's summary already lists every difference with its severity. The report adds the
-frames, the timelines and the curves. See [HTML reports](../features/html-reports.md).
+The run page's summary already lists every difference with its severity. `summary.md` adds an
+[animated preview](animated-previews.md) of each changed checkpoint, baseline and current side by
+side, linked to the report. The report adds the frames, the timelines and the curves. See
+[HTML reports](../features/html-reports.md).
 
 ## Size and retention
 

@@ -116,6 +116,17 @@ a hidden one.
   and latency are observed live and get noisier on a loaded machine. Capture baselines serially
   on slow runners.
 
+## Animated previews
+
+- [Previews](../ci/animated-previews.md) (unreleased, after `0.6.0-alpha`) are made from the PNG
+  filmstrips: a checkpoint captured with JPEG frames, with `frames: false`, or with only scroll
+  motion (which has no filmstrip) gets none. Scroll is not replayed in filmstrips either.
+- They show the frames the capture recorded, at its frame rate (30 per second by default):
+  motion between two frames is not in them. The report's timeline and curves are the reference.
+- They play in real time, with no slow motion, and are only made for changed checkpoints.
+- `$GITHUB_STEP_SUMMARY` cannot show images, and MotionPR posts no comments: the previews are in
+  the report artifact.
+
 ## Format and API
 
 - The capture format may still change between minor versions; older captures are migrated when

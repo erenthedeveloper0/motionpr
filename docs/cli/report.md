@@ -27,6 +27,8 @@ npx motionpr report --browser firefox --regenerate
 ```
 
 `--regenerate` also repairs a report whose HTML file has no data embedded (it shows _Report
-unavailable_), for example a bare template that was copied by hand.
+unavailable_), for example a bare template that was copied by hand. It writes `summary.md` and
+the [animated previews](../ci/animated-previews.md) again with the current `previews` options
+(unreleased, after `0.6.0-alpha`).
 
 What the report shows: [HTML reports](../features/html-reports.md).

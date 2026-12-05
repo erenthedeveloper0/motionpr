@@ -66,6 +66,22 @@ prerelease may change the capture format or the API, and every such change is li
   in the output; `partial` in `--json`).
 - Error codes `MERGE_FAILED` and `CAPTURE_PARTIAL`; `shard` and `workers` options in
   `CaptureProjectOptions` (`captureProject()`) and `CaptureOptions` (`runCapture()`).
+- **Animated previews for pull requests** (roadmap: animated previews for pull requests). A
+  comparison report (`run`, `compare`, `report --regenerate`) comes with an animated PNG of each
+  changed checkpoint in `previews/`: the baseline and the current capture side by side on one
+  clock, in real time, cropped to where elements move, most severe first. Next to them,
+  `summary.md` holds the Markdown summary `run` writes to `$GITHUB_STEP_SUMMARY` and the
+  previews, each linked to the report at its checkpoint and the moment the two sides differ most.
+  The step summary says where the previews are, the terminal prints how many were written, and
+  `--json` gives `summaryFile` and `previews`. A new `previews` config section (`enabled`, `max`,
+  `size`, `crop`) controls them; it is not part of the config hash. No new dependency: frames are
+  read and the APNG is written with pngjs and Node's zlib.
+- **Report links**: `index.html#scenario=<key>&checkpoint=<label>&t=<ms>` opens a report at a
+  scenario, a checkpoint and a time. The address follows what is shown (the time while paused),
+  and a fragment edited by hand is followed.
+- `previews` and `summary` in `WriteReportOptions` and `GenerateReportOptions`; `previews`,
+  `skippedPreviews` and `summaryPath` in `GeneratedReport`; the types `PreviewsConfig`,
+  `ReportPreview`, `SkippedPreview` and `PreviewSkipReason`.
 
 ### Fixed
 

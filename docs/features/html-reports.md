@@ -8,7 +8,9 @@ description: The offline report viewer — stage modes, timeline, inspector, dif
 `motionpr run` and `motionpr compare` write `.motionpr/report/index.html`. It is a single,
 self-contained file plus an `assets/` folder of frames. It opens from disk (`file://`), needs no
 server and makes no network requests. Open it with `npx motionpr report --open`, or download it
-from a CI artifact.
+from a CI artifact. Next to it, `summary.md` holds the run's summary with an
+[animated preview](../ci/animated-previews.md) of each changed checkpoint (unreleased, after
+`0.6.0-alpha`).
 
 ![The MotionPR report for the demo app, with the critical scenario selected: the removed clip-path reveal is tagged “gone” in the timeline](../images/report-overview.png)
 
@@ -111,6 +113,18 @@ checkpoint and animation. `N`/`P` cycle through differences from anywhere.
 | estimated   | Derived with tolerance; start times and latency are frame-quantized         |
 | incomplete  | At least one side has partial capture data                                  |
 | unsupported | The comparison cannot be made for this animation type                       |
+
+## Report links
+
+Unreleased, after `0.6.0-alpha`. A report's address names what it shows:
+`index.html#scenario=menu%40desktop&checkpoint=open&t=240` opens the report on scenario
+`menu@desktop` (its key, `<id>@<viewport>`), at checkpoint `open`, 240 ms into the motion window.
+Values are URL-encoded (`@` is `%40`). The fragment follows the selection and, while paused, the
+playhead, so the address bar always holds a link to what is on screen; a fragment edited by hand
+is followed too. An unknown checkpoint opens the scenario's first, a time past the window stops
+at its end, and an unknown scenario opens the report as usual. The
+[animated previews](../ci/animated-previews.md) in `summary.md` link to their checkpoints this
+way.
 
 ## Keyboard
 
