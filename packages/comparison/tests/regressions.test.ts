@@ -120,4 +120,70 @@ describe("regressions", () => {
       "warning: Motion begins 150ms later after the interaction",
     );
   });
+
+  describe("a filtered capture against a complete baseline (was: every other scenario critical)", () => {
+    const viewport = (name: string) => ({ name, width: 800, height: 600, deviceScaleFactor: 1 });
+    const runs = (ids: string[], viewports = ["default"]) =>
+      ids.flatMap((id) =>
+        viewports.map((v) =>
+          scenario(id, [checkpoint("open", [anim()])], {
+            key: `${id}@${v}`,
+            viewport: viewport(v),
+          }),
+        ),
+      );
+    const compare = (baseline: ReturnType<typeof bundle>, candidate: ReturnType<typeof bundle>) =>
+      compareCaptures({
+        baseline: { dir: "/nonexistent", bundle: baseline },
+        candidate: { dir: "/nonexistent", bundle: candidate },
+        config: config(),
+      });
+
+    it("compares `run -s menu` only with the baseline's menu scenarios", async () => {
+      const result = await compare(
+        bundle(runs(["menu", "cart", "checkout"])),
+        bundle(runs(["menu"]), { selection: { scenarios: ["menu"] } }),
+      );
+      expect(result.summary.status).toBe("passed");
+      expect(result.differences).toEqual([]);
+      expect(result.scenarios.map((s) => `${s.key} ${s.status}`)).toEqual([
+        "menu@default unchanged",
+      ]);
+      expect(result.summary.scenarios.removed).toBe(0);
+      expect(result.diagnostics.find((d) => d.code === "PARTIAL_CAPTURE")?.message).toBe(
+        "The current capture covers part of the scenarios (--scenario menu): 2 baseline scenarios outside it were not compared.",
+      );
+    });
+
+    it("applies globs, comma lists and viewports the way the capture selected them", async () => {
+      const result = await compare(
+        bundle(runs(["checkout-a", "checkout-b", "menu"], ["desktop", "mobile"])),
+        bundle(runs(["checkout-a", "checkout-b"], ["mobile"]), {
+          selection: { scenarios: ["checkout-*, nothing"], viewports: ["mobile"] },
+        }),
+      );
+      expect(result.scenarios.map((s) => s.key)).toEqual([
+        "checkout-a@mobile",
+        "checkout-b@mobile",
+      ]);
+      expect(result.differences).toEqual([]);
+    });
+
+    it("still reports a selected scenario the candidate did not capture as removed", async () => {
+      const result = await compare(
+        bundle(runs(["menu", "menu-mobile", "cart"])),
+        bundle(runs(["menu"]), { selection: { scenarios: ["menu*"] } }),
+      );
+      expect(result.differences.map((d) => `${d.severity}: ${d.title}`)).toEqual([
+        "critical: Scenario removed: menu-mobile",
+      ]);
+      expect(result.summary.status).toBe("failed");
+    });
+
+    it("compares a capture without a selection with the whole baseline, as before", async () => {
+      const result = await compare(bundle(runs(["menu", "cart"])), bundle(runs(["menu"])));
+      expect(result.differences.map((d) => d.title)).toEqual(["Scenario removed: cart"]);
+      expect(result.diagnostics.some((d) => d.code === "PARTIAL_CAPTURE")).toBe(false);
+    });
+  });
 });

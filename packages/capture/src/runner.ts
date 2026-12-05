@@ -14,8 +14,10 @@ import {
   generateCaptureId,
   joinUrl,
   redactUrl,
+  scenarioPatterns,
   scenarioUrl,
   scenarioViewports,
+  selectionOf,
   writeCaptureBundle,
   effectiveBaseURL,
   type CaptureBundle,
@@ -168,25 +170,12 @@ interface Job {
   index: number;
 }
 
-function globToRegExp(glob: string): RegExp {
-  return new RegExp(
-    `^${glob
-      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-      .replace(/\*/g, ".*")
-      .replace(/\?/g, ".")}$`,
-  );
-}
-
 export function selectScenarios(
   config: ResolvedConfig,
   filters: string[] | undefined,
 ): ResolvedScenario[] {
   if (!filters?.length) return config.scenarios;
-  const patterns = filters
-    .flatMap((f) => f.split(","))
-    .map((f) => f.trim())
-    .filter(Boolean)
-    .map(globToRegExp);
+  const patterns = scenarioPatterns(filters);
   const selected = config.scenarios.filter((s) => patterns.some((p) => p.test(s.id)));
   if (!selected.length) {
     throw new MotionprError("SCENARIO_NOT_FOUND", `No scenario matches ${filters.join(", ")}.`, {
@@ -429,12 +418,17 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
       shadowRoots: true,
     },
     configHash: configHash(config),
+    ...withSelection(selectionOf({ scenarios: options.scenarios, viewports: options.viewports })),
     scenarios: results.filter(Boolean),
     assets: assets.toRecord(),
     diagnostics: bundleDiagnostics,
   };
   await writeCaptureBundle(outputDir, bundle);
   return { bundle, dir: outputDir };
+}
+
+function withSelection(selection: CaptureBundle["selection"]): Pick<CaptureBundle, "selection"> {
+  return selection ? { selection } : {};
 }
 
 interface RuntimeInfo {

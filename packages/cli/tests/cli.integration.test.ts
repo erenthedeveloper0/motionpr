@@ -781,3 +781,56 @@ export default defineConfig({
     expect((await git("worktree", "list", "--porcelain")).match(/^worktree /gm)).toHaveLength(1);
   }, 120_000);
 });
+
+describe(`filtered runs (${TEST_BROWSER})`, () => {
+  it("compares `run -s` with the selected part of the baseline (was: the rest critical as removed)", async () => {
+    const { symlink } = await import("node:fs/promises");
+    const project = await mkdtemp(join(tmpdir(), "motionpr-filtered-"));
+    const filteredPort = 47000 + Math.floor(Math.random() * 2000);
+    try {
+      await writeFile(join(project, "package.json"), JSON.stringify({ name: "f", type: "module" }));
+      await writeFile(join(project, "server.mjs"), SERVER);
+      await writeFile(join(project, "index.html"), PAGE(300));
+      const open = `steps: [{ type: "click", selector: "[data-testid=toggle]" }, { type: "capture", label: "open" }]`;
+      await writeFile(
+        join(project, "motionpr.config.mjs"),
+        `export default {
+  baseURL: "http://127.0.0.1:${filteredPort}",
+  webServer: { command: "node server.mjs", url: "http://127.0.0.1:${filteredPort}" },
+  capture: { frames: { enabled: false } },
+  scenarios: [{ id: "one", ${open} }, { id: "two", ${open} }],
+};
+`,
+      );
+      await mkdir(join(project, "node_modules/@erenthedeveloper0"), { recursive: true });
+      await symlink(
+        join(ROOT, "packages/cli"),
+        join(project, "node_modules/@erenthedeveloper0/motionpr"),
+        "junction",
+      );
+      const env = { PORT: String(filteredPort) };
+      expect((await cli(["run"], project, env)).code).toBe(0);
+      expect((await cli(["baseline", "accept"], project)).code).toBe(0);
+
+      const filtered = await cli(["run", "-s", "one", "--json"], project, env);
+      expect(filtered.code, filtered.stderr).toBe(0);
+      const result = JSON.parse(filtered.stdout) as {
+        scenarios: { key: string }[];
+        differences: unknown[];
+        diagnostics: { code: string }[];
+        capture: { dir: string };
+      };
+      expect(result.scenarios.map((s) => s.key)).toEqual(["one@default"]);
+      expect(result.differences).toEqual([]);
+      expect(result.diagnostics.map((d) => d.code)).toContain("PARTIAL_CAPTURE");
+      const capture = JSON.parse(
+        await readFile(join(result.capture.dir, "capture.json"), "utf8"),
+      ) as {
+        selection?: unknown;
+      };
+      expect(capture.selection).toEqual({ scenarios: ["one"] });
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 120_000);
+});

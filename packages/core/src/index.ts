@@ -63,6 +63,16 @@ export * from "./identity.ts";
 export * from "./protocol.ts";
 export * from "./adapter-contract.ts";
 
+// Filtered captures
+export {
+  captureSelectionSchema,
+  describeSelection,
+  scenarioPatterns,
+  selectionCovers,
+  selectionOf,
+  type CaptureSelection,
+} from "./selection.ts";
+
 // Markdown summaries
 export { captureMarkdown, comparisonMarkdown, mdEscape } from "./markdown.ts";
 
