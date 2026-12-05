@@ -30,11 +30,14 @@ describe("captureProgress", () => {
       { type: "scenario:end", key: "a@default", status: "failed", durationMs: 30, error: "boom" },
     ];
     for (const e of events) on(e);
+    // The terminal's own symbols: ASCII ones (`->`, `√`, `×`) where a Windows console may not
+    // show Unicode, as in CI.
+    const { arrow, ok, fail } = t.symbols;
     expect(lines.filter((l) => l.includes("@default"))).toEqual([
-      "  → [1/2] a@default",
-      "  → [2/2] b@default",
-      "  ✔ b@default  2 checkpoints · 6 animations · 20ms",
-      "  ✖ a@default  failed",
+      `  ${arrow} [1/2] a@default`,
+      `  ${arrow} [2/2] b@default`,
+      `  ${ok} b@default  2 checkpoints · 6 animations · 20ms`,
+      `  ${fail} a@default  failed`,
     ]);
     expect(lines).toContain("    boom");
   });
@@ -45,7 +48,7 @@ describe("captureProgress", () => {
     on({ type: "scenario:start", key: "a@default", name: "a", index: 0, total: 1 });
     on({ type: "checkpoint", key: "a@default", label: "x", animations: 2, frames: 0 });
     on({ type: "scenario:end", key: "a@default", status: "passed", durationMs: 5 });
-    expect(lines.at(-1)).toBe("  ✔ a@default  1 checkpoint · 2 animations · 5ms");
+    expect(lines.at(-1)).toBe(`  ${t.symbols.ok} a@default  1 checkpoint · 2 animations · 5ms`);
   });
 });
 
