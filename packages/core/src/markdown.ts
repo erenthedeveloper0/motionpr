@@ -22,7 +22,12 @@ const MD_ICON: Record<Severity, string> = {
 /** GitHub-flavoured Markdown summary (used for $GITHUB_STEP_SUMMARY and --format markdown). */
 export function comparisonMarkdown(
   result: ComparisonResult,
-  options: { artifactName?: string; capture?: CaptureBundle } = {},
+  options: {
+    artifactName?: string;
+    capture?: CaptureBundle;
+    /** The base commit the run compared with (`motionpr run --against`). */
+    against?: { ref: string; commit: string };
+  } = {},
 ): string {
   const s = result.summary;
   const failed = s.status === "failed";
@@ -34,6 +39,11 @@ export function comparisonMarkdown(
     `## MotionPR · ${mdEscape(engines)} · ${failed ? "motion regression detected" : s.highestSeverity ? "motion changes within thresholds" : "no motion changes"}`,
   );
   lines.push("");
+  if (options.against)
+    lines.push(
+      `Compared with \`${mdEscape(options.against.ref)}\` (\`${mdEscape(options.against.commit.slice(0, 7))}\`), built and captured in this run.`,
+      "",
+    );
   lines.push("| Result | Critical | Warning | Uncertain | Info |");
   lines.push("|---|---:|---:|---:|---:|");
   lines.push(

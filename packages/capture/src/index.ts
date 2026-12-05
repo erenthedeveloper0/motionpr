@@ -37,6 +37,7 @@ export {
 export {
   isUrlReady,
   startWebServers,
+  stopProcessTree,
   type WebServerHandle,
   type WebServerLogger,
 } from "./web-server.ts";

@@ -149,6 +149,12 @@ export interface CaptureOptions {
   browserName?: BrowserName;
   /** Reuse an existing browser instead of launching one (its engine is used). */
   browser?: Browser;
+  /**
+   * Commit and branch to record as `project.git`, for a capture of another checkout than the
+   * one at `rootDir` (`motionpr run --against`). Default: `GITHUB_SHA` and the branch GitHub
+   * Actions names, else what git reports for `rootDir`.
+   */
+  git?: { commit?: string; branch?: string };
 }
 
 export interface CaptureOutcome {
@@ -385,7 +391,9 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
     createdAt: new Date().toISOString(),
     project: {
       name: await projectName(config, rootDir),
-      ...(await gitInfo(rootDir).then((git) => (git ? { git } : {}))),
+      ...(options.git
+        ? { git: { ...options.git } }
+        : await gitInfo(rootDir).then((git) => (git ? { git } : {}))),
     },
     environment: {
       browser: {

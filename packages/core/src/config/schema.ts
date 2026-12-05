@@ -541,6 +541,22 @@ export const configSchema = z.object({
       }),
     )
     .default([]),
+  /**
+   * `motionpr run --against <ref>`: how the base commit is prepared in its temporary git
+   * worktree before the configured web servers build and serve it there.
+   */
+  against: z
+    .object({
+      /**
+       * Installs the base commit's dependencies in the worktree. `auto` runs the frozen install of
+       * the lockfile nearest the config file (`npm ci`, `pnpm install --frozen-lockfile`, `yarn
+       * install --immutable` or `--frozen-lockfile`, `bun install --frozen-lockfile`) where that
+       * lockfile is, and nothing without one; `false` installs nothing; a string is a shell
+       * command run in the worktree's copy of the config file's directory.
+       */
+      install: z.union([z.literal("auto"), z.literal(false), z.string().min(1)]).default("auto"),
+    })
+    .prefault({}),
   /** Named overrides merged on top of the base config (select with `--env` or MOTIONPR_ENV). */
   environments: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });

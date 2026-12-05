@@ -226,6 +226,10 @@ Docs:    ${MOTIONPR_DOCS_URL}`,
       .option("-t, --threshold <severity>", "fail on: critical | warning | info | never")
       .option("--open", "open the report afterwards")
       .option("--allow-missing-baseline", "exit 0 in CI when no baseline exists yet")
+      .option(
+        "--against <ref>",
+        "compare with a git branch, tag or commit, built and captured in this run, instead of the committed baseline",
+      )
       .option("--no-summary", "do not write $GITHUB_STEP_SUMMARY"),
   ).action(action(runCommand));
 

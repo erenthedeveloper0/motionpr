@@ -640,3 +640,144 @@ describe.runIf(DEFAULT_ENGINE_RUN)(
     }, 120_000);
   },
 );
+
+describe(`motionpr run --against (${TEST_BROWSER})`, () => {
+  let project: string;
+  let againstPort: number;
+  let commit: string;
+
+  const git = async (...args: string[]) => {
+    const { execFileSync } = await import("node:child_process");
+    return execFileSync("git", args, {
+      cwd: project,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "t",
+        GIT_AUTHOR_EMAIL: "t@example.com",
+        GIT_COMMITTER_NAME: "t",
+        GIT_COMMITTER_EMAIL: "t@example.com",
+      },
+    }).trim();
+  };
+
+  beforeAll(async () => {
+    const { realpath, symlink } = await import("node:fs/promises");
+    project = await realpath(await mkdtemp(join(tmpdir(), "motionpr-against-cli-")));
+    againstPort = 45000 + Math.floor(Math.random() * 2000);
+    await writeFile(
+      join(project, "package.json"),
+      JSON.stringify({ name: "against", type: "module" }),
+    );
+    await writeFile(join(project, "server.mjs"), SERVER);
+    await writeFile(join(project, "index.html"), PAGE(300));
+    await writeFile(join(project, ".gitignore"), "node_modules/\n.motionpr/\nsummary.md\n");
+    await writeFile(
+      join(project, "motionpr.config.mjs"),
+      `import { defineConfig } from "@erenthedeveloper0/motionpr";
+export default defineConfig({
+  baseURL: "http://127.0.0.1:${againstPort}",
+  webServer: { command: "node server.mjs", url: "http://127.0.0.1:${againstPort}" },
+  capture: { frames: { enabled: false } },
+  scenarios: [{ id: "panel", steps: [{ type: "click", selector: "[data-testid=toggle]" }, { type: "capture", label: "open" }] }],
+});
+`,
+    );
+    await writeFile(
+      join(project, "no-server.config.mjs"),
+      `export default { baseURL: "http://127.0.0.1:${againstPort}", scenarios: [{ id: "panel" }] };\n`,
+    );
+    await mkdir(join(project, "node_modules/@erenthedeveloper0"), { recursive: true });
+    await symlink(
+      join(ROOT, "packages/cli"),
+      join(project, "node_modules/@erenthedeveloper0/motionpr"),
+      "junction",
+    );
+    await git("init", "-q", "-b", "main");
+    await git("config", "commit.gpgsign", "false");
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "base");
+    commit = await git("rev-parse", "HEAD");
+  });
+
+  afterAll(async () => {
+    await rm(project, { recursive: true, force: true });
+  });
+
+  it("compares the working tree with a commit built and captured in a temporary worktree", async () => {
+    await writeFile(join(project, "index.html"), PAGE(600));
+    const env = { PORT: String(againstPort), GITHUB_STEP_SUMMARY: join(project, "summary.md") };
+    const changed = await cli(["run", "--against", "main", "--json"], project, env);
+    expect(changed.code, changed.stderr).toBe(1);
+    const result = JSON.parse(changed.stdout) as {
+      against: { ref: string; commit: string };
+      browser: string;
+      differences: { title: string }[];
+      report: string;
+    };
+    expect(result.against).toEqual({ ref: "main", commit });
+    expect(result.browser).toBe(TEST_BROWSER);
+    expect(result.differences.map((d) => d.title)).toEqual(
+      expect.arrayContaining([expect.stringContaining("Duration 300ms → 600ms")]),
+    );
+    expect(changed.stderr).toContain(
+      `Checking out main (${commit.slice(0, 7)}) in a temporary worktree`,
+    );
+    expect(await readFile(join(project, "summary.md"), "utf8")).toContain(
+      `Compared with \`main\` (\`${commit.slice(0, 7)}\`), built and captured in this run.`,
+    );
+    expect(await readFile(result.report, "utf8")).toContain("temporary git worktree");
+    const base = JSON.parse(
+      await readFile(join(project, `.motionpr/tmp/base/${TEST_BROWSER}/capture.json`), "utf8"),
+    ) as { project: { git?: { commit?: string; branch?: string } } };
+    expect(base.project.git).toEqual({ commit, branch: "main" });
+    // No committed baseline was needed or written, and the worktree is gone.
+    expect(existsSync(join(project, ".motionpr/baseline"))).toBe(false);
+    expect((await git("worktree", "list", "--porcelain")).match(/^worktree /gm)).toHaveLength(1);
+
+    await writeFile(join(project, "index.html"), PAGE(300));
+    const same = await cli(["run", "--against", "HEAD", "--json"], project, env);
+    expect(same.code, same.stderr).toBe(0);
+    const sameResult = JSON.parse(same.stdout) as {
+      summary: { status: string; counts: { critical: number; warning: number } };
+    };
+    expect(sameResult.summary.status).toBe("passed");
+    expect(sameResult.summary.counts.critical + sameResult.summary.counts.warning).toBe(0);
+  }, 180_000);
+
+  it("refuses what it cannot compare with exit 2, before checking anything out", async () => {
+    const env = { PORT: String(againstPort) };
+    const unknown = await cli(["run", "--against", "no-such-branch", "--json"], project, env);
+    expect(unknown.code).toBe(2);
+    expect((JSON.parse(unknown.stdout) as { error: { code: string } }).error.code).toBe(
+      "GIT_REF_NOT_FOUND",
+    );
+    const option = await cli(["run", "--against=--output=x", "--json"], project, env);
+    expect(option.code).toBe(2);
+    expect((JSON.parse(option.stdout) as { error: { code: string } }).error.code).toBe(
+      "GIT_REF_NOT_FOUND",
+    );
+    const noServer = await cli(["run", "--against", "main", "--no-web-server"], project, env);
+    expect(noServer.code).toBe(2);
+    expect(noServer.stderr).toContain("--against cannot be combined with --no-web-server");
+    const unconfigured = await cli(
+      ["run", "--against", "main", "-c", "no-server.config.mjs"],
+      project,
+      env,
+    );
+    expect(unconfigured.code).toBe(2);
+    expect(unconfigured.stderr).toContain("--against needs a configured webServer");
+
+    const { createServer } = await import("node:http");
+    const running = createServer((_req, res) => res.end("someone else"));
+    await new Promise<void>((done) => running.listen(againstPort, "127.0.0.1", () => done()));
+    try {
+      const busy = await cli(["run", "--against", "main"], project, env);
+      expect(busy.code).toBe(2);
+      expect(busy.stderr).toContain(`Something is already serving http://127.0.0.1:${againstPort}`);
+    } finally {
+      await new Promise<void>((done) => running.close(() => done()));
+    }
+    expect((await git("worktree", "list", "--porcelain")).match(/^worktree /gm)).toHaveLength(1);
+  }, 120_000);
+});
