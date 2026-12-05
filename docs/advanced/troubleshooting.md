@@ -71,6 +71,25 @@ webServer: { command: "npm run dev", url: "http://localhost:3000", reuseExisting
 The generated config uses `reuseExistingServer: !process.env.CI`: reuse locally, always start fresh
 in CI.
 
+With `run --against`, MotionPR serves the base commit and then the current checkout on that URL
+itself, so a running server is never reused: stop it first.
+
+## `--against`: "No commit … in this repository" (`GIT_REF_NOT_FOUND`)
+
+The ref is not in this clone. A remote branch needs a fetch (`git fetch origin main`); in GitHub
+Actions, `actions/checkout` fetches one commit by default, so check out with `fetch-depth: 0` (or
+fetch the base branch in a step before MotionPR). MotionPR says when the clone is shallow. Refs
+that start with `-` are refused before git runs.
+
+## `--against`: "Installing the base commit's dependencies failed" (`INSTALL_FAILED`)
+
+The error shows the command, where it ran and its last output. `against.install: "auto"` runs the
+frozen install of the lockfile it finds; set `against.install` to the command your project uses,
+or to `false` when the web server needs no dependencies
+([Web server](../configuration/web-server.md#the-base-commit-against)). `GIT_FAILED` means git is
+missing, the config is not in a git repository, or the config's directory does not exist at the
+base commit.
+
 ## "Web server command exited" or "Timed out waiting for …"
 
 The error includes the last lines of the server's output. Check that `webServer.url` is the URL

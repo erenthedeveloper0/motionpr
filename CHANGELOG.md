@@ -5,6 +5,30 @@ workspace packages it bundles are versioned with it. Format:
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). MotionPR is an alpha: until `1.0`, any
 prerelease may change the capture format or the API, and every such change is listed here.
 
+## [Unreleased]
+
+### Added
+
+- **Runs against a branch: `motionpr run --against <ref>`** (roadmap: base-branch comparison as a
+  run mode). The ref (a branch, tag, commit or `HEAD~1`) is checked out into a temporary git
+  worktree outside the repository, its dependencies are installed there with the frozen install
+  of its lockfile, the configured web servers build and serve it from there, and every selected
+  engine captures it; then the current checkout is served and captured the same way, and each
+  engine's two captures are compared and reported. A pull request needs no committed baseline and
+  no capture from a matching platform. Both sides use the current checkout's config; the
+  committed baseline is not read or changed, and the base capture is kept in
+  `.motionpr/tmp/base/<browser>/`. The report, `$GITHUB_STEP_SUMMARY` and `--json`
+  (`against: { ref, commit }`) name the commit; the worktree is removed on every path, Ctrl+C
+  included. Refused with exit `2` before anything is captured: an unknown ref (with the fetch to
+  run in a shallow clone), a ref that starts with `-`, a config without `webServer`,
+  `--no-web-server`, and a `webServer.url` that something already serves.
+- `against.install` in the config: `"auto"` (default: `npm ci`, `pnpm install --frozen-lockfile`,
+  `yarn install --immutable` or `--frozen-lockfile`, `bun install --frozen-lockfile`, from the
+  nearest lockfile up to the repository root, or nothing without one), a shell command, or
+  `false`.
+- Error codes `GIT_FAILED`, `GIT_REF_NOT_FOUND` and `INSTALL_FAILED`; `CaptureOptions.git` records
+  another checkout's commit in a capture.
+
 ## [0.6.0-alpha] — 2026-12-04
 
 Three example projects show MotionPR set up the way a project uses it, each with scenarios, a

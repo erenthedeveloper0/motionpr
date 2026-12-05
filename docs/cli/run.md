@@ -22,13 +22,14 @@ Servers and browsers are stopped on every path, including failures and Ctrl+C.
 Accepts every [`capture`](capture.md) filter (`--scenario`, `--viewport`, `--headed`,
 `--no-web-server`, …) plus:
 
-| Option                       | Description                                            |
-| ---------------------------- | ------------------------------------------------------ |
-| `--browser <name>`           | `chromium`, `firefox`, `webkit` or `all`; repeatable   |
-| `-t, --threshold <severity>` | Override `comparison.failOn`                           |
-| `--open`                     | Open the report afterwards                             |
-| `--allow-missing-baseline`   | In CI, exit `0` instead of `2` when no baseline exists |
-| `--no-summary`               | Do not write `$GITHUB_STEP_SUMMARY`                    |
+| Option                       | Description                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `--browser <name>`           | `chromium`, `firefox`, `webkit` or `all`; repeatable                                                    |
+| `-t, --threshold <severity>` | Override `comparison.failOn`                                                                            |
+| `--open`                     | Open the report afterwards                                                                              |
+| `--allow-missing-baseline`   | In CI, exit `0` instead of `2` when no baseline exists                                                  |
+| `--against <ref>`            | Compare with a git branch, tag or commit instead of the committed baseline ([below](#against-a-branch)) |
+| `--no-summary`               | Do not write `$GITHUB_STEP_SUMMARY`                                                                     |
 
 ## Without a baseline
 
@@ -36,6 +37,40 @@ Accepts every [`capture`](capture.md) filter (`--scenario`, `--viewport`, `--hea
 `--ci` (or in a detected CI environment) it exits `2`, because a CI job that compares against
 nothing should not pass silently. Pass `--allow-missing-baseline` while you bootstrap. Baselines
 are per engine: a Firefox run never compares against the Chromium baseline.
+
+## Against a branch
+
+```bash
+npx motionpr run --against main
+```
+
+`--against <ref>` (unreleased, after `0.6.0-alpha`) compares the current checkout with another
+commit of the same repository, captured in the same run, instead of with the committed baseline:
+
+1. The ref (a branch, tag, commit or expression such as `origin/main` or `HEAD~1`) is resolved to
+   a commit.
+2. That commit is checked out into a temporary git worktree, outside the repository, and its
+   dependencies are installed there ([`against.install`](../configuration/web-server.md#the-base-commit-against)).
+3. The configured web servers build and serve it from there, and every selected engine captures
+   it. The servers are stopped and the worktree is removed.
+4. The servers start again in the current checkout, which is captured with the same engines, and
+   each engine's two captures are compared and reported as usual.
+
+Both sides use the current checkout's config, scenarios and adapter scripts, the same browser
+builds and the same machine, so a pull request needs neither a committed baseline nor one
+captured on a matching platform. The current side is the working tree as it is, uncommitted
+changes included. The committed baseline is neither read nor changed; the capture of the base
+commit is kept in `.motionpr/tmp/base/<browser>/` (`compare --baseline` accepts that directory).
+
+It needs `git`, a configured `webServer` (it is how the base commit gets built and served) and a
+free `webServer.url`: the two sides are served on that URL one after the other, so
+`reuseExistingServer` does not apply and `--no-web-server` is refused. The report, the
+`$GITHUB_STEP_SUMMARY` section and `--json` (`against: { ref, commit }`) name the commit. A
+scenario that fails at the base commit (because the pull request adds what it clicks, for
+example) is reported, and its checkpoints count as new. An unknown ref, a failed install or a
+busy URL stops the run with exit `2` before anything is captured; see
+[Pull request workflow](../ci/pull-request-workflow.md#strategy-b-compare-against-the-base-branch)
+for CI.
 
 ## Several engines
 
@@ -60,6 +95,7 @@ npx motionpr run --ci                    # what the GitHub workflow runs
 npx motionpr run -t never --json         # never fail; machine-readable result
 npx motionpr run --browser firefox       # Firefox, against the Firefox baseline
 npx motionpr run --ci --browser all      # every engine, each against its own baseline
+npx motionpr run --against main          # against main, built and captured in this run
 ```
 
 The output of a passing and a failing run is shown in

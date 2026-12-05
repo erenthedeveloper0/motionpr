@@ -7,6 +7,12 @@ issue to argue for something.
 
 ## Done
 
+- **Base-branch comparison as a run mode** (unreleased, after `0.6.0-alpha`).
+  `motionpr run --against main` checks the base commit out into a temporary git worktree,
+  installs its dependencies, builds and serves it with the same `webServer`, captures both sides
+  with the same engines on the same machine, and compares them: a pull request needs no committed
+  baseline. See [`motionpr run`](docs/cli/run.md#against-a-branch) and
+  [Pull request workflow](docs/ci/pull-request-workflow.md#strategy-b-compare-against-the-base-branch).
 - **Example projects** (`0.6.0-alpha`). Three standalone projects in
   [`examples/`](examples/README.md): plain HTML, React with GSAP through `useGSAP`, and Astro with
   Lenis, each with scenarios, a baseline captured by CI on Linux and a change to try. The Examples
@@ -57,11 +63,6 @@ verified in Chromium, Firefox and WebKit.
 
 ### `0.7.0-alpha`
 
-1. **Base-branch comparison as a run mode.** `motionpr run --against main` checks out the base
-   commit in a temporary git worktree, builds and serves it with the same `webServer`, captures
-   both sides in the same browser on the same machine, and compares them. A pull request then
-   needs no committed baseline and no capture from a matching platform. Today this is a
-   [workflow recipe](docs/ci/pull-request-workflow.md#strategy-b-compare-against-the-base-branch).
 2. **A Motion adapter** (the library formerly Framer Motion): `animate()`, `motion` components and
    layout animations, recorded with their declared springs (stiffness, damping, mass, bounce,
    visual duration) and compared as springs, so a spring that now overshoots, settles later or

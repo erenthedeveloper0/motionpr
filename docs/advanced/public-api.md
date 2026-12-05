@@ -65,7 +65,9 @@ Lower level: captures with an already resolved config into `outputDir` without m
 `CaptureOptions`: `config`, `rootDir`, `outputDir`, `browserName` (`chromium`, `firefox` or
 `webkit`; default `config.browser.name`), `scenarios`, `viewports`, `headless`, `debug`,
 `signal`, `onEvent`, `id`, `browser` (reuse a Playwright `Browser`; its engine is used, and a
-different `browserName` throws `BROWSER_MISMATCH`). Returns a `CaptureOutcome`.
+different `browserName` throws `BROWSER_MISMATCH`), `git` (`{ commit?, branch? }` to record as
+`project.git` for a capture of another checkout, as `run --against` does; unreleased, after
+`0.6.0-alpha`). Returns a `CaptureOutcome`.
 `onEvent` receives `CaptureEvent`s (`scenario:start`, `step`, `checkpoint`, `scenario:end`,
 `diagnostic`, `browser`, `debug`).
 

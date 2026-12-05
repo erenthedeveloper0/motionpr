@@ -66,6 +66,7 @@ With `--json`, a command prints exactly one JSON document to stdout:
 | Command                        | Shape                                                                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `run`, `compare`               | The [`ComparisonResult`](../advanced/capture-serialization.md#comparison-result) plus `report` (and `browser`, `capture` for `run`)        |
+| `run --against <ref>`          | As `run`, plus `against: { ref, commit }` (also in the several-engines shape)                                                              |
 | `run` without baseline         | `{ status: "no-baseline", browser, capture, report }`                                                                                      |
 | `run` with several engines     | `{ kind: "motionpr-run", exitCode, reportIndex, browsers: [{ browser, status, exitCode, capture, report, summary, differences, error }] }` |
 | `compare` with several engines | `{ kind: "motionpr-comparisons", comparisons: [ComparisonResult + report] }`                                                               |

@@ -28,42 +28,58 @@ Use this when your baseline can be captured reliably (ideally on Linux, like CI;
 
 ## Strategy B: compare against the base branch
 
-No committed baseline: the job captures the base branch and the pull request in the same run,
-on the same machine, and compares the two directories. Platform differences disappear because
-both captures come from the same runner.
+No committed baseline: `motionpr run --against <ref>` (unreleased, after `0.6.0-alpha`) builds,
+serves and captures the base branch in the same run, on the same machine, and compares it with
+the pull request. Platform differences disappear because both captures come from the same runner.
 
 ```yaml title=".github/workflows/motionpr.yml (job steps)"
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with:
-      ref: ${{ github.event.pull_request.base.sha }}
-      path: base
-  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    with:
-      path: head
+      fetch-depth: 0 # the base branch's history, for --against
   - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
     with:
       node-version: 24
-  - run: npm ci && npx motionpr install --with-deps
-    working-directory: head
-  - run: npm ci && npx motionpr capture -o "$RUNNER_TEMP/base-capture"
-    working-directory: base
-  - run: npx motionpr capture -o "$RUNNER_TEMP/head-capture"
-    working-directory: head
-  - run: npx motionpr compare --baseline "$RUNNER_TEMP/base-capture" --current "$RUNNER_TEMP/head-capture" --format markdown >> "$GITHUB_STEP_SUMMARY"
-    working-directory: head
+      cache: npm
+  - run: npm ci
+  - run: npx motionpr install --with-deps
+  - run: npx motionpr run --ci --against "origin/$BASE_REF"
+    env:
+      BASE_REF: ${{ github.base_ref }}
 ```
 
-`capture -o` writes a capture to a directory of your choice, and `compare` accepts two directories
-(it needs no config when both are given). These commands were verified locally; this workflow as a
-whole is a recipe, not part of MotionPR's own CI. With `--format markdown`, `compare` prints the
-summary to stdout; add `-o` and the report options as you need them. The trigger must be
-`pull_request` for `github.event.pull_request.base.sha` to exist, and the base branch must already
-have MotionPR installed and configured (the first pull request that adds MotionPR has nothing to
-compare against).
+`--against` checks the base commit out into a temporary git worktree, installs its dependencies
+there (`npm ci` here, detected from the lockfile; see
+[`against.install`](../configuration/web-server.md#the-base-commit-against)), starts the
+configured `webServer` in it, captures it, then does the same for the checked-out pull request and
+compares the two. It uses the pull request's config for both sides, so the pull request that adds
+MotionPR can already compare, as long as the base branch builds and serves with that `webServer`.
+The ref is passed through an environment variable rather than written into the command, as
+GitHub recommends for values from the event. `github.base_ref` is set for `pull_request` events;
+with the default `fetch-depth: 1` the base branch is not in the clone, and MotionPR says so
+(_No commit "origin/main" in this repository_, with the fetch to run).
 
 Use this when baselines would churn (fonts, platform noise) or when you do not want binary
-baselines in the repository. It costs two captures per run.
+baselines in the repository. It costs two captures and a second install per run. See
+[`motionpr run`](../cli/run.md#against-a-branch) for what it needs and what it refuses.
+
+### By hand
+
+The same comparison without `--against`, for setups it does not cover (a base branch that needs
+another build command, for example): capture each checkout into a directory of your choice with
+`capture -o`, then compare the two directories (`compare` needs no config when both are given).
+
+```yaml
+- run: npm ci && npx motionpr capture -o "$RUNNER_TEMP/base-capture"
+  working-directory: base
+- run: npx motionpr capture -o "$RUNNER_TEMP/head-capture"
+  working-directory: head
+- run: npx motionpr compare --baseline "$RUNNER_TEMP/base-capture" --current "$RUNNER_TEMP/head-capture" --format markdown >> "$GITHUB_STEP_SUMMARY"
+  working-directory: head
+```
+
+Here `base` and `head` are two `actions/checkout` steps (`ref: ${{ github.event.pull_request.base.sha }}`
+and the default, each with its own `path`), and the base branch needs its own MotionPR config.
 
 ## What to run on
 
