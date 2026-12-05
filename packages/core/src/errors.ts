@@ -26,6 +26,8 @@ export type MotionprErrorCode =
   | "GIT_FAILED"
   | "GIT_REF_NOT_FOUND"
   | "INSTALL_FAILED"
+  | "MERGE_FAILED"
+  | "CAPTURE_PARTIAL"
   | "ABORTED"
   | "INTERNAL";
 

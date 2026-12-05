@@ -572,7 +572,33 @@ describe.runIf(DEFAULT_ENGINE_RUN)(
         "firefox:passed",
         "webkit:failed",
       ]);
-    }, 300_000);
+
+      // The same run with every engine at the same time: the same results, each engine's output
+      // and step summary in engine order.
+      const summary = join(project, "parallel-summary.md");
+      const together = await cli(["run", "--browser", "all", "--parallel", "--json"], project, {
+        GITHUB_STEP_SUMMARY: summary,
+      });
+      expect(together.code, together.stderr).toBe(1);
+      const parallel = JSON.parse(together.stdout) as MultiRun;
+      expect(parallel.exitCode).toBe(1);
+      expect(parallel.browsers.map((b) => `${b.browser}:${b.status}`)).toEqual([
+        "chromium:failed",
+        "firefox:passed",
+        "webkit:failed",
+      ]);
+      for (const b of [parallel.browsers[0]!, parallel.browsers[2]!])
+        expect(b.differences.map((d) => d.title).join("\n"), b.browser).toContain(
+          "Duration 300ms → 650ms",
+        );
+      expect(together.stderr).toContain("engines at the same time");
+      expect(together.stderr).toMatch(
+        /\n {2}Chromium\n[\s\S]*\n {2}Firefox\n[\s\S]*\n {2}WebKit\n/,
+      );
+      expect(await readFile(summary, "utf8")).toMatch(
+        /### Chromium[\s\S]*### Firefox[\s\S]*### WebKit/,
+      );
+    }, 420_000);
 
     it("refuses to compare different engines unless asked, and marks cross-browser results", async () => {
       const refused = await cli(
@@ -919,4 +945,145 @@ describe(`motion budgets (${TEST_BROWSER})`, () => {
       await rm(project, { recursive: true, force: true });
     }
   }, 180_000);
+});
+
+describe(`sharded and parallel captures (${TEST_BROWSER})`, () => {
+  interface CaptureJson {
+    id: string;
+    dir: string;
+    scenarios: { key: string; status: string }[];
+    selection?: { shard?: { index: number; total: number; keys: string[] } };
+  }
+  const ids = ["one", "two", "three"];
+
+  it("merges --shard captures into what a serial capture holds, and accepts shards into a baseline", async () => {
+    const project = await pageProject("motionpr-shards-");
+    try {
+      const config = join(project, "motionpr.config.mjs");
+      await writeFile(
+        config,
+        (await readFile(config, "utf8"))
+          .replace(
+            "browser: { viewport: { width: 800, height: 500 } },",
+            'browser: { viewports: [{ name: "wide", width: 900, height: 500 }, { name: "narrow", width: 500, height: 500 }] },',
+          )
+          .replace(
+            "capture: { waitForNetworkIdle: false },",
+            "capture: { waitForNetworkIdle: false, frames: { enabled: false } },",
+          )
+          .replace(
+            /scenarios: \[\{ id: "panel", steps: (.*) \}\],/,
+            (_, steps: string) =>
+              `scenarios: ${JSON.stringify(ids)}.map((id) => ({ id, steps: ${steps} })),`,
+          ),
+      );
+      const json = async (args: string[], code = 0) => {
+        const r = await cli([...args, "--json"], project);
+        expect(r.code, `${args.join(" ")}\n${r.stderr}`).toBe(code);
+        return JSON.parse(r.stdout) as CaptureJson;
+      };
+
+      const serial = await json(["capture", "-o", "serial"]);
+      const keys = serial.scenarios.map((s) => s.key);
+      expect(keys).toEqual([
+        "one@wide",
+        "one@narrow",
+        "two@wide",
+        "two@narrow",
+        "three@wide",
+        "three@narrow",
+      ]);
+
+      // Three shards, captured in any order, two runs each.
+      for (const i of [3, 1, 2]) {
+        const part = await json(["capture", "--shard", `${i}/3`, "-o", `shards/${i}`]);
+        expect(part.selection?.shard).toEqual({
+          index: i,
+          total: 3,
+          keys: keys.slice((i - 1) * 2, i * 2),
+        });
+        expect(part.scenarios.map((s) => s.key)).toEqual(keys.slice((i - 1) * 2, i * 2));
+      }
+      const missing = await cli(["merge", "shards/1", "shards/3", "--json"], project);
+      expect(missing.code).toBe(2);
+      expect(JSON.parse(missing.stdout)).toMatchObject({
+        error: { code: "MERGE_FAILED", message: "Missing shard 2/3." },
+      });
+      const merged = await json(["merge", "shards/2", "shards/3", "shards/1"]);
+      expect(merged.scenarios.map((s) => s.key)).toEqual(keys);
+      expect(merged.dir).toContain(join(".motionpr", "captures", TEST_BROWSER));
+
+      // The merged capture holds what the serial capture holds.
+      const same = await cli(
+        ["compare", "--baseline", "serial", "--current", merged.dir, "--json", "--no-report"],
+        project,
+      );
+      expect(same.code, same.stderr).toBe(0);
+      const comparison = JSON.parse(same.stdout) as {
+        scenarios: { key: string; status: string }[];
+        differences: { severity: string; title: string }[];
+        diagnostics: { code: string }[];
+      };
+      expect(comparison.scenarios.map((s) => `${s.key}:${s.status}`)).toEqual(
+        keys.map((k) => `${k}:unchanged`),
+      );
+      expect(comparison.differences.filter((d) => d.severity !== "info")).toEqual([]);
+      expect(comparison.diagnostics.map((d) => d.code)).not.toContain("PARTIAL_CAPTURE");
+      expect(comparison.diagnostics.map((d) => d.code)).not.toContain("CONFIG_DIFFERS");
+
+      // Three runs at a time hold the same as one at a time.
+      const workers = await json(["capture", "--workers", "3", "-o", "workers"]);
+      expect(workers.scenarios.map((s) => s.key)).toEqual(keys);
+      const parallelSame = await cli(
+        ["compare", "--baseline", "serial", "--current", "workers", "--json", "--no-report"],
+        project,
+      );
+      expect(parallelSame.code, parallelSame.stderr).toBe(0);
+      expect(
+        (JSON.parse(parallelSame.stdout) as typeof comparison).differences.filter(
+          (d) => d.severity !== "info",
+        ),
+      ).toEqual([]);
+
+      // run --shard compares the shard with its part of the baseline.
+      expect((await cli(["baseline", "accept", "--from", "serial", "--yes"], project)).code).toBe(
+        0,
+      );
+      await writeFile(join(project, "index.html"), PAGE(650));
+      const shardRun = await cli(["run", "--shard", "2/3", "--json"], project);
+      expect(shardRun.code, shardRun.stderr).toBe(1);
+      const shardResult = JSON.parse(shardRun.stdout) as typeof comparison;
+      expect(shardResult.scenarios.map((s) => `${s.key}:${s.status}`)).toEqual([
+        "two@wide:changed",
+        "two@narrow:changed",
+      ]);
+      expect(shardResult.diagnostics.map((d) => d.code)).toContain("PARTIAL_CAPTURE");
+
+      // Accepting the shard updates its two runs and keeps the other four (was: replaced the
+      // baseline with the shard, dropping them).
+      const accepted = await cli(["baseline", "accept", "--yes", "--json"], project);
+      expect(accepted.code, accepted.stderr).toBe(0);
+      expect(JSON.parse(accepted.stdout)).toMatchObject({
+        partial: {
+          replaced: ["two@wide", "two@narrow"],
+          added: [],
+          removed: [],
+          kept: ["one@wide", "one@narrow", "three@wide", "three@narrow"],
+        },
+      });
+      const full = await cli(["run", "--json"], project);
+      expect(full.code).toBe(1);
+      const after = JSON.parse(full.stdout) as typeof comparison;
+      expect(after.scenarios.map((s) => `${s.key}:${s.status}`)).toEqual([
+        "one@wide:changed",
+        "one@narrow:changed",
+        "two@wide:unchanged",
+        "two@narrow:unchanged",
+        "three@wide:changed",
+        "three@narrow:changed",
+      ]);
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 300_000);
 });

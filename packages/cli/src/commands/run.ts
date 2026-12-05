@@ -6,6 +6,7 @@ import {
   browserPaths,
   generateCaptureId,
   isMotionprError,
+  parseShard,
   readCaptureBundle,
   resolveBaselineDir,
   webServers,
@@ -47,7 +48,9 @@ import {
   captureProgress,
   combineExitCodes,
   cwdOf,
+  forEachEngine,
   makeTerminal,
+  parseWorkers,
   printJson,
   selectBrowsers,
   type GlobalOptions,
@@ -71,11 +74,17 @@ export interface RunCommandOptions extends GlobalOptions {
    * temporary git worktree, instead of with the committed baseline.
    */
   against?: string;
+  /** `--shard <index>/<total>`: capture and compare one part of the scenario runs. */
+  shard?: string;
+  /** `--workers <n>`: scenario runs captured at the same time. */
+  workers?: string;
+  /** `--parallel`: with several engines, run all of them at the same time. */
+  parallel?: boolean;
 }
 
 async function writeStepSummary(markdown: string, enabled: boolean): Promise<void> {
   const file = process.env.GITHUB_STEP_SUMMARY;
-  if (!enabled || !file) return;
+  if (!enabled || !file || !markdown) return;
   await appendFile(file, markdown);
 }
 
@@ -109,16 +118,23 @@ interface RunContext {
   options: RunCommandOptions;
   multi: boolean;
   base: BaseSide | null;
+  shard: { index: number; total: number } | undefined;
+  workers: number | undefined;
 }
 
-async function runOne(ctx: RunContext, browserName: BrowserName): Promise<BrowserRunOutcome> {
-  const { t, loaded, options, multi, base } = ctx;
+/** One engine's outcome, and the Markdown it adds to `$GITHUB_STEP_SUMMARY`. */
+interface EngineRun {
+  outcome: BrowserRunOutcome;
+  summary: string;
+}
+
+async function runOne(ctx: RunContext, browserName: BrowserName): Promise<EngineRun> {
+  const { t, loaded, options, multi, base, shard, workers } = ctx;
   const { config, paths } = loaded;
   const label = BROWSER_LABELS[browserName];
   const own = browserPaths(paths, browserName);
   const viewports = viewportFilter(options);
   const threshold = parseThreshold(options.threshold);
-  const summaryEnabled = options.summary !== false;
   const baseCapture = base?.captures.get(browserName) ?? null;
   if (base && !baseCapture)
     throw new MotionprError(
@@ -136,9 +152,13 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
     ...(viewports ? { viewports } : {}),
     ...(options.headed || options.debug ? { headless: false } : {}),
     ...(options.debug ? { debug: true } : {}),
+    ...(shard ? { shard } : {}),
+    ...(workers ? { workers } : {}),
     webServer: false,
     signal: abortSignal,
-    onEvent: captureProgress(t),
+    onEvent: captureProgress(t, {
+      concurrent: (workers ?? loaded.config.capture.concurrency) > 1,
+    }),
   });
   const capture = { id: bundle.id, dir, version: bundle.environment.browser.version };
   const heading = multi ? `### ${label}\n\n` : "";
@@ -168,18 +188,16 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
       );
       t.write(`  ${t.c.bold("Report")}  ${t.tech(report.indexPath)}`);
     }
-    await writeStepSummary(
+    const summary =
       heading +
-        captureMarkdown(
-          bundle,
-          `No approved ${label} baseline was found, so no comparison ran. Commit \`${relativeTo(loaded.rootDir, own.baseline)}\` to enable comparisons.`,
-        ) +
-        budgetSection,
-      summaryEnabled,
-    );
+      captureMarkdown(
+        bundle,
+        `No approved ${label} baseline was found, so no comparison ran. Commit \`${relativeTo(loaded.rootDir, own.baseline)}\` to enable comparisons.`,
+      ) +
+      budgetSection;
     const failedScenarios = bundle.scenarios.some((s) => s.status === "failed");
     const ciFailure = t.ci && !options.allowMissingBaseline;
-    return {
+    const outcome: BrowserRunOutcome = {
       browser: browserName,
       status: "no-baseline",
       exitCode: combineExitCodes([ciFailure || failedScenarios ? 2 : 0, budgetExitCode(budgets)]),
@@ -190,6 +208,7 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
       error: null,
       legacyBaseline: false,
     };
+    return { outcome, summary };
   }
 
   // 7–8: compare with this engine's baseline (or the base commit's capture) and report.
@@ -229,16 +248,14 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
         `The ${label} baseline is in the 0.1 layout (${relativeTo(loaded.rootDir, baselineAt.dir)}). \`npx motionpr baseline migrate\` moves it to ${relativeTo(loaded.rootDir, own.baseline)}.`,
       );
   }
-  await writeStepSummary(
+  const summary =
     heading +
-      comparisonMarkdown(result, {
-        artifactName: "motionpr-report",
-        ...(base ? { against: { ref: base.ref, commit: base.commit } } : {}),
-      }) +
-      budgetSection,
-    summaryEnabled,
-  );
-  return {
+    comparisonMarkdown(result, {
+      artifactName: "motionpr-report",
+      ...(base ? { against: { ref: base.ref, commit: base.commit } } : {}),
+    }) +
+    budgetSection;
+  const outcome: BrowserRunOutcome = {
     browser: browserName,
     status: result.summary.status,
     exitCode: combineExitCodes([exitCodeFor(result), budgetExitCode(budgets)]),
@@ -249,6 +266,7 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
     error: null,
     legacyBaseline: baselineAt.legacy,
   };
+  return { outcome, summary };
 }
 
 function errorOutcome(
@@ -299,7 +317,7 @@ async function captureBase(
   checkout: BaseCheckout,
   browsers: readonly BrowserName[],
 ): Promise<{ side: BaseSide; errors: Map<BrowserName, Error & { code: string; hint?: string }> }> {
-  const { t, loaded, options, multi } = ctx;
+  const { t, loaded, options, multi, shard, workers } = ctx;
   const viewports = viewportFilter(options);
   const captures: BaseSide["captures"] = new Map();
   const errors = new Map<BrowserName, Error & { code: string; hint?: string }>();
@@ -312,7 +330,7 @@ async function captureBase(
   });
   const unregister = onCleanup(servers.stop);
   try {
-    for (const browserName of browsers) {
+    await forEachEngine(t, browsers, parallelOf(options, browsers), async (browserName, t) => {
       if (multi) t.write(`  ${t.c.dim(BROWSER_LABELS[browserName])}`);
       const dir = join(loaded.paths.data, "tmp", "base", browserName);
       await rm(dir, { recursive: true, force: true });
@@ -327,8 +345,12 @@ async function captureBase(
           ...(viewports ? { viewports } : {}),
           ...(options.headed || options.debug ? { headless: false } : {}),
           ...(options.debug ? { debug: true } : {}),
+          ...(shard ? { shard } : {}),
+          ...(workers ? { workers } : {}),
           signal: abortSignal,
-          onEvent: captureProgress(t),
+          onEvent: captureProgress(t, {
+            concurrent: (workers ?? loaded.config.capture.concurrency) > 1,
+          }),
           git: { commit: checkout.commit, branch: checkout.ref },
         });
         captures.set(browserName, { dir, bundle });
@@ -343,7 +365,7 @@ async function captureBase(
         if (error.hint) t.hint(error.hint);
         errors.set(browserName, error);
       }
-    }
+    });
   } finally {
     await servers.stop();
     unregister();
@@ -355,6 +377,11 @@ async function captureBase(
  * The configured web servers for an `--against` run. The base and the current version are served
  * on the same URL one after the other, so neither may reuse a server that is already running.
  */
+/** Whether the engines of this run are captured at the same time (`--parallel`, several engines). */
+function parallelOf(options: RunCommandOptions, browsers: readonly BrowserName[]): boolean {
+  return Boolean(options.parallel) && browsers.length > 1;
+}
+
 function serversWithoutReuse(loaded: LoadedConfig) {
   return webServers(loaded.config).map((server) => ({ ...server, reuseExistingServer: false }));
 }
@@ -381,6 +408,8 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
   banner(t, "run");
   selectBrowsers(options.browser, "chromium"); // usage errors before anything else
   parseThreshold(options.threshold);
+  const shard = options.shard === undefined ? undefined : parseShard(options.shard);
+  const workers = parseWorkers(options.workers);
   assertAgainstUsable(options, null);
   const loaded = await loadConfig({
     cwd: cwdOf(options),
@@ -393,10 +422,12 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
   assertBrowsersInstalled(browsers, config, headless);
   assertAgainstUsable(options, loaded);
   const multi = browsers.length > 1;
+  const parallel = parallelOf(options, browsers);
   t.debug(`Config ${loaded.file}`);
   t.step(
-    `${config.scenarios.length} scenario${config.scenarios.length === 1 ? "" : "s"} from ${t.c.dim(loaded.file.slice(loaded.rootDir.length + 1))}${multi ? ` in ${browserList(browsers)}` : browsers[0] !== "chromium" ? ` in ${BROWSER_LABELS[browsers[0]!]}` : ""}${options.against !== undefined ? `, against ${options.against}` : ""}`,
+    `${config.scenarios.length} scenario${config.scenarios.length === 1 ? "" : "s"} from ${t.c.dim(loaded.file.slice(loaded.rootDir.length + 1))}${multi ? ` in ${browserList(browsers)}` : browsers[0] !== "chromium" ? ` in ${BROWSER_LABELS[browsers[0]!]}` : ""}${options.against !== undefined ? `, against ${options.against}` : ""}${parallel ? ", engines at the same time" : ""}`,
   );
+  if (shard) t.step(`Shard ${shard.index} of ${shard.total}`);
 
   // --against: check out, install, serve and capture the base commit first. Its worktree is
   // removed as soon as its captures exist (and on Ctrl+C).
@@ -411,7 +442,11 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
       onWorktree: (remove) => onCleanup(remove),
     });
     try {
-      const captured = await captureBase({ t, loaded, options, multi }, checkout, browsers);
+      const captured = await captureBase(
+        { t, loaded, options, multi, shard, workers },
+        checkout,
+        browsers,
+      );
       base = captured.side;
       for (const [browser, error] of captured.errors) baseErrors.set(browser, error);
     } finally {
@@ -436,9 +471,9 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
         serverLogger: { info: (m) => t.step(m), output: (l) => t.debug(l) },
         onServers: (stop) => onCleanup(stop),
       });
-  const outcomes: BrowserRunOutcome[] = [];
+  let runs: EngineRun[];
   try {
-    for (const browserName of browsers) {
+    runs = await forEachEngine(t, browsers, parallel, async (browserName, t) => {
       if (multi) {
         t.write();
         t.write(`  ${t.c.bold(BROWSER_LABELS[browserName])}`);
@@ -447,24 +482,26 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
       const baseError = baseErrors.get(browserName);
       if (baseError) {
         t.fail(`${BROWSER_LABELS[browserName]}: not compared (no capture of ${base?.ref})`);
-        outcomes.push(errorOutcome(browserName, baseError));
-        continue;
+        return { outcome: errorOutcome(browserName, baseError), summary: "" };
       }
       try {
-        outcomes.push(await runOne({ t, loaded, options, multi, base }, browserName));
+        return await runOne({ t, loaded, options, multi, base, shard, workers }, browserName);
       } catch (error) {
         // One engine failing to launch must not hide the others' results, but it always fails
         // the run: a requested browser that did not run is never silently skipped.
         if (!multi || !isMotionprError(error) || error.code === "ABORTED") throw error;
         t.fail(`${BROWSER_LABELS[browserName]}: ${error.message}`);
         if (error.hint) t.hint(error.hint);
-        outcomes.push(errorOutcome(browserName, error));
+        return { outcome: errorOutcome(browserName, error), summary: "" };
       }
-    }
+    });
   } finally {
     await servers?.stop();
   }
 
+  // In engine order, whether the engines ran one after another or at the same time.
+  await writeStepSummary(runs.map((r) => r.summary).join(""), options.summary !== false);
+  const outcomes = runs.map((r) => r.outcome);
   const index = await writeBrowserIndex({
     reportRoot: paths.report,
     project: config.project.name ?? loaded.rootDir.split(/[\\/]/).pop() ?? "MotionPR",

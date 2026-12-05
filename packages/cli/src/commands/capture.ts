@@ -1,5 +1,11 @@
 import { join, resolve } from "node:path";
-import { BROWSER_LABELS, type BrowserName, type BudgetResult } from "@motionpr/core";
+import {
+  BROWSER_LABELS,
+  describeSelection,
+  parseShard,
+  type BrowserName,
+  type BudgetResult,
+} from "@motionpr/core";
 import { budgetExitCode, checkBudgets } from "@motionpr/comparison";
 import { captureProject, startProjectServers } from "../api.ts";
 import { loadConfig } from "../config/load.ts";
@@ -11,7 +17,9 @@ import {
   browserList,
   captureProgress,
   cwdOf,
+  forEachEngine,
   makeTerminal,
+  parseWorkers,
   printJson,
   selectBrowsers,
   type GlobalOptions,
@@ -27,6 +35,12 @@ export interface CaptureCommandOptions extends GlobalOptions {
   headed?: boolean;
   debug?: boolean;
   webServer?: boolean;
+  /** `--shard <index>/<total>`: capture one part of the scenario runs. */
+  shard?: string;
+  /** `--workers <n>`: scenario runs captured at the same time. */
+  workers?: string;
+  /** `--parallel`: with several engines, capture with all of them at the same time. */
+  parallel?: boolean;
 }
 
 export function viewportFilter(options: {
@@ -44,6 +58,8 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
   const t = makeTerminal(options);
   banner(t, "capture");
   selectBrowsers(options.browser, "chromium"); // usage errors before anything else
+  const shard = options.shard === undefined ? undefined : parseShard(options.shard);
+  const workers = parseWorkers(options.workers);
   const loaded = await loadConfig({
     cwd: cwdOf(options),
     ...(options.config ? { config: options.config } : {}),
@@ -54,27 +70,32 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
   const headless = options.headed || options.debug ? false : loaded.config.browser.headless;
   assertBrowsersInstalled(browsers, loaded.config, headless);
   const multi = browsers.length > 1;
-  if (multi) t.step(`Capturing with ${browserList(browsers)}`);
+  const parallel = Boolean(options.parallel) && multi;
+  if (multi)
+    t.step(`Capturing with ${browserList(browsers)}${parallel ? " at the same time" : ""}`);
+  if (shard) t.step(`Shard ${shard.index} of ${shard.total}`);
   const viewports = viewportFilter(options);
+  const concurrent = (workers ?? loaded.config.capture.concurrency) > 1;
   const servers = await startProjectServers(loaded, {
     enabled: options.webServer !== false,
     signal: abortSignal,
     serverLogger: { info: (m) => t.step(m), output: (l) => t.debug(l) },
     onServers: (stop) => onCleanup(stop),
   });
-  const results: {
+  interface Captured {
     browser: BrowserName;
     id: string;
     dir: string;
     failed: number;
     budgets: BudgetResult | null;
-  }[] = [];
-  const json: unknown[] = [];
+    json: unknown;
+  }
+  let results: Captured[];
   try {
-    for (const browserName of browsers) {
+    results = await forEachEngine(t, browsers, parallel, async (browserName, out) => {
       if (multi) {
-        t.write();
-        t.write(`  ${t.c.bold(BROWSER_LABELS[browserName])}`);
+        out.write();
+        out.write(`  ${out.c.bold(BROWSER_LABELS[browserName])}`);
       }
       const { bundle, dir } = await captureProject(loaded, {
         browserName,
@@ -89,33 +110,47 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
                 : resolve(cwdOf(options), options.output),
             }
           : {}),
+        ...(shard ? { shard } : {}),
+        ...(workers ? { workers } : {}),
         webServer: false,
         signal: abortSignal,
-        onEvent: captureProgress(t),
+        onEvent: captureProgress(out, { concurrent }),
       });
       const failed = bundle.scenarios.filter((s) => s.status === "failed").length;
       const budgets = checkBudgets(bundle, loaded.config.budgets);
-      results.push({ browser: browserName, id: bundle.id, dir, failed, budgets });
-      json.push({
+      if (!options.json) {
+        printCaptureSummary(out, bundle, dir);
+        if (bundle.selection?.shard)
+          out.write(
+            `  ${out.c.bold("Shard")}     ${describeSelection(bundle.selection)} ${out.c.dim(`· ${bundle.selection.shard.keys.length} of the scenario runs; merge every shard with \`npx motionpr merge\``)}`,
+          );
+        if (budgets) printBudgets(out, budgets);
+      }
+      return {
+        browser: browserName,
         id: bundle.id,
         dir,
-        browser: { name: browserName, version: bundle.environment.browser.version },
-        scenarios: bundle.scenarios.map((s) => ({
-          key: s.key,
-          status: s.status,
-          checkpoints: s.checkpoints.length,
-          error: s.error?.message,
-        })),
-        ...(budgets ? { budgets } : {}),
-      });
-      if (!options.json) {
-        printCaptureSummary(t, bundle, dir);
-        if (budgets) printBudgets(t, budgets);
-      }
-    }
+        failed,
+        budgets,
+        json: {
+          id: bundle.id,
+          dir,
+          browser: { name: browserName, version: bundle.environment.browser.version },
+          scenarios: bundle.scenarios.map((s) => ({
+            key: s.key,
+            status: s.status,
+            checkpoints: s.checkpoints.length,
+            error: s.error?.message,
+          })),
+          ...(bundle.selection ? { selection: bundle.selection } : {}),
+          ...(budgets ? { budgets } : {}),
+        },
+      };
+    });
   } finally {
     await servers?.stop();
   }
+  const json = results.map((r) => r.json);
   if (options.json) printJson(multi ? { captures: json } : json[0]);
   const failed = results.filter((r) => r.failed > 0);
   if (failed.length) {
@@ -139,9 +174,15 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
       ? ` --browser ${browsers[0]}`
       : "";
   if (!options.json)
-    t.next([
-      `npx motionpr compare${flag}`,
-      `npx motionpr baseline accept${flag}   # approve this capture`,
-    ]);
+    t.next(
+      shard
+        ? [
+            `npx motionpr merge <the ${shard.total} shard captures>   # one capture of the whole run`,
+          ]
+        : [
+            `npx motionpr compare${flag}`,
+            `npx motionpr baseline accept${flag}   # approve this capture`,
+          ],
+    );
   return overBudget.length ? 1 : 0;
 }

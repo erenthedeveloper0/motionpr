@@ -51,7 +51,8 @@ The `motionpr capture` behaviour: starts `webServer`s, runs all scenarios, write
 `.motionpr/captures/<browser>/<id>`, marks it that engine's latest and prunes old captures.
 Returns a `ProjectCapture` (`{ bundle, dir }`). `CaptureProjectOptions`: `browserName`,
 `scenarios`, `viewports`, `headless`, `debug`, `outputDir`, `webServer`, `signal`, `onEvent`,
-`serverLogger`, `onServers`.
+`serverLogger`, `onServers`, `shard` and `workers` (as in `CaptureOptions`; unreleased, after
+`0.6.0-alpha`).
 
 ### `startProjectServers(loaded, options?)`
 
@@ -67,7 +68,10 @@ Lower level: captures with an already resolved config into `outputDir` without m
 `signal`, `onEvent`, `id`, `browser` (reuse a Playwright `Browser`; its engine is used, and a
 different `browserName` throws `BROWSER_MISMATCH`), `git` (`{ commit?, branch? }` to record as
 `project.git` for a capture of another checkout, as `run --against` does; unreleased, after
-`0.6.0-alpha`). Returns a `CaptureOutcome`.
+`0.6.0-alpha`), `shard` (`{ index, total }`: capture that contiguous part of the selected
+scenario runs, recorded as `selection.shard`, as `--shard` does) and `workers` (scenario runs
+at the same time, instead of `capture.concurrency`, without changing the config hash); both
+unreleased, after `0.6.0-alpha`. Returns a `CaptureOutcome`.
 `onEvent` receives `CaptureEvent`s (`scenario:start`, `step`, `checkpoint`, `scenario:end`,
 `diagnostic`, `browser`, `debug`).
 

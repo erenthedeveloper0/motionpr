@@ -5,6 +5,10 @@ import {
   BROWSER_NAMES,
   CAPTURE_FILE,
   MotionprError,
+  absorbPartialCapture,
+  describeSelection,
+  writeCombinedCapture,
+  type AbsorbedCapture,
   browserLabel,
   browserPaths,
   captureBrowser,
@@ -142,7 +146,13 @@ export async function baselineAcceptCommand(options: BaselineOptions): Promise<n
   }
 
   await migrateIfNeeded(t, paths, cwd);
-  const accepted: { browser: BrowserName; id: string; replaced: string | null; dir: string }[] = [];
+  const accepted: {
+    browser: BrowserName;
+    id: string;
+    replaced: string | null;
+    dir: string;
+    partial?: Omit<AbsorbedCapture, "bundle">;
+  }[] = [];
   for (const source of sources) {
     const target = browserPaths(paths, source.browser).baseline;
     if (source.dir === target)
@@ -163,12 +173,31 @@ export async function baselineAcceptCommand(options: BaselineOptions): Promise<n
     const current = (await pathExists(join(target, CAPTURE_FILE)))
       ? await readCaptureBundle(target).catch(() => null)
       : null;
+    // A capture of some scenarios (--scenario, --viewport, --shard) updates those scenarios of
+    // the baseline and keeps the others; it never drops what it did not capture.
+    const selection = source.bundle.selection;
+    const absorbed = selection && current ? absorbPartialCapture(current, source.bundle) : null;
 
     t.write(`  ${t.c.dim("Browser")}        ${BROWSER_LABELS[source.browser]}`);
     t.write(`  ${t.c.dim("New baseline")}   ${describe(source.bundle)}`);
+    if (selection)
+      t.write(
+        `  ${t.c.dim("Covers")}         ${describeSelection(selection)} ${t.c.dim("(part of the scenarios)")}`,
+      );
     t.write(
-      `  ${t.c.dim("Replaces")}       ${current ? describe(current) : t.c.dim("(no baseline yet)")}`,
+      `  ${t.c.dim(absorbed ? "Updates" : "Replaces")}${absorbed ? "        " : "       "}${current ? describe(current) : t.c.dim("(no baseline yet)")}`,
     );
+    if (absorbed) {
+      const list = (keys: string[]) => (keys.length ? keys.join(", ") : "none");
+      t.write(`  ${t.c.dim("  replaced")}     ${list(absorbed.replaced)}`);
+      if (absorbed.added.length) t.write(`  ${t.c.dim("  added")}        ${list(absorbed.added)}`);
+      if (absorbed.removed.length)
+        t.write(`  ${t.c.dim("  removed")}      ${list(absorbed.removed)}`);
+      t.write(`  ${t.c.dim("  kept")}         ${absorbed.kept.length} other scenario run(s)`);
+    } else if (selection)
+      t.warn(
+        "This baseline will only cover part of the scenarios; capture the others to add them.",
+      );
     t.write(`  ${t.c.dim("Location")}       ${t.tech(target)}`);
     t.write();
 
@@ -183,7 +212,9 @@ export async function baselineAcceptCommand(options: BaselineOptions): Promise<n
         );
       }
       const ok = await p.confirm({
-        message: `Replace the approved ${BROWSER_LABELS[source.browser]} baseline with this capture?`,
+        message: absorbed
+          ? `Update these scenarios of the approved ${BROWSER_LABELS[source.browser]} baseline?`
+          : `Replace the approved ${BROWSER_LABELS[source.browser]} baseline with this capture?`,
         initialValue: false,
       });
       if (p.isCancel(ok) || !ok) {
@@ -191,12 +222,27 @@ export async function baselineAcceptCommand(options: BaselineOptions): Promise<n
         continue;
       }
     }
-    await copyCaptureDir(source.dir, target);
+    if (absorbed && current)
+      await writeCombinedCapture(target, absorbed.bundle, [
+        source,
+        { dir: target, bundle: current },
+      ]);
+    else await copyCaptureDir(source.dir, target);
     accepted.push({
       browser: source.browser,
       id: source.bundle.id,
       replaced: current?.id ?? null,
       dir: target,
+      ...(absorbed
+        ? {
+            partial: {
+              replaced: absorbed.replaced,
+              added: absorbed.added,
+              removed: absorbed.removed,
+              kept: absorbed.kept,
+            },
+          }
+        : {}),
     });
     t.success(`${BROWSER_LABELS[source.browser]} baseline set to ${source.bundle.id}`);
   }
@@ -209,6 +255,7 @@ export async function baselineAcceptCommand(options: BaselineOptions): Promise<n
             browser: first.browser,
             accepted: first.id,
             replaced: first.replaced,
+            ...(first.partial ? { partial: first.partial } : {}),
           }
         : { baselines: accepted },
     );

@@ -50,6 +50,10 @@ export interface CaptureProjectOptions {
   serverLogger?: WebServerLogger;
   /** Called with a stop function so callers can register cleanup (e.g. on Ctrl+C). */
   onServers?: (stop: () => Promise<void>) => void;
+  /** Capture one shard of the scenario runs (`--shard 2/4`); see `CaptureOptions.shard`. */
+  shard?: { index: number; total: number };
+  /** Scenario runs captured at the same time (default: `capture.concurrency`). */
+  workers?: number;
 }
 
 export interface ProjectCapture {
@@ -108,6 +112,8 @@ export async function captureProject(
       ...(options.debug ? { debug: true } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.onEvent ? { onEvent: options.onEvent } : {}),
+      ...(options.shard ? { shard: options.shard } : {}),
+      ...(options.workers ? { workers: options.workers } : {}),
     });
     const insideCaptures =
       !relative(captures, dir).startsWith("..") && relative(captures, dir).split(sep).length === 1;

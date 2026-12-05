@@ -66,11 +66,16 @@ export * from "./adapter-contract.ts";
 // Filtered captures
 export {
   captureSelectionSchema,
+  captureShardSchema,
   describeSelection,
+  parseShard,
   scenarioPatterns,
   selectionCovers,
   selectionOf,
+  shardRange,
+  withoutShard,
   type CaptureSelection,
+  type CaptureShard,
 } from "./selection.ts";
 
 // Motion budgets
@@ -80,6 +85,17 @@ export {
   type BudgetResult,
   type BudgetSeverity,
 } from "./budgets.ts";
+
+// Merging captures (shards, partial captures into a baseline)
+export {
+  absorbPartialCapture,
+  mergeShardBundles,
+  orderShards,
+  referencedAssets,
+  writeCombinedCapture,
+  type AbsorbedCapture,
+  type CapturePart,
+} from "./merge.ts";
 
 // Markdown summaries
 export { budgetsMarkdown, captureMarkdown, comparisonMarkdown, mdEscape } from "./markdown.ts";
