@@ -13,6 +13,12 @@ export default defineConfig({
           ],
           exclude: ["**/*.integration.test.ts", "**/node_modules/**"],
           environment: "node",
+          // Some unit tests run real processes (git in temporary repositories, config files loaded
+          // by Node) or encode images, and CI runners differ a lot in speed: on Windows the same
+          // git test took 0.96 s in one run and over 5 s in the next. Vitest's 5 s default fails
+          // them at random there; a hung test still fails, after 30 s.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
       {
