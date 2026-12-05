@@ -78,18 +78,15 @@ Two features per release, in this order. A beta follows when the capture schema 
 `1.0`, the public API has been reviewed, the documentation is versioned, and everything below is
 verified in Chromium, Firefox and WebKit.
 
-### `0.7.0-alpha`
+### `0.8.0-alpha`
 
-2. **A Motion adapter** (the library formerly Framer Motion): `animate()`, `motion` components and
+1. **A Motion adapter** (the library formerly Framer Motion): `animate()`, `motion` components and
    layout animations, recorded with their declared springs (stiffness, damping, mass, bounce,
    visual duration) and compared as springs, so a spring that now overshoots, settles later or
    starts with another velocity is named as such rather than as an easing curve that moved. Where
    Motion hands an animation to the Web Animations API, MotionPR already sees it; the adapter adds
    what runs on Motion's own frame loop.
-
-### `0.8.0-alpha`
-
-3. **A motion accessibility audit.** Each scenario captured a second time with
+2. **A motion accessibility audit.** Each scenario captured a second time with
    `prefers-reduced-motion: reduce`, and the recorded motion checked against what reduced motion
    should take away: large translations, zoom and parallax, scroll-linked motion, smooth scrolling
    and loops that play on their own. Findings name the element, how far and how fast it still
@@ -98,15 +95,12 @@ verified in Chromium, Firefox and WebKit.
 
 ### `0.9.0-alpha`
 
-5. **A scenario recorder.** `motionpr record <url>` opens a browser and writes what you do there
+3. **A scenario recorder.** `motionpr record <url>` opens a browser and writes what you do there
    (clicks, hovers, typing, wheel, keys) as scenario steps, with the most robust selectors it can
    find (test ids, roles, labels) and `waitForAnimations` and `capture` steps where the motion
    settles. Storybook stories, with their `play` functions, become scenarios without a config
    written by hand.
-
-### `0.10.0-alpha`
-
-8. **Motion without an adapter: canvas, WebGL and video.** Optical flow over the deterministic
+4. **Motion without an adapter: canvas, WebGL and video.** Optical flow over the deterministic
    frames: where pixels move, in which direction, how far and with what velocity profile, compared
    like scroll motion. It covers what no adapter reports (Three.js and PixiJS scenes, `<video>`,
    Lottie), with a Lottie adapter for declared timing where it is available.
