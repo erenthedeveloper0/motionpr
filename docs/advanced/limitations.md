@@ -13,8 +13,9 @@ a hidden one.
 - **Playwright's builds only.** Chromium, Firefox and WebKit are tested in the builds that match
   the bundled Playwright (1.65). Installed browsers (`browser.channel`, `executablePath`) work
   but are not covered by tests. WebKit is Playwright's WebKit, not Safari.
-- **Engines run one after another** in a multi-browser run (`--browser all`), not in parallel;
-  use a CI matrix for parallel engines.
+- **Engines share one machine.** A multi-browser run (`--browser all`) runs them one after
+  another, or at the same time with `--parallel` (since `0.7.0-alpha`), when start times and
+  latency get noisier; a CI matrix gives each engine a runner of its own.
 - **Cross-browser comparisons are investigative.** Pixel, geometry, start-offset and scroll
   differences between two engines are always `uncertain`; each engine is compared with its own
   baseline to find regressions.

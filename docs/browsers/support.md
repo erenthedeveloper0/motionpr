@@ -33,24 +33,25 @@ npx motionpr run --browser all          # Chromium, Firefox, then WebKit
 Everything below is covered by automated tests that run in each engine against a real browser
 (CI runs the browser suites once per engine).
 
-| Area                                                         | Chromium | Firefox  | WebKit   |
-| ------------------------------------------------------------ | -------- | -------- | -------- |
-| CSS transitions (multiple properties, interrupted, reversed) | Verified | Verified | Verified |
-| CSS animations (iterations, direction, fill, keyframes)      | Verified | Verified | Verified |
-| Web Animations (reversed, cancelled, finished, delayed)      | Verified | Verified | Verified |
-| Deterministic replay (identical frames on repeated runs)     | Verified | Verified | Verified |
-| GSAP adapter (tweens, timelines, labels, staggers, reverse)  | Verified | Verified | Verified |
-| GSAP ScrollTrigger (metadata and live progress)              | Verified | Verified | Verified |
-| GSAP ScrollTrigger values                                    | Verified | Verified | Verified |
-| GSAP ScrollTrigger positions                                 | Verified | Verified | Verified |
-| Anime.js v4 adapter (timelines, staggers, WAAPI, eases)      | Verified | Verified | Verified |
-| Lenis adapter (scroll motion, velocity, reduced motion)      | Verified | Verified | Verified |
-| Native scroll containers                                     | Verified | Verified | Verified |
-| Motion inside shadow roots                                   | Verified | Verified | Verified |
-| GSAP with Lenis in one page                                  | Verified | Verified | Verified |
-| The demo app's 11 intended changes found, nothing else       | Verified | Verified | Verified |
-| CLI: capture, compare, run, baseline, report, doctor         | Verified | Verified | Verified |
-| CSS scroll-driven animations                                 | Metadata | Metadata | Metadata |
+| Area                                                          | Chromium | Firefox  | WebKit   |
+| ------------------------------------------------------------- | -------- | -------- | -------- |
+| CSS transitions (multiple properties, interrupted, reversed)  | Verified | Verified | Verified |
+| CSS animations (iterations, direction, fill, keyframes)       | Verified | Verified | Verified |
+| Web Animations (reversed, cancelled, finished, delayed)       | Verified | Verified | Verified |
+| Deterministic replay (identical frames on repeated runs)      | Verified | Verified | Verified |
+| GSAP adapter (tweens, timelines, labels, staggers, reverse)   | Verified | Verified | Verified |
+| GSAP ScrollTrigger (metadata and live progress)               | Verified | Verified | Verified |
+| GSAP ScrollTrigger values                                     | Verified | Verified | Verified |
+| GSAP ScrollTrigger positions                                  | Verified | Verified | Verified |
+| Anime.js v4 adapter (timelines, staggers, WAAPI, eases)       | Verified | Verified | Verified |
+| Lenis adapter (scroll motion, velocity, reduced motion)       | Verified | Verified | Verified |
+| Native scroll containers                                      | Verified | Verified | Verified |
+| Motion inside shadow roots                                    | Verified | Verified | Verified |
+| GSAP with Lenis in one page                                   | Verified | Verified | Verified |
+| The demo app's 11 intended changes found, nothing else        | Verified | Verified | Verified |
+| CLI: capture, compare, run, baseline, report, doctor          | Verified | Verified | Verified |
+| `run --against`, motion budgets, shards and `merge`, previews | Verified | Verified | Verified |
+| CSS scroll-driven animations                                  | Metadata | Metadata | Metadata |
 
 The test counts per engine are in the [support matrix](../advanced/support-matrix.md).
 
@@ -117,7 +118,6 @@ whose last still and first moved samples share a millisecond still starts from i
 - **Other versions** of an engine than the ones above are not tested.
 - **Firefox and WebKit on Windows** are not covered by CI; Chromium is. Playwright's WebKit on
   Windows is the least mature build.
-- **Engines run one after another** in a multi-browser run, not in parallel.
 - **Cross-browser pixel comparison** is never definite: pixel, geometry, start-offset and scroll
   differences between engines are `uncertain` by design.
 
