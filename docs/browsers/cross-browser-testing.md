@@ -37,11 +37,10 @@ npx motionpr run --browser all                # Chromium, Firefox, WebKit
 npx motionpr run --browser chromium,webkit    # a list; --browser is also repeatable
 ```
 
-The engines run one after another, against one web server; with `--parallel` (unreleased, after
-`0.6.0-alpha`) they run at the same time and each engine's output is printed whole, in engine
-order. Each engine's part of the run is complete on its own: capture, comparison with that
-engine's baseline, report. The terminal ends
-with one line per engine:
+The engines run one after another, against one web server; with `--parallel` (since `0.7.0-alpha`)
+they run at the same time and each engine's output is printed whole, in engine order. Each engine's
+part of the run is complete on its own: capture, comparison with that engine's baseline, report. The
+terminal ends with one line per engine:
 
 ```text
   Browsers

@@ -28,7 +28,7 @@ Use this when your baseline can be captured reliably (ideally on Linux, like CI;
 
 ## Strategy B: compare against the base branch
 
-No committed baseline: `motionpr run --against <ref>` (unreleased, after `0.6.0-alpha`) builds,
+No committed baseline: `motionpr run --against <ref>` (since `0.7.0-alpha`) builds,
 serves and captures the base branch in the same run, on the same machine, and compares it with
 the pull request. Platform differences disappear because both captures come from the same runner.
 

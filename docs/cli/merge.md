@@ -5,7 +5,7 @@ description: Put the captures of a sharded run back together into the capture a 
 
 # `motionpr merge`
 
-Unreleased, after `0.6.0-alpha`.
+Since `0.7.0-alpha`.
 
 ```bash
 npx motionpr merge <captures...> [options]

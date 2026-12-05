@@ -111,7 +111,7 @@ runners Playwright supports install them with `--with-deps`. See
 
 ## Sharding a large suite
 
-Unreleased, after `0.6.0-alpha`. When one job takes too long, split the scenario runs over a
+Since `0.7.0-alpha`. When one job takes too long, split the scenario runs over a
 matrix with `--shard`, then merge the shards and compare the whole run in a last job, so the
 pull request gets one report and one exit code:
 

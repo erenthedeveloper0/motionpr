@@ -44,7 +44,7 @@ npx motionpr baseline accept --from ./artifact/capture   # its engine decides th
 ### Approving some scenarios
 
 A capture of some scenarios (made with `--scenario`, `--viewport` or `--shard`) updates the
-scenarios it covers and keeps the others (unreleased, after `0.6.0-alpha`; before, it replaced
+scenarios it covers and keeps the others (since `0.7.0-alpha`; before, it replaced
 the baseline and dropped every scenario it had not captured). `accept` lists what it replaces,
 adds, removes (a covered scenario the capture no longer has) and keeps, and `--json` adds
 `partial: { replaced, added, removed, kept }`:
@@ -69,7 +69,7 @@ npx motionpr baseline status
 ```
 
 ```text
-◐ motionpr 0.6.0-alpha  ·  baseline status
+◐ motionpr 0.7.0-alpha  ·  baseline status
 
   Chromium  20261113-215354-f7d6 · 1 scenarios · Chromium 158.0.8127.18 · 2026-11-13T21:53:56.501Z
             .motionpr/baseline/chromium

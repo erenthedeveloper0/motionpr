@@ -43,7 +43,7 @@ them must become ready.
 
 ## The base commit (`--against`)
 
-`motionpr run --against <ref>` (unreleased, after `0.6.0-alpha`) starts the same servers in a
+`motionpr run --against <ref>` (since `0.7.0-alpha`) starts the same servers in a
 temporary git worktree of another commit, to build and serve it, before it starts them in the
 current checkout ([`motionpr run`](../cli/run.md#against-a-branch)). `cwd` resolves from the
 worktree's copy of the config file's directory, and the worktree needs the commit's dependencies

@@ -12,7 +12,7 @@ body:
     attributes:
       label: MotionPR version
       description: Output of `npx motionpr --version`
-      placeholder: "0.6.0-alpha"
+      placeholder: "0.7.0-alpha"
     validations:
       required: true
   - type: textarea

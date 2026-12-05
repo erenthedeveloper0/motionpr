@@ -372,13 +372,13 @@ importers:
         version: 1.3.30(react@19.3.1)
     devDependencies:
       '@erenthedeveloper0/motionpr':
-        specifier: ^0.6.0-alpha
+        specifier: ^0.7.0-alpha
         version: link:../../packages/cli
 
   examples/plain-html:
     devDependencies:
       '@erenthedeveloper0/motionpr':
-        specifier: ^0.6.0-alpha
+        specifier: ^0.7.0-alpha
         version: link:../../packages/cli
 
   examples/react-gsap:
@@ -397,7 +397,7 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@erenthedeveloper0/motionpr':
-        specifier: ^0.6.0-alpha
+        specifier: ^0.7.0-alpha
         version: link:../../packages/cli
       '@types/react':
         specifier: 19.3.0

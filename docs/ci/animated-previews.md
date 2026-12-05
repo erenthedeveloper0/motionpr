@@ -5,7 +5,7 @@ description: Each changed checkpoint as a short animated image, baseline and cur
 
 # Animated previews
 
-Unreleased, after `0.6.0-alpha`.
+Since `0.7.0-alpha`.
 
 The report shows everything, but it has to be downloaded and opened first. An animated preview
 shows one change at a glance: a changed checkpoint as a short animated PNG, the baseline on the

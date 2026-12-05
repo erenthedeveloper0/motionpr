@@ -33,7 +33,7 @@ could not run (or, in CI, had no baseline), otherwise `1` if any engine exceeded
 otherwise `0`. An engine that fails to launch does not stop the others.
 
 `motionpr capture` exits `2` when any scenario failed, otherwise `1` when a capture is over its
-[motion budgets](../configuration/budgets.md) (unreleased, after `0.6.0-alpha`). `motionpr baseline accept` exits `2` when
+[motion budgets](../configuration/budgets.md) (since `0.7.0-alpha`). `motionpr baseline accept` exits `2` when
 it refuses to replace a baseline without `--yes`, or a partial capture it cannot combine with the
 baseline (`CAPTURE_PARTIAL`). `motionpr merge` exits `2` when the captures are not the shards of
 one run (`MERGE_FAILED`). With `--parallel`, the engines' exit codes combine as above.

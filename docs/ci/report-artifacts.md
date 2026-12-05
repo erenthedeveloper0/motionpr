@@ -13,8 +13,8 @@ description: Download, open and share the report a CI run produced.
 └── chromium/          (and firefox/, webkit/ for the engines you ran)
     ├── index.html     the viewer with both captures and the comparison embedded
     ├── summary.json   the result the index lists
-    ├── summary.md     the run's summary, with the animated previews (unreleased)
-    ├── previews/      an animated PNG per changed checkpoint (unreleased)
+    ├── summary.md     the run's summary, with the animated previews
+    ├── previews/      an animated PNG per changed checkpoint
     └── assets/        frames, screenshots and diff images
 ```
 

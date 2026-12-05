@@ -31,17 +31,17 @@ any scenario failed, or if a requested engine is not installed (nothing is captu
 A capture made with `--scenario` or `--viewport` records those filters (`selection`). Compared
 with a complete baseline (by `run -s menu`, or `compare`), it is compared with the baseline's
 scenarios that the same filters select; the others are left out with a `PARTIAL_CAPTURE` note
-rather than reported as removed. Before the unreleased version after `0.6.0-alpha`, every other
+rather than reported as removed. Before `0.7.0-alpha`, every other
 scenario was reported as a critical _Scenario removed_.
 
-With [motion budgets](../configuration/budgets.md) configured (unreleased, after `0.6.0-alpha`),
+With [motion budgets](../configuration/budgets.md) configured (since `0.7.0-alpha`),
 each capture is checked against them and the findings are printed; `--json` adds a `budgets`
 object. A finding at or above `budgets.failOn` makes `capture` exit `1` (a failed scenario still
 exits `2`).
 
 ## Shards, workers and engines in parallel
 
-Unreleased, after `0.6.0-alpha`. Three ways to spread a capture, each holding what a serial
+Since `0.7.0-alpha`. Three ways to spread a capture, each holding what a serial
 capture holds:
 
 - **`--shard <index>/<total>`** captures one contiguous part of the selected scenario runs

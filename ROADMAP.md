@@ -1,30 +1,30 @@
 # Roadmap
 
-What comes after `0.6.0-alpha`, roughly in order. Nothing under "Towards a beta" or "Later" is
+What comes after `0.7.0-alpha`, roughly in order. Nothing under "Towards a beta" or "Later" is
 built yet; what is built is in [the changelog](CHANGELOG.md) and
 [Limitations](docs/advanced/limitations.md). Order changes with what users run into; open an
 issue to argue for something.
 
 ## Done
 
-- **Animated previews for pull requests** (unreleased, after `0.6.0-alpha`). Each changed
+- **Animated previews for pull requests** (`0.7.0-alpha`). Each changed
   checkpoint as an animated PNG, baseline and current side by side on one clock, cropped to where
   elements move, in a `summary.md` next to the report, and report links
   (`#scenario=…&checkpoint=…&t=…`) that open the report at a scenario, a checkpoint and a time.
   See [Animated previews](docs/ci/animated-previews.md).
-- **Parallel and sharded runs** (unreleased, after `0.6.0-alpha`). `--shard 2/4` captures one part
+- **Parallel and sharded runs** (`0.7.0-alpha`). `--shard 2/4` captures one part
   of the scenario runs, and `motionpr merge` puts the shards of a CI matrix back into the capture a
   serial run would have made; `--workers` spreads scenarios over contexts within an engine, and
   `--parallel` runs the engines of a multi-engine run at the same time against one web server.
   See [`motionpr merge`](docs/cli/merge.md) and
   [Sharding a large suite](docs/ci/github-actions.md#sharding-a-large-suite).
-- **Motion budgets** (unreleased, after `0.6.0-alpha`). Rules in `budgets` that every capture is
+- **Motion budgets** (`0.7.0-alpha`). Rules in `budgets` that every capture is
   checked against without a baseline: a ceiling on how long an interaction's motion runs and on
   how many elements move at once, the durations and easing tokens a design system allows
   (compared as curves), and layout properties animated where `transform` would do. `capture` and
   `run` report the findings in the terminal, the report, the step summary and `--json`, and exit
   `1` when one reaches `budgets.failOn`. See [Motion budgets](docs/configuration/budgets.md).
-- **Base-branch comparison as a run mode** (unreleased, after `0.6.0-alpha`).
+- **Base-branch comparison as a run mode** (`0.7.0-alpha`).
   `motionpr run --against main` checks the base commit out into a temporary git worktree,
   installs its dependencies, builds and serves it with the same `webServer`, captures both sides
   with the same engines on the same machine, and compares them: a pull request needs no committed

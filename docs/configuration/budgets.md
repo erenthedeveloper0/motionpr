@@ -5,7 +5,7 @@ description: Rules every capture is checked against without a baseline — durat
 
 # Motion budgets
 
-Unreleased, after `0.6.0-alpha`.
+Since `0.7.0-alpha`.
 
 A comparison tells you what changed since the baseline. A budget holds every capture to rules of
 its own: how long an interaction's motion may last, which durations and easing curves the design

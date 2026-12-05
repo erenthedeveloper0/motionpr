@@ -5,7 +5,7 @@ description: What this alpha does not do, and where each limitation is documente
 
 # Limitations
 
-MotionPR is in alpha (`0.6.0-alpha`). Everything below is a known limitation of this release, not
+MotionPR is in alpha (`0.7.0-alpha`). Everything below is a known limitation of this release, not
 a hidden one.
 
 ## Browsers and platforms
@@ -87,19 +87,19 @@ a hidden one.
 
 ## Runs against a branch
 
-- `run --against` (unreleased, after `0.6.0-alpha`) builds the base commit from what git
-  tracks: untracked files (`.env`) and submodules are not in its worktree, and its build must work
-  with the current config's `webServer` command. Scenario `url`s that point at another host are
-  captured from that host on both sides.
+- `run --against` (since `0.7.0-alpha`) builds the base commit from what git tracks: untracked
+  files (`.env`) and submodules are not in its worktree, and its build must work with the current
+  config's `webServer` command. Scenario `url`s that point at another host are captured from that
+  host on both sides.
 - The two sides are served on one URL one after the other, never side by side, and a server that
   is already running is not reused.
 
 ## Motion budgets
 
-- [Budgets](../configuration/budgets.md) (unreleased, after `0.6.0-alpha`) check animations,
-  not scroll motion: a smooth `scrollTo` does not count towards `maxDuration`. Durations and
-  easings of loops and scroll-linked animations are not checked, nor easings MotionPR has no
-  curve for (custom JavaScript easings without samples).
+- [Budgets](../configuration/budgets.md) (since `0.7.0-alpha`) check animations, not scroll motion:
+  a smooth `scrollTo` does not count towards `maxDuration`. Durations and easings of loops and
+  scroll-linked animations are not checked, nor easings MotionPR has no curve for (custom JavaScript
+  easings without samples).
 - `max-duration` is measured from the checkpoint's origin with the start times the browser
   reports, which Firefox and WebKit round more coarsely than Chromium; keep
   `tolerance.durationMs`, or the ceiling, a frame or two away from what you measure.
@@ -107,8 +107,8 @@ a hidden one.
 
 ## Sharded and parallel runs
 
-- `--shard` (unreleased, after `0.6.0-alpha`) splits the scenario runs in config order, not by
-  how long they take: the shard with the slow scenarios takes the longest.
+- `--shard` (since `0.7.0-alpha`) splits the scenario runs in config order, not by how long they
+  take: the shard with the slow scenarios takes the longest.
 - A shard, like a `--scenario` capture, is compared with its part of the baseline: a scenario
   removed from the config is only reported by a comparison of the whole run (`merge`, then
   `compare`), not by `run --shard`.
@@ -118,9 +118,9 @@ a hidden one.
 
 ## Animated previews
 
-- [Previews](../ci/animated-previews.md) (unreleased, after `0.6.0-alpha`) are made from the PNG
-  filmstrips: a checkpoint captured with JPEG frames, with `frames: false`, or with only scroll
-  motion (which has no filmstrip) gets none. Scroll is not replayed in filmstrips either.
+- [Previews](../ci/animated-previews.md) (since `0.7.0-alpha`) are made from the PNG filmstrips: a
+  checkpoint captured with JPEG frames, with `frames: false`, or with only scroll motion (which has
+  no filmstrip) gets none. Scroll is not replayed in filmstrips either.
 - They show the frames the capture recorded, at its frame rate (30 per second by default):
   motion between two frames is not in them. The report's timeline and curves are the reference.
 - They play in real time, with no slow motion, and are only made for changed checkpoints.

@@ -97,13 +97,13 @@ could not see as `uncertain` ([Shadow DOM](../integrations/shadow-dom.md#upgradi
 none, `null` when it declared one this MotionPR does not support); it is absent for adapters that
 never registered and in older captures. The capture schema stays at version 2.
 
-The unreleased version after `0.6.0-alpha` adds optional `selection` to captures made with
-`--scenario` or `--viewport`: the filters as given (`{ scenarios?: string[], viewports?: string[] }`).
-A comparison with such a candidate leaves the baseline scenarios outside the selection out
-(diagnostic `PARTIAL_CAPTURE`) instead of reporting them as removed. A capture without it covers
-every scenario, as every older capture is read; `0.6.0-alpha` ignores it. A capture made with
-`--shard i/n` also has `selection.shard`: `{ index, total, keys }`, where `keys` are the scenario
-runs (`<scenario>@<viewport>`) the shard captured; it covers exactly those.
+MotionPR 0.7 adds optional `selection` to captures made with `--scenario` or `--viewport`: the
+filters as given (`{ scenarios?: string[], viewports?: string[] }`). A comparison with such a
+candidate leaves the baseline scenarios outside the selection out (diagnostic `PARTIAL_CAPTURE`)
+instead of reporting them as removed. A capture without it covers every scenario, as every older
+capture is read; `0.6.0-alpha` ignores it. A capture made with `--shard i/n` also has
+`selection.shard`: `{ index, total, keys }`, where `keys` are the scenario runs
+(`<scenario>@<viewport>`) the shard captured; it covers exactly those.
 [`motionpr merge`](../cli/merge.md) turns the shards of a run back into one capture, without
 `shard`. The capture schema stays at version 2.
 

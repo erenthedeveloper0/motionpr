@@ -5,7 +5,24 @@ workspace packages it bundles are versioned with it. Format:
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). MotionPR is an alpha: until `1.0`, any
 prerelease may change the capture format or the API, and every such change is listed here.
 
-## [Unreleased]
+## [0.7.0-alpha] — 2026-12-05
+
+Four roadmap features, planned across 0.7.0-alpha to 0.10.0-alpha, ship together.
+`motionpr run --against main` builds, serves and captures the base commit in a temporary git
+worktree and compares the current checkout with it on the same machine, so a pull request needs no
+committed baseline (roadmap: base-branch comparison as a run mode). Motion budgets check every
+capture, with or without a baseline, against the rules a design system sets: how long motion runs,
+how many elements move at once, the durations and easings allowed, and layout properties animated
+where `transform` would do (roadmap: motion budgets). `--shard` splits a run over CI jobs and
+`motionpr merge` puts the shards back together, while `--workers` and `--parallel` capture scenarios
+and engines at the same time (roadmap: parallel and sharded runs). Each comparison report comes with
+an animated PNG of every changed checkpoint, baseline and current side by side on one clock, in a
+`summary.md` whose links open the report at the moment the two sides differ most (roadmap: animated
+previews for pull requests). Three fixes: a run filtered with `--scenario` or `--viewport` no longer
+reports every scenario it left out as removed, `baseline accept` of such a capture keeps the rest of
+the baseline, and progress with `capture.concurrency` above 1 no longer mixes scenario runs up.
+Capture schema, comparison schema and adapter protocol are unchanged, 0.6 captures and baselines
+read unchanged, and neither budgets nor previews are part of the config hash.
 
 ### Added
 
@@ -83,6 +100,13 @@ prerelease may change the capture format or the API, and every such change is li
   `skippedPreviews` and `summaryPath` in `GeneratedReport`; the types `PreviewsConfig`,
   `ReportPreview`, `SkippedPreview` and `PreviewSkipReason`.
 
+### Changed
+
+- **Comparison reports take longer and hold more.** `run`, `compare` and `report --regenerate`
+  write the animated previews and `summary.md` next to the report by default: about 0.4 s per
+  changed checkpoint on an Apple M5, up to `previews.max` (10), and nothing for a run without
+  changes. `previews: { enabled: false }` turns them off.
+
 ### Fixed
 
 - **A filtered run compared every other scenario as removed.** `run -s menu` against a complete
@@ -98,6 +122,29 @@ prerelease may change the capture format or the API, and every such change is li
 - **Progress with `capture.concurrency` above 1 mixed scenario runs up**: counts of checkpoints
   and animations were shared between runs captured at the same time, and each run's line could
   carry another's numbers. Each run now keeps its own.
+
+### Upgrading
+
+Nothing to change: 0.6 configs, captures and baselines work unchanged, and baselines stay
+comparable. To skip the animated previews, set `previews: { enabled: false }`. A baseline that was
+approved from a `--scenario` or `--viewport` capture before this version holds only those scenarios
+(the others were dropped): approve a complete capture once to bring them back.
+
+### Known limitations
+
+- `run --against` builds the base commit from what git tracks (untracked files such as `.env` and
+  submodules are not in its worktree) with the current config's `webServer` command, installs its
+  dependencies on every run, and needs the base branch in the clone (`fetch-depth: 0` in GitHub
+  Actions). The two sides are served one after the other on one URL.
+- Budgets check animations, not scroll motion, and not the durations and easings of loops and
+  scroll-linked animations; `motionpr compare` does not check them.
+- `--shard` splits the scenario runs in config order, not by how long they take, and a shard
+  reports no removed scenarios: only a comparison of the merged run does.
+- `--workers` above `1` and `--parallel` share one machine: start times and latency, which are
+  observed live, get noisier on a loaded machine.
+- Previews are made from PNG filmstrips (checkpoints with JPEG frames, `frames: false` or only
+  scroll motion get none), at the capture's frame rate and in real time. `$GITHUB_STEP_SUMMARY`
+  cannot show images and MotionPR posts no comments: the previews are in the report artifact.
 
 ## [0.6.0-alpha] — 2026-12-04
 
@@ -712,6 +759,7 @@ published or tagged, so this release collects their work and the version starts 
 - Filled values are never written to captures or reports; inputs are masked in screenshots; query
   values in recorded URLs are redacted by default. MotionPR sends no telemetry.
 
+[0.7.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.7.0-alpha
 [0.6.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.6.0-alpha
 [0.5.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.5.0-alpha
 [0.4.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.4.0-alpha

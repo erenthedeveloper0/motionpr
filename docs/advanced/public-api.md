@@ -51,8 +51,7 @@ The `motionpr capture` behaviour: starts `webServer`s, runs all scenarios, write
 `.motionpr/captures/<browser>/<id>`, marks it that engine's latest and prunes old captures.
 Returns a `ProjectCapture` (`{ bundle, dir }`). `CaptureProjectOptions`: `browserName`,
 `scenarios`, `viewports`, `headless`, `debug`, `outputDir`, `webServer`, `signal`, `onEvent`,
-`serverLogger`, `onServers`, `shard` and `workers` (as in `CaptureOptions`; unreleased, after
-`0.6.0-alpha`).
+`serverLogger`, `onServers`, `shard` and `workers` (as in `CaptureOptions`; since `0.7.0-alpha`).
 
 ### `startProjectServers(loaded, options?)`
 
@@ -64,16 +63,15 @@ Starts the configured web servers once (for several captures, e.g. one per engin
 
 Lower level: captures with an already resolved config into `outputDir` without managing servers.
 `CaptureOptions`: `config`, `rootDir`, `outputDir`, `browserName` (`chromium`, `firefox` or
-`webkit`; default `config.browser.name`), `scenarios`, `viewports`, `headless`, `debug`,
-`signal`, `onEvent`, `id`, `browser` (reuse a Playwright `Browser`; its engine is used, and a
-different `browserName` throws `BROWSER_MISMATCH`), `git` (`{ commit?, branch? }` to record as
-`project.git` for a capture of another checkout, as `run --against` does; unreleased, after
-`0.6.0-alpha`), `shard` (`{ index, total }`: capture that contiguous part of the selected
-scenario runs, recorded as `selection.shard`, as `--shard` does) and `workers` (scenario runs
-at the same time, instead of `capture.concurrency`, without changing the config hash); both
-unreleased, after `0.6.0-alpha`. Returns a `CaptureOutcome`.
-`onEvent` receives `CaptureEvent`s (`scenario:start`, `step`, `checkpoint`, `scenario:end`,
-`diagnostic`, `browser`, `debug`).
+`webkit`; default `config.browser.name`), `scenarios`, `viewports`, `headless`, `debug`, `signal`,
+`onEvent`, `id`, `browser` (reuse a Playwright `Browser`; its engine is used, and a different
+`browserName` throws `BROWSER_MISMATCH`), `git` (`{ commit?, branch? }` to record as `project.git`
+for a capture of another checkout, as `run --against` does; since `0.7.0-alpha`), `shard`
+(`{ index, total }`: capture that contiguous part of the selected scenario runs, recorded as
+`selection.shard`, as `--shard` does) and `workers` (scenario runs at the same time, instead of
+`capture.concurrency`, without changing the config hash); both since `0.7.0-alpha`. Returns a
+`CaptureOutcome`. `onEvent` receives `CaptureEvent`s (`scenario:start`, `step`, `checkpoint`,
+`scenario:end`, `diagnostic`, `browser`, `debug`).
 
 ### `compareDirs(options)` and `compareCaptures(options)`
 
@@ -112,7 +110,7 @@ config (`loaded.config.budgets`, a `ResolvedConfig["budgets"]`) and returns a `B
 (`{ status, failOn, rules, checked, counts, findings }`, each finding a `BudgetFinding`), or
 `null` when the config sets no budget. It needs no baseline and writes nothing; `status` is
 `failed` when a finding reaches `budgets.failOn`, which is when `motionpr run` and `capture` exit
-`1`. Unreleased, after `0.6.0-alpha`.
+`1`. Since `0.7.0-alpha`.
 
 ```ts
 const loaded = await loadConfig();
@@ -137,9 +135,9 @@ await writeReport({
 `generateReport` (`GenerateReportOptions`) is the same with an explicit `template` string. Both
 return a `GeneratedReport` (`{ indexPath, assets, bytes, previews, skippedPreviews, summaryPath }`).
 Pass `budgets` (a `BudgetResult`) to show budget findings in the report; it becomes
-`ReportData.budgets` (unreleased, after `0.6.0-alpha`).
+`ReportData.budgets` (since `0.7.0-alpha`).
 
-Unreleased, after `0.6.0-alpha`: `previews` (`writeReport`: `loaded.config.previews`;
+Since `0.7.0-alpha`: `previews` (`writeReport`: `loaded.config.previews`;
 `generateReport`: `{ max, size, crop }`) writes an [animated preview](../ci/animated-previews.md)
 of each changed checkpoint to `previews/`, returned as `previews` (`ReportPreview[]`: `file`
 relative to the output directory, `scenario`, `checkpoint`, `severity`, `time`, `width`,

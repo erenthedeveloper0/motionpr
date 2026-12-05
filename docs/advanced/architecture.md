@@ -125,7 +125,7 @@ separate files in `assets/`.
 
 ## Runs against another commit
 
-`motionpr run --against <ref>` (unreleased, after `0.6.0-alpha`; `packages/cli/src/against.ts`)
+`motionpr run --against <ref>` (since `0.7.0-alpha`; `packages/cli/src/against.ts`)
 resolves the ref with `git rev-parse`, adds a detached worktree in the system's temporary
 directory (`git worktree add`; git runs without a shell, and refs starting with `-` are refused),
 runs the base commit's frozen install there, and starts the configured web servers with the
