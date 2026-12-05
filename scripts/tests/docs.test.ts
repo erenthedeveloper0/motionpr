@@ -147,6 +147,7 @@ describe("docs", () => {
       "init",
       "install",
       "capture",
+      "merge",
       "compare",
       "run",
       "report",
@@ -171,11 +172,17 @@ describe("docs", () => {
       "privacy.maskInputs",
       "identity.attribute",
       "ignore.selectors",
+      "budgets.failOn",
+      "against.install",
       "MOTIONPR_BASE_URL",
       "MOTIONPR_BROWSER_PATH",
     ]) {
       expect(config, key).toContain(key);
     }
+    // The previews section is documented with the CI page it serves.
+    const previews = read("docs/ci/animated-previews.md");
+    for (const key of ["previews.enabled", "previews.max", "previews.size", "previews.crop"])
+      expect(previews, key).toContain(key);
   });
 
   it("documents every check of the adapter conformance suite", async () => {
