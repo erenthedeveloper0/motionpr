@@ -26,6 +26,7 @@ export {
   CAPTURE_SCHEMA_VERSION,
   COMPARISON_SCHEMA_VERSION,
   SEVERITY_RULES,
+  BUDGET_RULES,
   SUPPORTED_ENGINE_RANGES,
   PROTOCOL_VERSION,
   SUPPORTED_PROTOCOLS,
@@ -49,6 +50,11 @@ export type {
   SeverityRule,
   SeverityOverride,
   IgnoreRegion,
+  BudgetsConfig,
+  BudgetRule,
+  BudgetResult,
+  BudgetFinding,
+  BudgetSeverity,
   CaptureBundle,
   ScenarioResult,
   Checkpoint,
@@ -100,6 +106,7 @@ export type {
 } from "@motionpr/core";
 export {
   compareCaptures,
+  checkBudgets,
   exitCodeFor,
   ENGINE_DEPENDENT_CHANGES,
   type CompareOptions,

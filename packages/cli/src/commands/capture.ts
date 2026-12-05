@@ -1,8 +1,9 @@
 import { join, resolve } from "node:path";
-import { BROWSER_LABELS, type BrowserName } from "@motionpr/core";
+import { BROWSER_LABELS, type BrowserName, type BudgetResult } from "@motionpr/core";
+import { budgetExitCode, checkBudgets } from "@motionpr/comparison";
 import { captureProject, startProjectServers } from "../api.ts";
 import { loadConfig } from "../config/load.ts";
-import { printCaptureSummary } from "../output/format.ts";
+import { printBudgets, printCaptureSummary } from "../output/format.ts";
 import { abortSignal, onCleanup } from "../runtime/signals.ts";
 import {
   assertBrowsersInstalled,
@@ -61,7 +62,13 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
     serverLogger: { info: (m) => t.step(m), output: (l) => t.debug(l) },
     onServers: (stop) => onCleanup(stop),
   });
-  const results: { browser: BrowserName; id: string; dir: string; failed: number }[] = [];
+  const results: {
+    browser: BrowserName;
+    id: string;
+    dir: string;
+    failed: number;
+    budgets: BudgetResult | null;
+  }[] = [];
   const json: unknown[] = [];
   try {
     for (const browserName of browsers) {
@@ -87,7 +94,8 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
         onEvent: captureProgress(t),
       });
       const failed = bundle.scenarios.filter((s) => s.status === "failed").length;
-      results.push({ browser: browserName, id: bundle.id, dir, failed });
+      const budgets = checkBudgets(bundle, loaded.config.budgets);
+      results.push({ browser: browserName, id: bundle.id, dir, failed, budgets });
       json.push({
         id: bundle.id,
         dir,
@@ -98,8 +106,12 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
           checkpoints: s.checkpoints.length,
           error: s.error?.message,
         })),
+        ...(budgets ? { budgets } : {}),
       });
-      if (!options.json) printCaptureSummary(t, bundle, dir);
+      if (!options.json) {
+        printCaptureSummary(t, bundle, dir);
+        if (budgets) printBudgets(t, budgets);
+      }
     }
   } finally {
     await servers?.stop();
@@ -114,6 +126,13 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
       );
     return 2;
   }
+  const overBudget = results.filter((r) => budgetExitCode(r.budgets) === 1);
+  if (overBudget.length && !options.json) {
+    t.write();
+    t.fail(
+      `Over the motion budgets${multi ? ` in ${overBudget.map((r) => BROWSER_LABELS[r.browser]).join(", ")}` : ""}.`,
+    );
+  }
   const flag = multi
     ? ` --browser ${browsers.length === 3 ? "all" : browsers.join(",")}`
     : browsers[0] !== loaded.config.browser.name
@@ -124,5 +143,5 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
       `npx motionpr compare${flag}`,
       `npx motionpr baseline accept${flag}   # approve this capture`,
     ]);
-  return 0;
+  return overBudget.length ? 1 : 0;
 }

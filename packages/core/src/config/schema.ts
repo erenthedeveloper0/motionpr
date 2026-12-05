@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BROWSER_NAMES } from "../browsers.ts";
+import { tryParseCssEasing } from "../easing/parse.ts";
 
 const selector = z.string().min(1, "selector must not be empty");
 const httpUrl = z.url({ protocol: /^https?$/, error: "must be an http(s) URL" });
@@ -390,6 +391,76 @@ export const comparisonConfigSchema = z.object({
   severity: z.partialRecord(z.enum(SEVERITY_RULES), severityOverride).default({}),
 });
 
+// ---------------------------------------------------------------------------------------------
+// Motion budgets (rules checked on every capture, without a baseline)
+// ---------------------------------------------------------------------------------------------
+
+export const BUDGET_RULES = [
+  "max-duration",
+  "max-concurrent",
+  "duration",
+  "easing",
+  "layout-property",
+] as const;
+export type BudgetRule = (typeof BUDGET_RULES)[number];
+
+const cssEasing = z.string().refine((value) => tryParseCssEasing(value) !== null, {
+  error: "must be a CSS easing: a keyword, cubic-bezier(), steps() or linear()",
+});
+const concurrency = z.number().int().min(1).max(1000);
+
+export const budgetsConfigSchema = z.object({
+  /**
+   * Longest an interaction's motion may last: ms from a checkpoint's origin (the triggering step,
+   * or navigation) until its last finite, time-based animation ends.
+   */
+  maxDuration: ms().optional(),
+  /** Most elements in motion at the same moment within one checkpoint. */
+  maxConcurrent: concurrency.optional(),
+  /** Durations an animation may have, in ms: a list, or design-token names mapped to ms. */
+  durations: z.union([z.array(ms()).min(1), z.record(z.string().min(1), ms())]).optional(),
+  /** Easing curves an animation may use: CSS easings, as a list or token names mapped to them. */
+  easings: z.union([z.array(cssEasing).min(1), z.record(z.string().min(1), cssEasing)]).optional(),
+  /** Report animations of layout properties (`width`, `height`, `top`, `margin`…). */
+  layoutProperties: z.boolean().default(false),
+  tolerance: z
+    .object({
+      /** A duration within this many ms of an allowed one matches it. */
+      durationMs: z.number().min(0).default(1),
+      /** A curve whose largest difference (in 0..1 progress) from an allowed one is up to this matches it. */
+      easing: z.number().min(0).max(1).default(0.02),
+    })
+    .prefault({}),
+  /**
+   * Other ceilings for some interactions: scenarios (ids, `*` / `?` globs) and checkpoints
+   * (labels, globs). Later entries win; `null` lifts a ceiling.
+   */
+  overrides: z
+    .array(
+      z.object({
+        scenarios: z.array(z.string().min(1)).optional(),
+        checkpoints: z.array(z.string().min(1)).optional(),
+        maxDuration: ms().nullable().optional(),
+        maxConcurrent: concurrency.nullable().optional(),
+      }),
+    )
+    .default([]),
+  ignore: z
+    .object({
+      /** Scenario ids (`*` / `?` globs) whose motion is not checked. */
+      scenarios: z.array(z.string().min(1)).default([]),
+      /** Element keys (`test-id:spinner`, `*` / `?` globs) whose animations are not checked. */
+      elements: z.array(z.string().min(1)).default([]),
+    })
+    .prefault({}),
+  /** Severity of a rule's findings (`warning` by default), or `off`. */
+  severity: z
+    .partialRecord(z.enum(BUDGET_RULES), z.enum(["critical", "warning", "info", "off"]))
+    .default({}),
+  /** Exit with code 1 when a finding at or above this severity is found. */
+  failOn: z.enum(["critical", "warning", "info", "never"]).default("warning"),
+});
+
 export const configSchema = z.object({
   project: z
     .object({
@@ -557,6 +628,11 @@ export const configSchema = z.object({
       install: z.union([z.literal("auto"), z.literal(false), z.string().min(1)]).default("auto"),
     })
     .prefault({}),
+  /**
+   * Motion budgets: rules every capture is checked against, with or without a baseline. See
+   * docs/configuration/budgets.md.
+   */
+  budgets: budgetsConfigSchema.prefault({}),
   /** Named overrides merged on top of the base config (select with `--env` or MOTIONPR_ENV). */
   environments: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });
@@ -574,3 +650,5 @@ export type ViewportConfig = z.input<typeof viewportConfigSchema>;
 export type ComparisonConfig = z.output<typeof comparisonConfigSchema>;
 export type SeverityOverride = z.infer<typeof severityOverride>;
 export type IgnoreRegion = z.infer<typeof ignoreRegionSchema>;
+export type BudgetsConfig = z.input<typeof budgetsConfigSchema>;
+export type ResolvedBudgets = z.output<typeof budgetsConfigSchema>;

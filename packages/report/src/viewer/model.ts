@@ -2,6 +2,7 @@ import type {
   AnimationComparison,
   AnimationRecord,
   Asset,
+  BudgetFinding,
   CaptureBundle,
   Checkpoint,
   CheckpointComparison,
@@ -658,4 +659,18 @@ export function scrollVelocities(r: ScrollMotionRecord | null): { t: number; v: 
       out.push({ t: (a.time + b.time) / 2, v: (b.animatedScroll - a.animatedScroll) / dt });
   }
   return out;
+}
+
+/** Budget findings of one checkpoint (`<scenario key>/<label>`), optionally only one track's. */
+export function budgetFindings(
+  data: ReportData,
+  checkpointId: string,
+  track?: TrackView,
+): BudgetFinding[] {
+  const id = track?.candidate?.id;
+  return (data.budgets?.findings ?? []).filter(
+    (f) =>
+      `${f.scenario}/${f.checkpoint}` === checkpointId &&
+      (!track || (id !== undefined && f.animations.includes(id))),
+  );
 }

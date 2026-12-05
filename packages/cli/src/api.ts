@@ -13,6 +13,7 @@ import {
   setLatestCapture,
   webServers,
   type BrowserName,
+  type BudgetResult,
   type CaptureBundle,
   type ComparisonConfig,
   type ComparisonResult,
@@ -158,6 +159,8 @@ export interface WriteReportOptions {
   comparison?: { dir: string; result: ComparisonResult } | null;
   project?: string;
   notes?: string[];
+  /** Budget findings to show in the report (`checkBudgets`); none when null or left out. */
+  budgets?: BudgetResult | null;
 }
 
 export async function writeReport(options: WriteReportOptions): Promise<GeneratedReport> {
@@ -173,6 +176,7 @@ export async function writeReport(options: WriteReportOptions): Promise<Generate
       : null,
     ...(options.project ? { project: options.project } : {}),
     ...(options.notes ? { notes: options.notes } : {}),
+    ...(options.budgets ? { budgets: options.budgets } : {}),
   });
 }
 

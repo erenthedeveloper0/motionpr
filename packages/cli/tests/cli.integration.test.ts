@@ -356,7 +356,7 @@ export default defineConfig({
 });
 
 /** A project whose page and server live in a temporary directory (see PAGE and SERVER). */
-async function pageProject(prefix: string, steps: unknown[] = DEFAULT_STEPS) {
+async function pageProject(prefix: string, steps: unknown[] = DEFAULT_STEPS, extra = "") {
   const project = await mkdtemp(join(tmpdir(), prefix));
   const projectPort = 45000 + Math.floor(Math.random() * 3000);
   await writeFile(join(project, "package.json"), JSON.stringify({ name: prefix, type: "module" }));
@@ -378,7 +378,7 @@ export default defineConfig({
   webServer: { command: "node server.mjs", url: ${JSON.stringify(url)}, env: { PORT: "${projectPort}" } },
   browser: { viewport: { width: 800, height: 500 } },
   capture: { waitForNetworkIdle: false },
-  scenarios: [{ id: "panel", steps: ${JSON.stringify(steps)} }],
+  scenarios: [{ id: "panel", steps: ${JSON.stringify(steps)} }],${extra}
 });
 `,
   );
@@ -829,8 +829,94 @@ describe(`filtered runs (${TEST_BROWSER})`, () => {
         selection?: unknown;
       };
       expect(capture.selection).toEqual({ scenarios: ["one"] });
+      // No budget configured: the JSON output has no budgets field.
+      expect(result).not.toHaveProperty("budgets");
     } finally {
       await rm(project, { recursive: true, force: true });
     }
   }, 120_000);
+});
+
+describe(`motion budgets (${TEST_BROWSER})`, () => {
+  const BUDGETS = (failOn = "warning") => `
+  budgets: {
+    maxDuration: 1000,
+    durations: { fast: 200, base: 300 },
+    easings: { "--ease-out-expo": "cubic-bezier(.16,1,.3,1)" },
+    layoutProperties: true,
+    failOn: "${failOn}",
+  },`;
+  interface Budgets {
+    status: string;
+    rules: string[];
+    findings: { rule: string; element?: string; value: string; allowed: string }[];
+  }
+
+  it("checks every capture and run against the budgets, without a baseline", async () => {
+    const project = await pageProject("motionpr-budgets-", DEFAULT_STEPS, BUDGETS());
+    const summary = join(project, "summary.md");
+    try {
+      const within = await cli(["capture", "--json"], project);
+      expect(within.code, within.stderr).toBe(0);
+      const ok = (JSON.parse(within.stdout) as { budgets: Budgets }).budgets;
+      expect(ok.status).toBe("passed");
+      expect(ok.rules).toEqual(["max-duration", "duration", "easing", "layout-property"]);
+      expect(ok.findings).toEqual([]);
+
+      await writeFile(join(project, "index.html"), PAGE(450));
+      const over = await cli(["capture", "--json"], project);
+      expect(over.code, over.stderr).toBe(1);
+      const broken = (JSON.parse(over.stdout) as { budgets: Budgets }).budgets;
+      expect(broken.status).toBe("failed");
+      expect(broken.findings).toEqual([
+        expect.objectContaining({
+          rule: "duration",
+          element: "test-id:panel",
+          value: "450ms",
+          allowed: "fast or base",
+        }),
+      ]);
+
+      // run: the budgets fail it even without a baseline, in the terminal, the step summary and the report.
+      const run = await cli(["run"], project, { GITHUB_STEP_SUMMARY: summary });
+      expect(run.code, run.stderr).toBe(1);
+      expect(run.stderr).toContain("OVER BUDGET");
+      expect(run.stderr).toContain("test-id:panel animates transform for 450ms");
+      const markdown = await readFile(summary, "utf8");
+      expect(markdown).toContain("### Motion budgets · over budget");
+      expect(markdown).toContain("| `duration` |");
+      const html = await readFile(
+        join(project, ".motionpr/report", TEST_BROWSER, "index.html"),
+        "utf8",
+      );
+      expect(html).toContain('"budgets":{"status":"failed"');
+
+      // With a baseline: an unchanged comparison still fails on the budgets.
+      expect((await cli(["baseline", "accept", "--yes"], project)).code).toBe(0);
+      const compared = await cli(["run", "--json"], project);
+      expect(compared.code, compared.stderr).toBe(1);
+      const result = JSON.parse(compared.stdout) as {
+        summary: { status: string };
+        diagnostics: { code: string }[];
+        budgets: Budgets;
+      };
+      expect(result.summary.status).toBe("passed");
+      expect(result.budgets.status).toBe("failed");
+
+      // Budgets are not part of the config hash: changing them leaves the baseline comparable.
+      const config = join(project, "motionpr.config.mjs");
+      await writeFile(
+        config,
+        (await readFile(config, "utf8")).replace('failOn: "warning"', 'failOn: "never"'),
+      );
+      const reported = await cli(["run", "--json"], project);
+      expect(reported.code, reported.stderr).toBe(0);
+      const only = JSON.parse(reported.stdout) as typeof result;
+      expect(only.budgets.status).toBe("passed");
+      expect(only.budgets.findings).toHaveLength(1);
+      expect(only.diagnostics.map((d) => d.code)).not.toContain("CONFIG_DIFFERS");
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 180_000);
 });

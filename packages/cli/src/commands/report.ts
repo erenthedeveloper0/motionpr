@@ -10,6 +10,7 @@ import {
   readComparisonResult,
   resolveBaselineDir,
 } from "@motionpr/core";
+import { checkBudgets } from "@motionpr/comparison";
 import {
   readBrowserReportSummaries,
   writeBrowserIndex,
@@ -75,6 +76,7 @@ export async function reportCommand(options: ReportCommandOptions): Promise<numb
       candidate: { dir: latest, bundle: candidate },
       baseline: baseline && baselineAt ? { dir: baselineAt.dir, bundle: baseline } : null,
       comparison: matches && comparison ? { dir: cmpDir, result: comparison } : null,
+      budgets: checkBudgets(candidate, config.budgets),
     });
     await writeBrowserReportSummary(reportDir(paths, browser), {
       key: browser,

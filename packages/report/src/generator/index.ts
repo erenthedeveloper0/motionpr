@@ -7,6 +7,7 @@ import {
   REPORT_SCHEMA_VERSION,
   MotionprError,
   serializeJsonForHtml,
+  type BudgetResult,
   type CaptureBundle,
   type ComparisonResult,
   type ReportData,
@@ -37,6 +38,8 @@ export interface GenerateReportOptions {
   comparison?: ReportSource<ComparisonResult> | null;
   project?: string;
   notes?: string[];
+  /** The candidate checked against the configured motion budgets (`checkBudgets`). */
+  budgets?: BudgetResult | null;
 }
 
 export interface GeneratedReport {
@@ -102,6 +105,7 @@ export async function writeReportAssets(
     candidate,
     comparison,
     notes: options.notes ?? [],
+    ...(options.budgets ? { budgets: options.budgets } : {}),
   };
 }
 

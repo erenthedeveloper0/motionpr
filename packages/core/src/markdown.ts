@@ -1,3 +1,4 @@
+import type { BudgetResult, BudgetSeverity } from "./budgets.ts";
 import { browserLabel, captureBrowser } from "./browsers.ts";
 import type { CaptureBundle } from "./schema/capture.ts";
 import type { ComparisonResult, Severity } from "./schema/comparison.ts";
@@ -94,6 +95,33 @@ export function captureMarkdown(bundle: CaptureBundle, note: string): string {
     lines.push(
       `| \`${mdEscape(s.key)}\` | ${s.status} | ${s.checkpoints.length} | ${s.checkpoints.reduce((n, c) => n + c.animations.length, 0)} |`,
     );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** Most budget findings listed in a Markdown summary; the report and `--json` have all of them. */
+const BUDGET_ROWS = 30;
+
+/** Markdown section for a capture checked against the motion budgets. */
+export function budgetsMarkdown(result: BudgetResult): string {
+  const counts = (["critical", "warning", "info"] as BudgetSeverity[])
+    .filter((s) => result.counts[s])
+    .map((s) => `${MD_ICON[s]} ${result.counts[s]} ${s}`)
+    .join(" · ");
+  const lines = [
+    `### Motion budgets · ${result.status === "failed" ? "over budget" : result.findings.length ? "within the failing threshold" : "within budget"}`,
+    "",
+    `${result.checked.checkpoints} checkpoint${result.checked.checkpoints === 1 ? "" : "s"} and ${result.checked.animations} animation${result.checked.animations === 1 ? "" : "s"} checked against ${result.rules.map((r) => `\`${r}\``).join(", ") || "no rule"}${counts ? `: ${counts}` : ""}. Fails on: ${result.failOn}.`,
+  ];
+  if (result.findings.length) {
+    lines.push("", "| | Rule | Where | Found | Allowed |", "|---|---|---|---|---|");
+    for (const f of result.findings.slice(0, BUDGET_ROWS)) {
+      lines.push(
+        `| ${MD_ICON[f.severity]} | \`${f.rule}\` | \`${mdEscape(f.scenario)}\` › ${mdEscape(f.checkpoint)}${f.element ? ` · \`${mdEscape(f.element)}\`` : ""} | ${mdEscape(f.value)} | ${mdEscape(f.allowed)} |`,
+      );
+    }
+    if (result.findings.length > BUDGET_ROWS)
+      lines.push("", `${result.findings.length - BUDGET_ROWS} more in the report.`);
   }
   return `${lines.join("\n")}\n`;
 }

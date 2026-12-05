@@ -73,8 +73,16 @@ export {
   type CaptureSelection,
 } from "./selection.ts";
 
+// Motion budgets
+export {
+  budgetsConfigured,
+  type BudgetFinding,
+  type BudgetResult,
+  type BudgetSeverity,
+} from "./budgets.ts";
+
 // Markdown summaries
-export { captureMarkdown, comparisonMarkdown, mdEscape } from "./markdown.ts";
+export { budgetsMarkdown, captureMarkdown, comparisonMarkdown, mdEscape } from "./markdown.ts";
 
 // Storage & privacy
 export * from "./storage.ts";

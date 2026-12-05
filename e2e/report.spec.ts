@@ -1,6 +1,9 @@
+import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { budgetsConfigSchema, serializeJsonForHtml, type ReportData } from "@motionpr/core";
+import { checkBudgets } from "@motionpr/comparison";
 
 const REPORT = pathToFileURL(resolve(".tmp/e2e/report/index.html")).href;
 
@@ -192,4 +195,52 @@ test("difference explorer jumps to scroll records", async ({ page }) => {
   await page.getByRole("tab", { name: /Differences/ }).click();
   await page.getByRole("button", { name: /Lenis scroll: Scroll setting lerp/ }).click();
   await expect(page.getByText("Scroll position over time")).toBeVisible();
+});
+
+test("shows motion budget findings in the top bar and the inspector", async ({ page }) => {
+  // The demo report checked against budgets its candidate breaks, written next to it.
+  const html = await readFile(resolve(".tmp/e2e/report/index.html"), "utf8");
+  const element =
+    /(<script id="motionpr-report-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
+  const data = JSON.parse(element.exec(html)![2]!) as ReportData;
+  const budgets = checkBudgets(
+    data.candidate,
+    budgetsConfigSchema.parse({ durations: { base: 320 }, maxDuration: 400 }),
+  )!;
+  const panel = budgets.findings.find(
+    (f) => f.rule === "duration" && f.element === "motionpr-id:nav-panel",
+  );
+  expect(panel).toBeDefined();
+  await writeFile(
+    resolve(".tmp/e2e/report/budgets.html"),
+    html.replace(element, (_, open: string, _data: string, close: string) =>
+      [open, serializeJsonForHtml({ ...data, budgets }), close].join(""),
+    ),
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(resolve(".tmp/e2e/report/budgets.html")).href);
+  await expect(page.getByTestId("budgets")).toHaveText(`Over budget${budgets.findings.length}`);
+
+  await page.getByRole("button", { name: /Navigation menu opens and closes/ }).click();
+  await page
+    .getByRole("navigation", { name: "Scenarios" })
+    .getByRole("button", { name: new RegExp(` ${panel!.checkpoint} [\\d.]+m?s$`) })
+    .click();
+  const inspector = page.getByRole("tabpanel");
+  const list = inspector.getByTestId("budget-findings");
+  await expect(list.getByText(panel!.message)).toBeVisible();
+  const row = list.getByRole("listitem").filter({ hasText: panel!.message });
+  await row.getByRole("button", { name: "Inspect the animation" }).click();
+  await expect(inspector.getByRole("heading", { name: "nav-panel" })).toBeVisible();
+  await expect(inspector.getByTestId("budget-findings").getByText(panel!.message)).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  const ceiling = inspector
+    .getByTestId("budget-findings")
+    .getByRole("listitem")
+    .filter({ hasText: "Motion runs until" });
+  await ceiling.getByRole("button", { name: /^Go to / }).click();
+  await expect(playhead(page)).not.toHaveText("00.000");
+  expect(errors).toEqual([]);
 });

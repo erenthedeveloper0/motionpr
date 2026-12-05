@@ -101,6 +101,22 @@ latency are graded `uncertain`, unless `comparison.severity` sets their rule exp
 
 `0` when the comparison is within thresholds, `1` otherwise.
 
+### `checkBudgets(bundle, budgets)`
+
+Checks a `CaptureBundle` against the [motion budgets](../configuration/budgets.md) of a resolved
+config (`loaded.config.budgets`, a `ResolvedConfig["budgets"]`) and returns a `BudgetResult`
+(`{ status, failOn, rules, checked, counts, findings }`, each finding a `BudgetFinding`), or
+`null` when the config sets no budget. It needs no baseline and writes nothing; `status` is
+`failed` when a finding reaches `budgets.failOn`, which is when `motionpr run` and `capture` exit
+`1`. Unreleased, after `0.6.0-alpha`.
+
+```ts
+const loaded = await loadConfig();
+const { bundle } = await captureProject(loaded);
+const budgets = checkBudgets(bundle, loaded.config.budgets);
+if (budgets?.status === "failed") process.exitCode = 1;
+```
+
 ### `writeReport(options)` and `generateReport(options)`
 
 `writeReport` (`WriteReportOptions`) writes the HTML report with the bundled viewer:
@@ -115,7 +131,9 @@ await writeReport({
 ```
 
 `generateReport` (`GenerateReportOptions`) is the same with an explicit `template` string. Both
-return a `GeneratedReport` (`{ indexPath, assets, bytes }`).
+return a `GeneratedReport` (`{ indexPath, assets, bytes }`). Pass `budgets` (a `BudgetResult`) to
+show budget findings in the report; it becomes `ReportData.budgets` (unreleased, after
+`0.6.0-alpha`).
 
 ### `startWebServers(servers, options)`
 
@@ -224,6 +242,8 @@ Window-relative interval of an `AnimationRecord` (`start`, `windowStart`, `windo
 
 - `MOTIONPR_VERSION`: the package version.
 - `SEVERITY_RULES`: rule names accepted by `comparison.severity`.
+- `BUDGET_RULES`: rule names accepted by `budgets.severity` (`max-duration`, `max-concurrent`,
+  `duration`, `easing`, `layout-property`).
 - `PROTOCOL_VERSION`: the adapter protocol this MotionPR implements (`2`), and
   `SUPPORTED_PROTOCOLS`: the ones its agent accepts from adapters (`[1, 2]`). See
   [Custom adapters](custom-adapters.md#protocol-2).
@@ -234,14 +254,16 @@ Window-relative interval of an `AnimationRecord` (`start`, `windowStart`, `windo
 
 Configuration: `MotionprConfig` (input), `ResolvedConfig` (with defaults), `ConfigContext`,
 `ConfigFactory`, `ScenarioConfig`, `Step`, `StepType`, `WebServerConfig`, `ViewportConfig`,
-`ComparisonConfig`, `SeverityRule`, `SeverityOverride`, `IgnoreRegion`, `BrowserName`,
-`BrowserPaths`, `BrowserCapabilities`.
+`ComparisonConfig`, `SeverityRule`, `SeverityOverride`, `IgnoreRegion`, `BudgetsConfig`,
+`BudgetRule`, `BrowserName`, `BrowserPaths`, `BrowserCapabilities`.
 
 Capture data: `CaptureBundle`, `ScenarioResult`, `Checkpoint`, `AnimationRecord`, `FrameSample`,
 `FilmstripFrame`, `ElementIdentity`, `EasingDescriptor`, `Timing`, `PropertyTrack`, `Diagnostic`.
 
 Comparison data: `ComparisonResult`, `ScenarioComparison`, `CheckpointComparison`,
 `AnimationComparison`, `Change`, `ChangeKind`, `Difference`, `Severity`, `Measurement`.
+
+Budgets: `BudgetResult`, `BudgetFinding`, `BudgetSeverity` (`critical`, `warning`, `info`).
 
 Report: `ReportData`. Errors: `MotionprErrorCode`.
 

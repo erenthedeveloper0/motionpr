@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import gsap from "gsap";
-import type { AnimationRecord, Change, ChangeKind } from "@motionpr/core";
+import type { AnimationRecord, BudgetFinding, Change, ChangeKind } from "@motionpr/core";
 import { ms, num, percent, signed } from "../format.ts";
 import { usePrefersReducedMotion } from "../hooks.ts";
 import {
   boxAt,
+  budgetFindings,
   varyingChannels,
   CHANNELS,
   ENGINE_LABEL,
   type CheckpointView,
   type TrackView,
 } from "../model.ts";
-import { useTime, useViewer } from "../state.tsx";
+import { useSeek, useTime, useViewer } from "../state.tsx";
 import { EasingChart, ValueChart } from "./Charts.tsx";
 import { SectionTitle, SeverityMark, Tag, cx, SEVERITY_TEXT } from "./ui.tsx";
 import { ScrollInspector } from "./Scroll.tsx";
@@ -433,6 +434,7 @@ function TrackInspector({ track, checkpoint }: { track: TrackView; checkpoint: C
   const channel =
     state.channel && channels.includes(state.channel) ? state.channel : (channels[0] ?? null);
   const ref = track.candidate ?? track.baseline!;
+  const budgets = budgetFindings(model.data, checkpoint.id, track);
   return (
     <>
       <div className="border-b px-4 py-3">
@@ -560,6 +562,11 @@ function TrackInspector({ track, checkpoint }: { track: TrackView; checkpoint: C
           </div>
         </div>
       </Section>
+      {budgets.length > 0 && (
+        <Section title={`Motion budgets (${budgets.length})`}>
+          <BudgetList findings={budgets} />
+        </Section>
+      )}
       {track.completeness !== "complete" && (
         <Section title="Capture completeness">
           <Completeness track={track} />
@@ -583,6 +590,7 @@ function CheckpointOverview({ checkpoint }: { checkpoint: CheckpointView }) {
   const changed = checkpoint.tracks.filter(
     (t) => t.status !== "unchanged" && t.status !== "captured",
   );
+  const budgets = budgetFindings(model.data, checkpoint.id);
   return (
     <>
       <div className="border-b px-4 py-3">
@@ -669,12 +677,73 @@ function CheckpointOverview({ checkpoint }: { checkpoint: CheckpointView }) {
           )}
         </Section>
       )}
+      {budgets.length > 0 && (
+        <Section title={`Motion budgets (${budgets.length})`}>
+          <BudgetList findings={budgets} checkpoint={checkpoint} />
+        </Section>
+      )}
       {diags.length > 0 && (
         <Section title={`Diagnostics (${diags.length})`}>
           <Diagnostics items={diags} />
         </Section>
       )}
     </>
+  );
+}
+
+/** Budget findings, with a way to the track a finding is about. */
+function BudgetList({
+  findings,
+  checkpoint,
+}: {
+  findings: BudgetFinding[];
+  checkpoint?: CheckpointView;
+}) {
+  const { dispatch } = useViewer();
+  const seek = useSeek();
+  return (
+    <ul className="space-y-1.5" data-testid="budget-findings">
+      {findings.map((f, i) => {
+        const track =
+          checkpoint && f.animations.length === 1
+            ? checkpoint.tracks.find((t) => t.candidate?.id === f.animations[0])
+            : undefined;
+        return (
+          <li key={i} className="rounded-sm bg-g-850 px-2.5 py-2 text-xs">
+            <span className="flex items-center gap-2 font-mono text-2xs text-g-400 uppercase">
+              <SeverityMark severity={f.severity} />
+              {f.rule}
+              <span className="ml-auto normal-case">
+                {f.value} · {f.allowed}
+              </span>
+            </span>
+            <p className="mt-0.5 text-g-200">{f.message}</p>
+            {(track || f.time !== undefined) && (
+              <span className="mt-1 flex gap-3">
+                {track && (
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: "select-track", key: track.key })}
+                    className="text-violet-hi hover:underline"
+                  >
+                    Inspect the animation
+                  </button>
+                )}
+                {f.time !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => seek(f.time!)}
+                    className="text-violet-hi hover:underline"
+                  >
+                    Go to {ms(f.time)}
+                  </button>
+                )}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

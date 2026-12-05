@@ -10,11 +10,12 @@ import {
   resolveBaselineDir,
   webServers,
   type BrowserName,
+  type BudgetResult,
   type CaptureBundle,
   type ComparisonResult,
 } from "@motionpr/core";
 import { runCapture, startWebServers } from "@motionpr/capture";
-import { exitCodeFor } from "@motionpr/comparison";
+import { budgetExitCode, checkBudgets, exitCodeFor } from "@motionpr/comparison";
 import { writeBrowserIndex, writeBrowserReportSummary } from "@motionpr/report";
 import {
   captureProject,
@@ -27,8 +28,10 @@ import {
 import { assertUrlsFree, checkoutBase, type BaseCheckout } from "../against.ts";
 import { loadConfig, type LoadedConfig } from "../config/load.ts";
 import {
+  budgetsMarkdown,
   captureMarkdown,
   comparisonMarkdown,
+  printBudgets,
   printCaptureSummary,
   printComparison,
 } from "../output/format.ts";
@@ -85,6 +88,8 @@ export interface BrowserRunOutcome {
   capture: { id: string; dir: string; version: string } | null;
   report: string | null;
   result: ComparisonResult | null;
+  /** The current capture checked against the motion budgets; null when none is configured. */
+  budgets: BudgetResult | null;
   error: { code: string; message: string; hint?: string } | null;
   /** True when the baseline was read from the 0.1 single-browser layout. */
   legacyBaseline: boolean;
@@ -137,6 +142,9 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
   });
   const capture = { id: bundle.id, dir, version: bundle.environment.browser.version };
   const heading = multi ? `### ${label}\n\n` : "";
+  // Budgets hold the current capture to the config's rules, with or without a baseline.
+  const budgets = checkBudgets(bundle, config.budgets);
+  const budgetSection = budgets ? `\n${budgetsMarkdown(budgets)}` : "";
 
   // 6: no baseline for this engine → capture-only report.
   if (!baselineAt) {
@@ -147,10 +155,12 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
       notes: [
         `No approved ${label} baseline yet: this report inspects the current ${label} capture only.`,
       ],
+      budgets,
     });
     await writeBrowserReportSummary(out, summaryOf(browserName, bundle, null));
     if (!options.json) {
       printCaptureSummary(t, bundle, dir);
+      if (budgets) printBudgets(t, budgets);
       t.write();
       t.warn(`No approved ${label} baseline yet, so there is nothing to compare against.`);
       t.hint(
@@ -163,7 +173,8 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
         captureMarkdown(
           bundle,
           `No approved ${label} baseline was found, so no comparison ran. Commit \`${relativeTo(loaded.rootDir, own.baseline)}\` to enable comparisons.`,
-        ),
+        ) +
+        budgetSection,
       summaryEnabled,
     );
     const failedScenarios = bundle.scenarios.some((s) => s.status === "failed");
@@ -171,10 +182,11 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
     return {
       browser: browserName,
       status: "no-baseline",
-      exitCode: ciFailure || failedScenarios ? 2 : 0,
+      exitCode: combineExitCodes([ciFailure || failedScenarios ? 2 : 0, budgetExitCode(budgets)]),
       capture,
       report: report.indexPath,
       result: null,
+      budgets,
       error: null,
       legacyBaseline: false,
     };
@@ -205,11 +217,13 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
           ],
         }
       : {}),
+    budgets,
   });
   await writeBrowserReportSummary(out, summaryOf(browserName, bundle, result));
   if (!options.json) {
     t.write();
     printComparison(t, result, { reportPath: report.indexPath });
+    if (budgets) printBudgets(t, budgets);
     if (baselineAt.legacy)
       t.hint(
         `The ${label} baseline is in the 0.1 layout (${relativeTo(loaded.rootDir, baselineAt.dir)}). \`npx motionpr baseline migrate\` moves it to ${relativeTo(loaded.rootDir, own.baseline)}.`,
@@ -220,16 +234,18 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Browse
       comparisonMarkdown(result, {
         artifactName: "motionpr-report",
         ...(base ? { against: { ref: base.ref, commit: base.commit } } : {}),
-      }),
+      }) +
+      budgetSection,
     summaryEnabled,
   );
   return {
     browser: browserName,
     status: result.summary.status,
-    exitCode: exitCodeFor(result),
+    exitCode: combineExitCodes([exitCodeFor(result), budgetExitCode(budgets)]),
     capture,
     report: report.indexPath,
     result,
+    budgets,
     error: null,
     legacyBaseline: baselineAt.legacy,
   };
@@ -246,6 +262,7 @@ function errorOutcome(
     capture: null,
     report: null,
     result: null,
+    budgets: null,
     error: {
       code: error.code,
       message: error.message,
@@ -466,12 +483,14 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
               capture: { id: o.capture!.id, dir: o.capture!.dir },
               report: o.report,
               ...against,
+              ...(o.budgets ? { budgets: o.budgets } : {}),
             }
           : {
               status: "no-baseline",
               browser: o.browser,
               capture: { id: o.capture!.id, dir: o.capture!.dir },
               report: o.report,
+              ...(o.budgets ? { budgets: o.budgets } : {}),
             },
       );
     } else {
@@ -488,6 +507,7 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
           report: o.report,
           summary: o.result?.summary ?? null,
           differences: o.result?.differences ?? [],
+          ...(o.budgets ? { budgets: o.budgets } : {}),
           error: o.error,
         })),
       });
@@ -505,8 +525,9 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
               : o.status === "no-baseline"
                 ? t.c.yellow("no baseline")
                 : t.c.red("did not run");
+        const budget = o.budgets?.status === "failed" ? t.c.red(" · over budget") : "";
         t.write(
-          `    ${BROWSER_LABELS[o.browser].padEnd(9)} ${state}${o.capture ? t.c.dim(`  ${o.capture.version} · ${o.capture.id}`) : ""}`,
+          `    ${BROWSER_LABELS[o.browser].padEnd(9)} ${state}${budget}${o.capture ? t.c.dim(`  ${o.capture.version} · ${o.capture.id}`) : ""}`,
         );
       }
       t.write(`  ${t.c.bold("Reports")} ${t.tech(index.indexPath)}`);
