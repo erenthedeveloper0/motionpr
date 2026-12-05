@@ -41,7 +41,12 @@ function countsLine(t: Terminal, counts: Record<Severity, number>): string {
 export function printComparison(
   t: Terminal,
   result: ComparisonResult,
-  options: { reportPath?: string; maxPerScenario?: number } = {},
+  options: {
+    reportPath?: string;
+    maxPerScenario?: number;
+    /** Animated previews written next to the report, and the summary that shows them. */
+    previews?: { count: number; summaryPath: string };
+  } = {},
 ): void {
   const max = options.maxPerScenario ?? 4;
   const engine = (ref: ComparisonResult["baseline"]) =>
@@ -92,6 +97,10 @@ export function printComparison(
     `  ${t.c.bold("Result")}  ${failed ? t.c.red(t.c.bold("FAILED")) : t.c.green(t.c.bold("PASSED"))}  ${t.c.dim(`fail on: ${result.failOn}${result.failOnUncertain ? " + uncertain" : ""}`)}  ${countsLine(t, result.summary.counts)}`,
   );
   if (options.reportPath) t.write(`  ${t.c.bold("Report")}  ${t.tech(options.reportPath)}`);
+  if (options.previews?.count)
+    t.write(
+      `  ${t.c.bold("Previews")}  ${options.previews.count} animated ${t.c.dim("·")} ${t.tech(options.previews.summaryPath)}`,
+    );
 }
 
 export function printCaptureSummary(t: Terminal, bundle: CaptureBundle, dir: string): void {

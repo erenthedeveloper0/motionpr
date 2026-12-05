@@ -98,7 +98,17 @@ export {
 } from "./merge.ts";
 
 // Markdown summaries
-export { budgetsMarkdown, captureMarkdown, comparisonMarkdown, mdEscape } from "./markdown.ts";
+export {
+  budgetsMarkdown,
+  captureMarkdown,
+  comparisonMarkdown,
+  mdEscape,
+  previewsMarkdown,
+  previewsNote,
+} from "./markdown.ts";
+// Animated previews and report links
+export type { PreviewSkipReason, ReportPreview, SkippedPreview } from "./previews.ts";
+export { parseReportLink, reportLinkHash, type ReportLink } from "./report-link.ts";
 
 // Storage & privacy
 export * from "./storage.ts";

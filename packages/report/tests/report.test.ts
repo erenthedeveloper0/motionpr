@@ -9,6 +9,7 @@ import {
   buildModel,
   frameAt,
   progressAt,
+  resolveLink,
   stepTime,
   frameTimes,
   varyingChannels,
@@ -186,6 +187,25 @@ describe("viewer model", () => {
     expect(changed.baseline!.timing.duration).toBe(300);
     expect(changed.candidate!.timing.duration).toBe(520);
     expect(changed.label).toBe("panel");
+  });
+
+  it("resolves report links to a scenario, a checkpoint and a time within its window", async () => {
+    const m = await model();
+    const cp = m.scenarios[0]!.checkpoints[0]!;
+    expect(resolveLink(m, { scenario: "menu@default", checkpoint: "open", time: 120 })).toEqual({
+      scenarioKey: "menu@default",
+      checkpointId: cp.id,
+      time: 120,
+    });
+    // An unknown checkpoint opens the first; a time past the window its end.
+    expect(resolveLink(m, { scenario: "menu@default", checkpoint: "nope", time: 1e9 })).toEqual({
+      scenarioKey: "menu@default",
+      checkpointId: cp.id,
+      time: cp.duration,
+    });
+    expect(resolveLink(m, { scenario: "menu@default" })?.time).toBe(0);
+    expect(resolveLink(m, { scenario: "missing@default" })).toBeNull();
+    expect(resolveLink(m, null)).toBeNull();
   });
 
   it("resolves only safe asset paths", async () => {

@@ -5,7 +5,10 @@
 import { join, relative, sep } from "node:path";
 import {
   browserPaths,
+  budgetsMarkdown,
   captureBrowser,
+  captureMarkdown,
+  comparisonMarkdown,
   generateCaptureId,
   isBrowserName,
   pruneCaptures,
@@ -19,6 +22,7 @@ import {
   type ComparisonResult,
   type MotionprPaths,
   type ResolvedConfig,
+  type ResolvedPreviews,
 } from "@motionpr/core";
 import {
   runCapture,
@@ -167,9 +171,31 @@ export interface WriteReportOptions {
   notes?: string[];
   /** Budget findings to show in the report (`checkBudgets`); none when null or left out. */
   budgets?: BudgetResult | null;
+  /**
+   * Animated previews of the changed checkpoints (`loaded.config.previews`), written to
+   * `previews/` and shown in `summary.md`. None when left out, `false` or disabled.
+   */
+  previews?: ResolvedPreviews | false;
+  /**
+   * Markdown for `summary.md`, before the previews. Default: the comparison's summary (or the
+   * capture's) and the budget findings, as `motionpr run` writes them to `$GITHUB_STEP_SUMMARY`.
+   */
+  summary?: string;
+}
+
+/** The Markdown `writeReport` puts in `summary.md` when none is given. */
+function defaultSummary(options: WriteReportOptions): string {
+  const head = options.comparison
+    ? comparisonMarkdown(options.comparison.result)
+    : captureMarkdown(
+        options.candidate.bundle,
+        options.notes?.[0] ?? "No comparison: this report inspects the capture only.",
+      );
+  return options.budgets ? `${head}\n${budgetsMarkdown(options.budgets)}` : head;
 }
 
 export async function writeReport(options: WriteReportOptions): Promise<GeneratedReport> {
+  const previews = options.previews && options.previews.enabled ? options.previews : null;
   return generateReport({
     outputDir: options.outputDir,
     template: await readViewerTemplate(),
@@ -183,6 +209,8 @@ export async function writeReport(options: WriteReportOptions): Promise<Generate
     ...(options.project ? { project: options.project } : {}),
     ...(options.notes ? { notes: options.notes } : {}),
     ...(options.budgets ? { budgets: options.budgets } : {}),
+    previews: previews ? { max: previews.max, size: previews.size, crop: previews.crop } : null,
+    summary: options.summary ?? defaultSummary(options),
   });
 }
 

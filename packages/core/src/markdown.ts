@@ -1,5 +1,7 @@
 import type { BudgetResult, BudgetSeverity } from "./budgets.ts";
 import { browserLabel, captureBrowser } from "./browsers.ts";
+import type { PreviewSkipReason, ReportPreview, SkippedPreview } from "./previews.ts";
+import { reportLinkHash } from "./report-link.ts";
 import type { CaptureBundle } from "./schema/capture.ts";
 import type { ComparisonResult, Severity } from "./schema/comparison.ts";
 
@@ -124,4 +126,74 @@ export function budgetsMarkdown(result: BudgetResult): string {
       lines.push("", `${result.findings.length - BUDGET_ROWS} more in the report.`);
   }
   return `${lines.join("\n")}\n`;
+}
+
+const SKIP_REASON: Record<PreviewSkipReason, string> = {
+  "no-frames": "no filmstrip frames on one side",
+  "jpeg-frames": "JPEG frames (previews are made from PNG frames)",
+  limit: "beyond `previews.max`",
+};
+
+/** Most skipped checkpoints listed by name under the previews. */
+const SKIPPED_ROWS = 20;
+
+/**
+ * Markdown section with the animated previews of a report, for the `summary.md` written next to
+ * them: each preview links to the report (`report`, relative to the summary) at its checkpoint
+ * and the moment the two sides differ most. Empty when there is nothing to show.
+ */
+export function previewsMarkdown(
+  previews: readonly ReportPreview[],
+  skipped: readonly SkippedPreview[] = [],
+  options: { report?: string } = {},
+): string {
+  if (!previews.length && !skipped.length) return "";
+  const report = options.report ?? "index.html";
+  const lines = ["### Animated previews", ""];
+  if (previews.length) {
+    lines.push(
+      "Baseline on the left, current on the right, on one clock in real time. Each preview opens the report at the moment the two differ most.",
+      "",
+    );
+    for (const p of previews) {
+      const href = `${report}${reportLinkHash({ scenario: p.scenario, checkpoint: p.checkpoint, time: p.time })}`;
+      // Brackets and backslashes first: mdEscape's own `\|` must not be escaped again.
+      const alt = mdEscape(
+        `${p.scenario} › ${p.checkpoint}: baseline and current`.replace(/[[\]\\]/g, "\\$&"),
+      );
+      lines.push(
+        `#### ${p.severity ? MD_ICON[p.severity] : "⚪"} \`${mdEscape(p.scenario)}\` › ${mdEscape(p.checkpoint)}`,
+        "",
+        `[![${alt}](${p.file})](${href})`,
+        "",
+        `<sub>[Open in the report at ${Math.round(p.time)} ms](${href})</sub>`,
+        "",
+      );
+    }
+  }
+  if (skipped.length) {
+    lines.push(
+      `No preview for ${skipped.length} changed checkpoint${skipped.length === 1 ? "" : "s"}:`,
+      "",
+    );
+    for (const s of skipped.slice(0, SKIPPED_ROWS))
+      lines.push(
+        `- \`${mdEscape(s.scenario)}\` › ${mdEscape(s.checkpoint)}: ${SKIP_REASON[s.reason]}`,
+      );
+    if (skipped.length > SKIPPED_ROWS) lines.push(`- …and ${skipped.length - SKIPPED_ROWS} more`);
+    lines.push("");
+  }
+  return `${lines.join("\n")}`;
+}
+
+/**
+ * One line for `$GITHUB_STEP_SUMMARY`, which cannot show the previews themselves: where they
+ * are (`path`, the summary file inside the report directory) and in which artifact.
+ */
+export function previewsNote(
+  count: number,
+  options: { path: string; artifactName?: string },
+): string {
+  if (!count) return "";
+  return `Animated previews of ${count} changed checkpoint${count === 1 ? "" : "s"}, baseline and current side by side: \`${mdEscape(options.path)}\`${options.artifactName ? ` in the \`${mdEscape(options.artifactName)}\` artifact` : ""}.\n`;
 }

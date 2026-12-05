@@ -14,7 +14,8 @@
     "./easing": "./src/easing/index.ts",
     "./timeline": "./src/timeline.ts",
     "./values": "./src/values.ts",
-    "./markdown": "./src/markdown.ts"
+    "./markdown": "./src/markdown.ts",
+    "./report-link": "./src/report-link.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

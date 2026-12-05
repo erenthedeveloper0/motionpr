@@ -461,6 +461,20 @@ export const budgetsConfigSchema = z.object({
   failOn: z.enum(["critical", "warning", "info", "never"]).default("warning"),
 });
 
+/** `previews`: animated previews of changed checkpoints (baseline and current on one clock). */
+export const previewsConfigSchema = z.object({
+  /** Write previews when a comparison report is written (`run`, `compare`, `report`). */
+  enabled: z.boolean().default(true),
+  /** Most previews per report, most severe checkpoints first. */
+  max: z.number().int().min(0).max(100).default(10),
+  /** Largest width and height of each side, in px (frames are scaled down, never up). */
+  size: z.number().int().min(64).max(1280).default(400),
+  /** Show the part of the page where elements move (with a margin), not the whole viewport. */
+  crop: z.boolean().default(true),
+});
+export type PreviewsConfig = z.input<typeof previewsConfigSchema>;
+export type ResolvedPreviews = z.output<typeof previewsConfigSchema>;
+
 export const configSchema = z.object({
   project: z
     .object({
@@ -633,6 +647,11 @@ export const configSchema = z.object({
    * docs/configuration/budgets.md.
    */
   budgets: budgetsConfigSchema.prefault({}),
+  /**
+   * Animated previews of changed checkpoints, written next to each comparison report with a
+   * `summary.md` that shows them. Not part of the config hash.
+   */
+  previews: previewsConfigSchema.prefault({}),
   /** Named overrides merged on top of the base config (select with `--env` or MOTIONPR_ENV). */
   environments: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });

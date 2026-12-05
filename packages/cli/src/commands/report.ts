@@ -71,12 +71,13 @@ export async function reportCommand(options: ReportCommandOptions): Promise<numb
       : null;
     const matches = comparison && comparison.candidate.id === candidate.id && baselineAt;
     const baseline = matches ? await readCaptureBundle(baselineAt.dir) : null;
-    await writeReport({
+    const generated = await writeReport({
       outputDir: reportDir(paths, browser),
       candidate: { dir: latest, bundle: candidate },
       baseline: baseline && baselineAt ? { dir: baselineAt.dir, bundle: baseline } : null,
       comparison: matches && comparison ? { dir: cmpDir, result: comparison } : null,
       budgets: checkBudgets(candidate, config.budgets),
+      previews: config.previews,
     });
     await writeBrowserReportSummary(reportDir(paths, browser), {
       key: browser,
@@ -94,6 +95,10 @@ export async function reportCommand(options: ReportCommandOptions): Promise<numb
     t.success(
       `${label} report generated from capture ${candidate.id}${matches ? " and its comparison" : ""}`,
     );
+    if (generated.previews.length && generated.summaryPath)
+      t.write(
+        `  ${t.c.bold("Previews")}  ${generated.previews.length} animated ${t.c.dim("·")} ${t.tech(generated.summaryPath)}`,
+      );
   }
 
   // Without --browser, open the index of every engine's report when there is more than one.

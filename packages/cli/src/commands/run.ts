@@ -1,5 +1,5 @@
 import { appendFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
   BROWSER_LABELS,
   MotionprError,
@@ -7,6 +7,7 @@ import {
   generateCaptureId,
   isMotionprError,
   parseShard,
+  previewsNote,
   readCaptureBundle,
   resolveBaselineDir,
   webServers,
@@ -14,6 +15,7 @@ import {
   type BudgetResult,
   type CaptureBundle,
   type ComparisonResult,
+  type ReportPreview,
 } from "@motionpr/core";
 import { runCapture, startWebServers } from "@motionpr/capture";
 import { budgetExitCode, checkBudgets, exitCodeFor } from "@motionpr/comparison";
@@ -96,6 +98,10 @@ export interface BrowserRunOutcome {
   exitCode: number;
   capture: { id: string; dir: string; version: string } | null;
   report: string | null;
+  /** `summary.md` next to the report: the summary and the animated previews. */
+  summaryFile: string | null;
+  /** Animated previews of the changed checkpoints (`file` is an absolute path). */
+  previews: ReportPreview[];
   result: ComparisonResult | null;
   /** The current capture checked against the motion budgets; null when none is configured. */
   budgets: BudgetResult | null;
@@ -169,6 +175,7 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
   // 6: no baseline for this engine → capture-only report.
   if (!baselineAt) {
     const out = reportDir(paths, browserName);
+    const note = `No approved ${label} baseline was found, so no comparison ran. Commit \`${relativeTo(loaded.rootDir, own.baseline)}\` to enable comparisons.`;
     const report = await writeReport({
       outputDir: out,
       candidate: { dir, bundle },
@@ -176,6 +183,7 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
         `No approved ${label} baseline yet: this report inspects the current ${label} capture only.`,
       ],
       budgets,
+      summary: captureMarkdown(bundle, note) + budgetSection,
     });
     await writeBrowserReportSummary(out, summaryOf(browserName, bundle, null));
     if (!options.json) {
@@ -188,13 +196,7 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
       );
       t.write(`  ${t.c.bold("Report")}  ${t.tech(report.indexPath)}`);
     }
-    const summary =
-      heading +
-      captureMarkdown(
-        bundle,
-        `No approved ${label} baseline was found, so no comparison ran. Commit \`${relativeTo(loaded.rootDir, own.baseline)}\` to enable comparisons.`,
-      ) +
-      budgetSection;
+    const summary = heading + captureMarkdown(bundle, note) + budgetSection;
     const failedScenarios = bundle.scenarios.some((s) => s.status === "failed");
     const ciFailure = t.ci && !options.allowMissingBaseline;
     const outcome: BrowserRunOutcome = {
@@ -203,6 +205,8 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
       exitCode: combineExitCodes([ciFailure || failedScenarios ? 2 : 0, budgetExitCode(budgets)]),
       capture,
       report: report.indexPath,
+      summaryFile: report.summaryPath,
+      previews: [],
       result: null,
       budgets,
       error: null,
@@ -224,6 +228,7 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
     outputDir: outDir,
   });
   const out = reportDir(paths, browserName);
+  const againstLine = base ? { against: { ref: base.ref, commit: base.commit } } : {};
   const report = await writeReport({
     outputDir: out,
     candidate: { dir, bundle },
@@ -237,23 +242,36 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
         }
       : {}),
     budgets,
+    previews: config.previews,
+    summary: comparisonMarkdown(result, againstLine) + budgetSection,
   });
+  const previews = report.previews.map((p) => ({ ...p, file: join(out, p.file) }));
   await writeBrowserReportSummary(out, summaryOf(browserName, bundle, result));
   if (!options.json) {
     t.write();
-    printComparison(t, result, { reportPath: report.indexPath });
+    printComparison(t, result, {
+      reportPath: report.indexPath,
+      ...(report.summaryPath
+        ? { previews: { count: report.previews.length, summaryPath: report.summaryPath } }
+        : {}),
+    });
     if (budgets) printBudgets(t, budgets);
     if (baselineAt.legacy)
       t.hint(
         `The ${label} baseline is in the 0.1 layout (${relativeTo(loaded.rootDir, baselineAt.dir)}). \`npx motionpr baseline migrate\` moves it to ${relativeTo(loaded.rootDir, own.baseline)}.`,
       );
   }
+  // The step summary cannot show images: it says where the previews are.
+  const note = report.summaryPath
+    ? previewsNote(previews.length, {
+        path: relative(paths.report, report.summaryPath).split("\\").join("/"),
+        artifactName: "motionpr-report",
+      })
+    : "";
   const summary =
     heading +
-    comparisonMarkdown(result, {
-      artifactName: "motionpr-report",
-      ...(base ? { against: { ref: base.ref, commit: base.commit } } : {}),
-    }) +
+    comparisonMarkdown(result, { artifactName: "motionpr-report", ...againstLine }) +
+    (note ? `\n${note}` : "") +
     budgetSection;
   const outcome: BrowserRunOutcome = {
     browser: browserName,
@@ -261,6 +279,8 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
     exitCode: combineExitCodes([exitCodeFor(result), budgetExitCode(budgets)]),
     capture,
     report: report.indexPath,
+    summaryFile: report.summaryPath,
+    previews,
     result,
     budgets,
     error: null,
@@ -279,6 +299,8 @@ function errorOutcome(
     exitCode: 2,
     capture: null,
     report: null,
+    summaryFile: null,
+    previews: [],
     result: null,
     budgets: null,
     error: {
@@ -519,6 +541,8 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
               browser: o.browser,
               capture: { id: o.capture!.id, dir: o.capture!.dir },
               report: o.report,
+              summaryFile: o.summaryFile,
+              previews: o.previews,
               ...against,
               ...(o.budgets ? { budgets: o.budgets } : {}),
             }
@@ -527,6 +551,7 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
               browser: o.browser,
               capture: { id: o.capture!.id, dir: o.capture!.dir },
               report: o.report,
+              summaryFile: o.summaryFile,
               ...(o.budgets ? { budgets: o.budgets } : {}),
             },
       );
@@ -542,6 +567,8 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
           exitCode: o.exitCode,
           capture: o.capture,
           report: o.report,
+          summaryFile: o.summaryFile,
+          previews: o.previews,
           summary: o.result?.summary ?? null,
           differences: o.result?.differences ?? [],
           ...(o.budgets ? { budgets: o.budgets } : {}),

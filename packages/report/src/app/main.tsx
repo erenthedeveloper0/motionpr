@@ -28,7 +28,7 @@ loadData().then(
     document.title = `${data.project} · MotionPR report`;
     root.render(
       <StrictMode>
-        <ReportViewer data={data} />
+        <ReportViewer data={data} syncHash />
       </StrictMode>,
     );
   },

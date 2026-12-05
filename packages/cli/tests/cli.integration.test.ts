@@ -4,12 +4,13 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_ENGINE_RUN, TEST_BROWSER } from "../../capture/tests/helpers/browser.ts";
+import { readApng } from "../../report/tests/apng-reader.ts";
 
 const BIN = fileURLToPath(new URL("../dist/bin.js", import.meta.url));
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -945,6 +946,83 @@ describe(`motion budgets (${TEST_BROWSER})`, () => {
       await rm(project, { recursive: true, force: true });
     }
   }, 180_000);
+});
+
+describe(`animated previews and report links (${TEST_BROWSER})`, () => {
+  interface Preview {
+    file: string;
+    scenario: string;
+    checkpoint: string;
+    time: number;
+    width: number;
+    height: number;
+    frames: number;
+  }
+
+  it("writes a preview of each changed checkpoint next to the report, with summary.md", async () => {
+    // The real path: the CLI prints paths under the resolved temporary directory.
+    const project = await realpath(await pageProject("motionpr-previews-"));
+    const report = join(project, ".motionpr/report", TEST_BROWSER);
+    const stepSummary = join(project, "step-summary.md");
+    try {
+      // Without a baseline: summary.md holds the capture summary, and there is nothing to preview.
+      const first = await cli(["run"], project);
+      expect(first.code, first.stderr).toBe(0);
+      expect(await readFile(join(report, "summary.md"), "utf8")).toContain("capture only");
+      expect(existsSync(join(report, "previews"))).toBe(false);
+      expect((await cli(["baseline", "accept", "--yes"], project)).code).toBe(0);
+
+      await writeFile(join(project, "index.html"), PAGE(650));
+      const run = await cli(["run", "--json"], project, { GITHUB_STEP_SUMMARY: stepSummary });
+      expect(run.code, run.stderr).toBe(1);
+      const result = JSON.parse(run.stdout) as { summaryFile: string; previews: Preview[] };
+      expect(result.summaryFile).toBe(join(report, "summary.md"));
+      expect(result.previews).toEqual([
+        expect.objectContaining({
+          file: join(report, "previews/01-panel-default-open.png"),
+          scenario: "panel@default",
+          checkpoint: "open",
+        }),
+      ]);
+      const preview = result.previews[0]!;
+      // An animated PNG: both sides side by side, more than a start and an end.
+      const apng = readApng(await readFile(preview.file));
+      expect([apng.width, apng.height]).toEqual([preview.width, preview.height]);
+      expect(apng.frames.length).toBe(preview.frames);
+      expect(apng.frames.length).toBeGreaterThan(5);
+      expect(apng.plays).toBe(0);
+
+      const summary = await readFile(result.summaryFile, "utf8");
+      expect(summary).toContain("motion regression detected");
+      expect(summary).toContain("### Animated previews");
+      expect(summary).toContain(
+        `(previews/01-panel-default-open.png)](index.html#scenario=panel%40default&checkpoint=open&t=${Math.round(preview.time)})`,
+      );
+      expect(await readFile(stepSummary, "utf8")).toContain(
+        `Animated previews of 1 changed checkpoint, baseline and current side by side: \`${TEST_BROWSER}/summary.md\` in the \`motionpr-report\` artifact.`,
+      );
+
+      const compared = await cli(["compare"], project);
+      expect(compared.code).toBe(1);
+      expect(compared.stderr).toMatch(/Previews {2}1 animated · .*summary\.md/);
+
+      // previews.enabled: false removes them; summary.md stays.
+      const config = join(project, "motionpr.config.mjs");
+      await writeFile(
+        config,
+        (await readFile(config, "utf8")).replace(
+          "scenarios: [",
+          "previews: { enabled: false },\n  scenarios: [",
+        ),
+      );
+      const regenerated = await cli(["report", "--regenerate", "--no-open"], project);
+      expect(regenerated.code, regenerated.stderr).toBe(0);
+      expect(existsSync(join(report, "previews"))).toBe(false);
+      expect(await readFile(join(report, "summary.md"), "utf8")).not.toContain("Animated previews");
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 240_000);
 });
 
 describe(`sharded and parallel captures (${TEST_BROWSER})`, () => {

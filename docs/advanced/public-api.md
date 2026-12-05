@@ -135,9 +135,19 @@ await writeReport({
 ```
 
 `generateReport` (`GenerateReportOptions`) is the same with an explicit `template` string. Both
-return a `GeneratedReport` (`{ indexPath, assets, bytes }`). Pass `budgets` (a `BudgetResult`) to
-show budget findings in the report; it becomes `ReportData.budgets` (unreleased, after
-`0.6.0-alpha`).
+return a `GeneratedReport` (`{ indexPath, assets, bytes, previews, skippedPreviews, summaryPath }`).
+Pass `budgets` (a `BudgetResult`) to show budget findings in the report; it becomes
+`ReportData.budgets` (unreleased, after `0.6.0-alpha`).
+
+Unreleased, after `0.6.0-alpha`: `previews` (`writeReport`: `loaded.config.previews`;
+`generateReport`: `{ max, size, crop }`) writes an animated preview
+of each changed checkpoint to `previews/`, returned as `previews` (`ReportPreview[]`: `file`
+relative to the output directory, `scenario`, `checkpoint`, `severity`, `time`, `width`,
+`height`, `frames`, `bytes`) and `skippedPreviews` (`SkippedPreview[]`, with a
+`PreviewSkipReason`: `no-frames`, `jpeg-frames` or `limit`). `summary` is the Markdown written to
+`summary.md` before the previews (`summaryPath`); `writeReport` writes the comparison's (or the
+capture's) summary and the budget findings when it is left out, `generateReport` writes no
+`summary.md` then.
 
 ### `startWebServers(servers, options)`
 
@@ -259,7 +269,7 @@ Window-relative interval of an `AnimationRecord` (`start`, `windowStart`, `windo
 Configuration: `MotionprConfig` (input), `ResolvedConfig` (with defaults), `ConfigContext`,
 `ConfigFactory`, `ScenarioConfig`, `Step`, `StepType`, `WebServerConfig`, `ViewportConfig`,
 `ComparisonConfig`, `SeverityRule`, `SeverityOverride`, `IgnoreRegion`, `BudgetsConfig`,
-`BudgetRule`, `BrowserName`, `BrowserPaths`, `BrowserCapabilities`.
+`BudgetRule`, `PreviewsConfig`, `BrowserName`, `BrowserPaths`, `BrowserCapabilities`.
 
 Capture data: `CaptureBundle`, `ScenarioResult`, `Checkpoint`, `AnimationRecord`, `FrameSample`,
 `FilmstripFrame`, `ElementIdentity`, `EasingDescriptor`, `Timing`, `PropertyTrack`, `Diagnostic`.
@@ -268,6 +278,8 @@ Comparison data: `ComparisonResult`, `ScenarioComparison`, `CheckpointComparison
 `AnimationComparison`, `Change`, `ChangeKind`, `Difference`, `Severity`, `Measurement`.
 
 Budgets: `BudgetResult`, `BudgetFinding`, `BudgetSeverity` (`critical`, `warning`, `info`).
+
+Animated previews: `ReportPreview`, `SkippedPreview`, `PreviewSkipReason`.
 
 Report: `ReportData`. Errors: `MotionprErrorCode`.
 
