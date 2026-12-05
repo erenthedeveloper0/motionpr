@@ -28,14 +28,17 @@ Servers and browsers are stopped on every path, including failures and Ctrl+C.
 Accepts every [`capture`](capture.md) filter (`--scenario`, `--viewport`, `--headed`,
 `--no-web-server`, …) plus:
 
-| Option                       | Description                                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `--browser <name>`           | `chromium`, `firefox`, `webkit` or `all`; repeatable                                                    |
-| `-t, --threshold <severity>` | Override `comparison.failOn`                                                                            |
-| `--open`                     | Open the report afterwards                                                                              |
-| `--allow-missing-baseline`   | In CI, exit `0` instead of `2` when no baseline exists                                                  |
-| `--against <ref>`            | Compare with a git branch, tag or commit instead of the committed baseline ([below](#against-a-branch)) |
-| `--no-summary`               | Do not write `$GITHUB_STEP_SUMMARY`                                                                     |
+| Option                       | Description                                                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `--browser <name>`           | `chromium`, `firefox`, `webkit` or `all`; repeatable                                                        |
+| `-t, --threshold <severity>` | Override `comparison.failOn`                                                                                |
+| `--open`                     | Open the report afterwards                                                                                  |
+| `--allow-missing-baseline`   | In CI, exit `0` instead of `2` when no baseline exists                                                      |
+| `--against <ref>`            | Compare with a git branch, tag or commit instead of the committed baseline ([below](#against-a-branch))     |
+| `--no-summary`               | Do not write `$GITHUB_STEP_SUMMARY`                                                                         |
+| `--shard <i/n>`              | Capture and compare part `i` of `n` of the scenario runs ([below](#shards-workers-and-engines-in-parallel)) |
+| `--workers <n>`              | Scenario runs captured at the same time (default: `capture.concurrency`)                                    |
+| `--parallel`                 | With several engines, run all of them at the same time                                                      |
 
 ## Without a baseline
 
@@ -93,6 +96,21 @@ the comparison (or `{ "status": "no-baseline" }`) with a `browser` field, and `b
 budgets are configured (per engine in `browsers`). See
 [Cross-browser testing](../browsers/cross-browser-testing.md).
 
+## Shards, workers and engines in parallel
+
+Unreleased, after `0.6.0-alpha`. `--shard`, `--workers` and `--parallel` work as in
+[`capture`](capture.md#shards-workers-and-engines-in-parallel). `run --shard 2/4` compares the
+shard with the part of the baseline it ran: the other shards' scenarios are left out with a
+`PARTIAL_CAPTURE` note, and a scenario removed from the config is only reported by a comparison
+of the whole run (a merged capture, or `run` without `--shard`). Each shard job then has its own
+exit code, report and step summary; to get one report, `capture --shard` in each job and
+[`merge`](merge.md) and `compare` in a last one. With `--against`, the base commit is sharded the
+same way.
+
+`run --browser all --parallel` captures, compares and reports every engine at the same time
+against one web server (and, with `--against`, captures the base the same way). The output of each
+engine is printed whole, in engine order, and the step summary has the engines in that order.
+
 ## Examples
 
 ```bash
@@ -103,6 +121,8 @@ npx motionpr run -t never --json         # never fail; machine-readable result
 npx motionpr run --browser firefox       # Firefox, against the Firefox baseline
 npx motionpr run --ci --browser all      # every engine, each against its own baseline
 npx motionpr run --against main          # against main, built and captured in this run
+npx motionpr run --ci --shard 2/4         # one CI job's part of the scenarios
+npx motionpr run --browser all --parallel # every engine at the same time
 ```
 
 The output of a passing and a failing run is shown in

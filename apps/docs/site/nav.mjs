@@ -67,6 +67,7 @@ export const NAV = [
       ["cli/init.md", "init"],
       ["cli/install.md", "install"],
       ["cli/capture.md", "capture"],
+      ["cli/merge.md", "merge"],
       ["cli/compare.md", "compare"],
       ["cli/run.md", "run"],
       ["cli/baseline.md", "baseline"],

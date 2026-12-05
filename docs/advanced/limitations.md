@@ -105,6 +105,17 @@ a hidden one.
   `tolerance.durationMs`, or the ceiling, a frame or two away from what you measure.
 - `motionpr compare` does not check budgets; `capture`, `run` and `report --regenerate` do.
 
+## Sharded and parallel runs
+
+- `--shard` (unreleased, after `0.6.0-alpha`) splits the scenario runs in config order, not by
+  how long they take: the shard with the slow scenarios takes the longest.
+- A shard, like a `--scenario` capture, is compared with its part of the baseline: a scenario
+  removed from the config is only reported by a comparison of the whole run (`merge`, then
+  `compare`), not by `run --shard`.
+- `--workers` above `1` and `--parallel` share one machine: replay is unaffected, but start times
+  and latency are observed live and get noisier on a loaded machine. Capture baselines serially
+  on slow runners.
+
 ## Format and API
 
 - The capture format may still change between minor versions; older captures are migrated when

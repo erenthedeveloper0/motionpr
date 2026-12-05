@@ -41,6 +41,24 @@ npx motionpr baseline accept --browser all --yes     # the latest capture of eve
 npx motionpr baseline accept --from ./artifact/capture   # its engine decides the target
 ```
 
+### Approving some scenarios
+
+A capture of some scenarios (made with `--scenario`, `--viewport` or `--shard`) updates the
+scenarios it covers and keeps the others (unreleased, after `0.6.0-alpha`; before, it replaced
+the baseline and dropped every scenario it had not captured). `accept` lists what it replaces,
+adds, removes (a covered scenario the capture no longer has) and keeps, and `--json` adds
+`partial: { replaced, added, removed, kept }`:
+
+```bash
+npx motionpr run -s menu        # the menu changed on purpose
+npx motionpr baseline accept    # updates menu@*, keeps every other scenario
+```
+
+The capture and the baseline must come from the same config, MotionPR version, engine build and
+platform; otherwise `accept` refuses with `CAPTURE_PARTIAL` (capture every scenario, or merge the
+shards with [`motionpr merge`](merge.md), and approve that). Without a baseline yet, a partial
+capture becomes the baseline as it is, with a warning that it covers part of the scenarios.
+
 A baseline in the 0.1 layout (`baseline/capture.json`) is moved into `baseline/<browser>/` the
 first time `accept` runs; commit the move.
 

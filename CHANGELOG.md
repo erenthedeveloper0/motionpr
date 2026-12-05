@@ -48,6 +48,24 @@ prerelease may change the capture format or the API, and every such change is li
   `GenerateReportOptions` and `ReportData`.
 - Optional `selection` in captures made with `--scenario` or `--viewport` (the filters as given).
   Capture schema unchanged at 2; older captures read as complete.
+- **Sharded runs: `--shard <index>/<total>` and `motionpr merge`** (roadmap: parallel and sharded
+  runs). `capture` and `run` capture one part of the scenario runs (contiguous blocks in config
+  order, the first shards taking one more when they do not divide evenly); the capture records
+  the runs it made as `selection.shard` (`{ index, total, keys }`), and `run --shard` compares it
+  with that part of the baseline. `motionpr merge <captures...>` checks that captures are the
+  shards of one run (same commit, config, MotionPR version, engine, browser build, platform,
+  settings and filters; none missing or given twice) and writes the capture a serial run would
+  have made, as the engine's latest capture or to `-o <dir>`. The CI guide has a matrix recipe.
+- **`--workers <n>`** on `capture` and `run`: scenario runs captured at the same time (1–16),
+  overriding `capture.concurrency` for one run without changing the config hash.
+- **`--parallel`** on `capture` and `run`: with several engines, capture with all of them at the
+  same time against one web server; each engine's output is held and printed whole, in engine
+  order, and the exit codes combine as in a serial run.
+- `baseline accept` of a capture made with `--scenario`, `--viewport` or `--shard` updates the
+  scenarios it selected and keeps the others (`Updates`, then replaced, added, removed and kept
+  in the output; `partial` in `--json`).
+- Error codes `MERGE_FAILED` and `CAPTURE_PARTIAL`; `shard` and `workers` options in
+  `CaptureProjectOptions` (`captureProject()`) and `CaptureOptions` (`runCapture()`).
 
 ### Fixed
 
@@ -57,6 +75,13 @@ prerelease may change the capture format or the API, and every such change is li
   filtered capture now records its filters, and is compared with the baseline scenarios they
   select (info diagnostic `PARTIAL_CAPTURE` with the number left out); a selected scenario that
   was not captured is still removed.
+- **`baseline accept` of a filtered capture dropped every other scenario from the baseline.**
+  Accepting the capture of `capture -s menu` replaced the whole baseline with it, so the next
+  complete run reported every other scenario as added. The capture's scenarios now replace their
+  own and the others are kept; captures that cannot be combined are refused (`CAPTURE_PARTIAL`).
+- **Progress with `capture.concurrency` above 1 mixed scenario runs up**: counts of checkpoints
+  and animations were shared between runs captured at the same time, and each run's line could
+  carry another's numbers. Each run now keeps its own.
 
 ## [0.6.0-alpha] — 2026-12-04
 

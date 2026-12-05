@@ -15,7 +15,7 @@ and screenshots, `assets/<sha256 prefix>.png`). The JSON is validated with the s
 CaptureBundle
 ├─ environment                browser { name, version, headless, channel, userAgent }, platform,
 │                              arch, osRelease, node, playwright, ci, capabilities
-├─ settings, configHash, selection?  (the --scenario / --viewport filters of a partial capture)
+├─ settings, configHash, selection?  (the --scenario / --viewport / --shard of a partial capture)
 ├─ assets: { "<id>.png": { file: "assets/<id>.png", width, height, bytes } }
 └─ scenarios[]: ScenarioResult
    ├─ adapters[]: AdapterStatus        (id, protocol, engineVersion, supportedRange, versionStatus, status, capabilities, diagnostics)
@@ -101,7 +101,11 @@ The unreleased version after `0.6.0-alpha` adds optional `selection` to captures
 `--scenario` or `--viewport`: the filters as given (`{ scenarios?: string[], viewports?: string[] }`).
 A comparison with such a candidate leaves the baseline scenarios outside the selection out
 (diagnostic `PARTIAL_CAPTURE`) instead of reporting them as removed. A capture without it covers
-every scenario, as every older capture is read; `0.6.0-alpha` ignores it.
+every scenario, as every older capture is read; `0.6.0-alpha` ignores it. A capture made with
+`--shard i/n` also has `selection.shard`: `{ index, total, keys }`, where `keys` are the scenario
+runs (`<scenario>@<viewport>`) the shard captured; it covers exactly those.
+[`motionpr merge`](../cli/merge.md) turns the shards of a run back into one capture, without
+`shard`. The capture schema stays at version 2.
 
 ## Untrusted input
 

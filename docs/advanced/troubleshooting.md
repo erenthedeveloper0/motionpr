@@ -144,6 +144,25 @@ are compared exactly.
 Validation errors show the file and the exact path, for example `scenarios[0].steps[2].selector`.
 TypeScript configs get completion and type errors in your editor through `defineConfig`.
 
+## `motionpr merge`: "… are not shards of one run" (`MERGE_FAILED`)
+
+`merge` (unreleased, after `0.6.0-alpha`) puts together the captures of one run split with
+`--shard`, and the message names what differs between them. Shards captured on different
+commits, with a different config, MotionPR version, engine, browser build or platform, or with
+different `--scenario` / `--viewport` filters cannot be merged: capture every shard again from
+the same commit on the same runner image. `Missing shard 2/4` means a shard job failed before its
+capture was uploaded, or its artifact was not downloaded; `is not a shard` means a capture made
+without `--shard` was given. See [`motionpr merge`](../cli/merge.md).
+
+## `baseline accept`: "covers part of the scenarios … and cannot be combined" (`CAPTURE_PARTIAL`)
+
+A capture made with `--scenario`, `--viewport` or `--shard` replaces only the baseline scenarios it
+selected; the others stay as approved (unreleased, after `0.6.0-alpha`). That is only done when
+both captures come from the same config, MotionPR version, engine, browser build and platform, or
+the baseline would hold scenarios that cannot be compared with one another. Capture every
+scenario (or merge the shards of a run) and accept that capture. A `capture.concurrency` that
+depends on the environment (`ci ? 2 : 1`) changes the config hash; pass `--workers` instead.
+
 ## The report shows "Report unavailable"
 
 The HTML file has no data embedded (for example the bare template was copied). Regenerate:
@@ -157,7 +176,7 @@ npx motionpr report --regenerate
 | Code      | Meaning                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------- |
 | 0         | Success; comparison within thresholds                                                          |
-| 1         | A configured regression threshold was exceeded (`comparison.failOn`)                           |
+| 1         | A configured regression threshold was exceeded (`comparison.failOn` or `budgets.failOn`)       |
 | 2         | Configuration, execution or comparison error (including failed captures in `motionpr capture`) |
 | 130 / 143 | Interrupted (Ctrl+C / SIGTERM); servers and the browser are shut down first                    |
 

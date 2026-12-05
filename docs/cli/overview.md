@@ -14,6 +14,7 @@ npx motionpr <command> [options]
 | [`init`](init.md)         | Create `motionpr.config.ts` with a guided setup                                                              |
 | [`install`](install.md)   | Download Chromium, Firefox or WebKit for MotionPR                                                            |
 | [`capture`](capture.md)   | Capture the configured scenarios                                                                             |
+| [`merge`](merge.md)       | Put the shard captures of a `--shard` run back together                                                      |
 | [`compare`](compare.md)   | Compare two captures and generate the report                                                                 |
 | [`run`](run.md)           | Capture, compare with the baseline, report: the everyday command                                             |
 | [`baseline`](baseline.md) | Approve a capture as its engine's baseline (`accept`), show them (`status`), move a 0.1 baseline (`migrate`) |
@@ -71,7 +72,9 @@ With `--json`, a command prints exactly one JSON document to stdout:
 | `run` without baseline         | `{ status: "no-baseline", browser, capture, report }`                                                                                                                   |
 | `run` with several engines     | `{ kind: "motionpr-run", exitCode, reportIndex, browsers: [{ browser, status, exitCode, capture, report, summary, differences, error }] }`                              |
 | `compare` with several engines | `{ kind: "motionpr-comparisons", comparisons: [ComparisonResult + report] }`                                                                                            |
-| `capture`                      | `{ id, dir, browser, scenarios: [{ key, status, checkpoints, error }] }`; several engines: `{ captures: [ … ] }`                                                        |
+| `capture`                      | `{ id, dir, browser, scenarios: [{ key, status, checkpoints, error }], selection? }`; several engines: `{ captures: [ … ] }`                                            |
+| `merge`                        | `{ id, dir, browser, shards: [{ id, dir }], scenarios: [ … ] }`                                                                                                         |
+| `baseline accept`              | `{ baseline, browser, accepted, replaced, partial? }`; several engines: `{ baselines: [ … ] }`                                                                          |
 | `baseline status`              | `{ baseline, baselines: { chromium, firefox, webkit } }`                                                                                                                |
 | `doctor`                       | `{ ok, checks: [{ name, status, detail, fix }] }`                                                                                                                       |
 | `adapter check`                | `{ page, url, browser, browserVersion, adapter, checks, passed, counts }`; several engines: `{ passed, reports: [ … ] }`                                                |

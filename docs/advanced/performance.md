@@ -12,12 +12,15 @@ runs its steps in real time, waits for motion to settle, and replays each window
 and render frames. In the demo app, a scenario takes 0.7–3.6 s (11 scenarios in about 24 s per
 variant on an M-series MacBook). Comparison and report generation take milliseconds to seconds.
 
-| To capture faster                                      | Trade-off                                               |
-| ------------------------------------------------------ | ------------------------------------------------------- |
-| `capture.concurrency: 2` or more                       | Noisier frame-quantized start times on a loaded machine |
-| `frames: false` on checkpoints that need no filmstrip  | No frames in the report for them                        |
-| Fewer, more focused scenarios (`--scenario`)           | Less coverage per run                                   |
-| `capture.waitForNetworkIdle: false` for apps that poll | No network-idle wait after navigation                   |
+| To capture faster                                              | Trade-off                                               |
+| -------------------------------------------------------------- | ------------------------------------------------------- |
+| `capture.concurrency: 2` or more                               | Noisier frame-quantized start times on a loaded machine |
+| `--workers <n>` for one run (unreleased)                       | The same, without changing the config                   |
+| `--parallel` with several engines (unreleased)                 | The engines share the machine; start times get noisier  |
+| `--shard i/n` over CI jobs, then `motionpr merge` (unreleased) | A runner per shard, each installing its browser         |
+| `frames: false` on checkpoints that need no filmstrip          | No frames in the report for them                        |
+| Fewer, more focused scenarios (`--scenario`)                   | Less coverage per run                                   |
+| `capture.waitForNetworkIdle: false` for apps that poll         | No network-idle wait after navigation                   |
 
 The agent polls the document for animations once per frame, and every shadow root it knows
 (since `0.5.0-alpha`): 1,000 shadow roots took 0.3 ms per frame in Firefox, 0.6 ms

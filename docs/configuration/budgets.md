@@ -146,8 +146,9 @@ In the report, the top bar says whether the capture is within budget and how man
 are; a checkpoint's inspector lists its findings, with links to the animation concerned and to
 the moment a ceiling was crossed, and a track's inspector lists the findings about it.
 
-Budgets are not part of the config hash, so changing them never makes a baseline incomparable
-(`CONFIG_DIFFERS`).
+Budgets are not part of the config hash: changing them adds no `CONFIG_DIFFERS` note to the next
+comparison, and leaves captures that [`motionpr merge`](../cli/merge.md) or `baseline accept`
+combine compatible.
 
 ## In CI
 

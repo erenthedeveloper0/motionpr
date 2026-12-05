@@ -7,6 +7,12 @@ issue to argue for something.
 
 ## Done
 
+- **Parallel and sharded runs** (unreleased, after `0.6.0-alpha`). `--shard 2/4` captures one part
+  of the scenario runs, and `motionpr merge` puts the shards of a CI matrix back into the capture a
+  serial run would have made; `--workers` spreads scenarios over contexts within an engine, and
+  `--parallel` runs the engines of a multi-engine run at the same time against one web server.
+  See [`motionpr merge`](docs/cli/merge.md) and
+  [Sharding a large suite](docs/ci/github-actions.md#sharding-a-large-suite).
 - **Motion budgets** (unreleased, after `0.6.0-alpha`). Rules in `budgets` that every capture is
   checked against without a baseline: a ceiling on how long an interaction's motion runs and on
   how many elements move at once, the durations and easing tokens a design system allows
@@ -92,9 +98,6 @@ verified in Chromium, Firefox and WebKit.
    find (test ids, roles, labels) and `waitForAnimations` and `capture` steps where the motion
    settles. Storybook stories, with their `play` functions, become scenarios without a config
    written by hand.
-6. **Parallel and sharded runs.** The engines of a `--browser all` run in parallel against one web
-   server, scenarios spread over workers within an engine, and `--shard 2/4` with a merge step for
-   CI matrices, with the same results as a serial run.
 
 ### `0.10.0-alpha`
 
