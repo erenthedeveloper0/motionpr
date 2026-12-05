@@ -40,15 +40,15 @@ export default defineConfig({
 
 ## Top level
 
-| Option         | Type                              | Default               | Description                                                                                        |
-| -------------- | --------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `baseURL`      | `string`                          | —                     | Base for scenario paths (http/https). Falls back to the first `webServer.url`                      |
-| `scenarios`    | `Scenario[]`                      | required              | At least one; see [Scenarios](scenarios.md)                                                        |
-| `project.name` | `string`                          | `package.json` name   | Shown in reports                                                                                   |
-| `webServer`    | `WebServer \| WebServer[]`        | —                     | Servers to start before capturing                                                                  |
-| `adapters`     | `{ name, script?, required? }[]`  | `[]`                  | Engine adapters expected in the page                                                               |
-| `against`      | `{ install? }`                    | `{ install: "auto" }` | How `run --against` installs the base commit ([Web server](web-server.md#the-base-commit-against)) |
-| `environments` | `Record<string, Partial<Config>>` | —                     | Overrides selected with `--env` or `MOTIONPR_ENV`                                                  |
+| Option         | Type                              | Default               | Description                                                                                          |
+| -------------- | --------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `baseURL`      | `string`                          | —                     | Base for scenario paths (http/https). Falls back to the first `webServer.url`                        |
+| `scenarios`    | `Scenario[]`                      | required              | At least one; see [Scenarios](scenarios.md)                                                          |
+| `project.name` | `string`                          | `package.json` name   | Shown in reports                                                                                     |
+| `webServer`    | `WebServer \| WebServer[]`        | —                     | Servers to start before capturing                                                                    |
+| `adapters`     | `{ name, script?, required? }[]`  | `[]`                  | Engine adapters expected in the page                                                                 |
+| `against`      | `{ install? }`                    | `{ install: "auto" }` | How `run --against` installs the base commit ([Web server](web-server.md#the-base-commit---against)) |
+| `environments` | `Record<string, Partial<Config>>` | —                     | Overrides selected with `--env` or `MOTIONPR_ENV`                                                    |
 
 ## `output`
 

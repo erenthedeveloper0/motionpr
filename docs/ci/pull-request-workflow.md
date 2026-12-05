@@ -50,7 +50,7 @@ steps:
 
 `--against` checks the base commit out into a temporary git worktree, installs its dependencies
 there (`npm ci` here, detected from the lockfile; see
-[`against.install`](../configuration/web-server.md#the-base-commit-against)), starts the
+[`against.install`](../configuration/web-server.md#the-base-commit---against)), starts the
 configured `webServer` in it, captures it, then does the same for the checked-out pull request and
 compares the two. It uses the pull request's config for both sides, so the pull request that adds
 MotionPR can already compare, as long as the base branch builds and serves with that `webServer`.

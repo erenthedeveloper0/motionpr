@@ -86,7 +86,7 @@ that start with `-` are refused before git runs.
 The error shows the command, where it ran and its last output. `against.install: "auto"` runs the
 frozen install of the lockfile it finds; set `against.install` to the command your project uses,
 or to `false` when the web server needs no dependencies
-([Web server](../configuration/web-server.md#the-base-commit-against)). `GIT_FAILED` means git is
+([Web server](../configuration/web-server.md#the-base-commit---against)). `GIT_FAILED` means git is
 missing, the config is not in a git repository, or the config's directory does not exist at the
 base commit.
 

@@ -65,7 +65,7 @@ commit of the same repository, captured in the same run, instead of with the com
 1. The ref (a branch, tag, commit or expression such as `origin/main` or `HEAD~1`) is resolved to
    a commit.
 2. That commit is checked out into a temporary git worktree, outside the repository, and its
-   dependencies are installed there ([`against.install`](../configuration/web-server.md#the-base-commit-against)).
+   dependencies are installed there ([`against.install`](../configuration/web-server.md#the-base-commit---against)).
 3. The configured web servers build and serve it from there, and every selected engine captures
    it. The servers are stopped and the worktree is removed.
 4. The servers start again in the current checkout, which is captured with the same engines, and
