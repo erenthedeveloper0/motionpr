@@ -107,9 +107,12 @@ for (const browser of demoBrowsers()) {
       const services = result().differences.filter(
         (d) => d.scenarioKey === "anime-services@default",
       );
-      expect(services.filter((d) => d.animationKey).every((d) => d.source === "animejs")).toBe(
-        true,
-      );
+      // Lists any other record, so a failure says which one it was.
+      expect(
+        services
+          .filter((d) => d.animationKey && d.source !== "animejs")
+          .map((d) => `${d.source}: ${d.title}`),
+      ).toEqual([]);
     });
 
     test("anime.js: timeline sequence change (label moved, children start later, bar longer)", () => {

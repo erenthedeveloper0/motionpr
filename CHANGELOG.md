@@ -18,9 +18,11 @@ where `transform` would do (roadmap: motion budgets). `--shard` splits a run ove
 and engines at the same time (roadmap: parallel and sharded runs). Each comparison report comes with
 an animated PNG of every changed checkpoint, baseline and current side by side on one clock, in a
 `summary.md` whose links open the report at the moment the two sides differ most (roadmap: animated
-previews for pull requests). Three fixes: a run filtered with `--scenario` or `--viewport` no longer
+previews for pull requests). Four fixes: a run filtered with `--scenario` or `--viewport` no longer
 reports every scenario it left out as removed, `baseline accept` of such a capture keeps the rest of
-the baseline, and progress with `capture.concurrency` above 1 no longer mixes scenario runs up.
+the baseline, progress with `capture.concurrency` above 1 no longer mixes scenario runs up, and an
+animation still waiting for its first frame when a scenario's first step begins is no longer counted
+as caused by it.
 Capture schema, comparison schema and adapter protocol are unchanged, 0.6 captures and baselines
 read unchanged, and neither budgets nor previews are part of the config hash.
 
@@ -122,6 +124,13 @@ read unchanged, and neither budgets nor previews are part of the config hash.
 - **Progress with `capture.concurrency` above 1 mixed scenario runs up**: counts of checkpoints
   and animations were shared between runs captured at the same time, and each run's line could
   carry another's numbers. Each run now keeps its own.
+- **An animation already on the page could count as caused by the first step.** One still waiting
+  for its first frame when a scenario's first interaction began (a page that had not drawn yet,
+  e.g. a load-time spinner) got its start time after the interaction and stayed in the
+  checkpoint. An infinite one also became the window's origin and stretched the window to one
+  iteration, so the comparison showed it _Added_ or _Removed_ (critical) in one run and not the
+  next. Animations running or waiting to start when the first interaction begins now belong to the
+  state before it (info `PRE_TRIGGER_ANIMATIONS`); one the page plays again is still recorded.
 
 ### Upgrading
 

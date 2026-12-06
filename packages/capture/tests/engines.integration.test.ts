@@ -355,6 +355,53 @@ describe(`scroll track start (${TEST_BROWSER})`, () => {
   });
 });
 
+describe(`animations waiting for their first frame (${TEST_BROWSER})`, () => {
+  it("leaves out an animation that was waiting to start when the interaction began", async () => {
+    // Regression: on a busy CI runner the demo page had not drawn its first frame when the first
+    // step began, so its load-time infinite pulse had no start time yet. It resolved one after
+    // the interaction, was kept as caused by it, and became the checkpoint's origin with one
+    // 1.8 s iteration: "Removed: css-animation “pulse”" (critical) in one run and not the next.
+    // A CSS animation created in the same task as the trigger is always still waiting.
+    const { AGENT_SOURCE } = await import("../src/index.ts");
+    const context = await browser.newContext();
+    await context.addInitScript({ content: AGENT_SOURCE });
+    const page = await context.newPage();
+    await page.goto(`${server.url}/engines.html`);
+    const result = await page.evaluate(async () => {
+      const agent = window.__MOTIONPR_AGENT__!;
+      agent.openWindow();
+      const style = document.createElement("style");
+      style.textContent =
+        "@keyframes waiting-pulse { 50% { opacity: 0.3 } } #waiting { animation: waiting-pulse 1.8s infinite }";
+      document.head.append(style);
+      const waiting = Object.assign(document.createElement("div"), { id: "waiting" });
+      const caused = Object.assign(document.createElement("div"), { id: "caused" });
+      document.body.append(waiting, caused);
+      const pulse = waiting.getAnimations()[0]!;
+      const startAtTrigger = pulse.startTime;
+      agent.beginStep(0, "click");
+      await new Promise((r) => setTimeout(r, 50));
+      caused.animate([{ transform: "none" }, { transform: "translateX(40px)" }], 200);
+      await agent.waitForSettle(3000, 50);
+      const out = agent.collect();
+      return {
+        startAtTrigger,
+        startedAfter: typeof pulse.startTime === "number",
+        animations: out.animations.map((a) => `${a.type} ${a.element.key}`),
+        end: out.end,
+        diagnostics: out.diagnostics.map((d) => d.code),
+      };
+    });
+    expect(result.startAtTrigger).toBeNull();
+    expect(result.startedAfter).toBe(true);
+    expect(result.animations).toEqual(["web-animation id:caused"]);
+    expect(result.diagnostics).toContain("PRE_TRIGGER_ANIMATIONS");
+    // The window is the caused animation's 200 ms, not one iteration of the pulse.
+    expect(result.end).toBeLessThan(400);
+    await context.close();
+  });
+});
+
 describe(`same-engine determinism (${TEST_BROWSER})`, () => {
   // The scenario's motion is started by the click alone. (An app that cancels or reverses motion
   // on a wall-clock timer behaves differently under load; see the cancelled-animation tests and

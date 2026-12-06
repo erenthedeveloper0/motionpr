@@ -40,7 +40,10 @@ it (the last one before the motion, e.g. the click after a `scrollIntoView` and 
 11.2 ms), and that interaction is the checkpoint's `window.trigger`.
 
 - Animations that started **before** the interaction (a page-load spinner) belong to the previous
-  state. They are excluded, and the checkpoint gets a `PRE_TRIGGER_ANIMATIONS` note saying how
+  state, and so does one still waiting for its first frame when the interaction begins, whatever
+  start time the browser gives it afterwards (since `0.7.0-alpha`; before, on a page that had not
+  drawn its first frame yet, a load-time animation could be counted as caused by the first step).
+  They are excluded, and the checkpoint gets a `PRE_TRIGGER_ANIMATIONS` note saying how
   many. So is a GSAP or Anime.js timeline they played in, unless one of its animations remains in
   the checkpoint (since `0.6.0-alpha`; before, it stayed as a record without
   children).
