@@ -71,8 +71,11 @@ samples; one that animates a transform is reported without a distance.
 
 **`smooth-scroll`** looks at the scroll motion MotionPR records. Native scrolling is reported when
 the scroller has `scroll-behavior: smooth` and passed through several frames on its way;
-how a browser animates a mouse wheel is not the page's doing and is not reported. Lenis is
-reported when what it renders trails where it is heading.
+how a browser animates a mouse wheel is not the page's doing and is not reported. Where the
+browser does not animate native smooth scrolling at all
+([Chromium on Windows](../browsers/chromium.md#known-limitations) when the system's animation
+effects are off, as on GitHub's Windows runners), the page jumps under either setting and there is
+nothing to report. Lenis is reported when what it renders trails where it is heading.
 
 **`autoplay-loop`** applies to motion that began without the scenario's interaction: in a
 checkpoint at page load, or already running when the step came. A loop that a click starts is a

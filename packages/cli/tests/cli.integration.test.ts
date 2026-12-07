@@ -1016,13 +1016,36 @@ a{position:absolute;right:20px;top:60px}
       // Full motion: the slide, and the zoom's scale and fade. Reduced: the slide, the fade alone,
       // and the marquee at page load.
       expect(audit.checked).toMatchObject({ animations: 3, fullMotionAnimations: 3 });
+      // Stored with the (full-motion) capture.
+      const latest = join(project, ".motionpr/captures", TEST_BROWSER, "LATEST");
+      const id = (await readFile(latest, "utf8")).trim();
+      const stored = JSON.parse(
+        await readFile(
+          join(project, ".motionpr/captures", TEST_BROWSER, id, "capture.json"),
+          "utf8",
+        ),
+      ) as {
+        accessibility: Audit;
+        settings: { reducedMotion: string };
+        scenarios: { checkpoints: { label: string; scrollMotion: { id: string }[] }[] }[];
+      };
+      expect(found(stored.accessibility)).toEqual(found(audit));
+      expect(stored.settings.reducedMotion).toBe("no-preference");
+      // Whether this browser animates `scroll-behavior: smooth` here at all: Chromium on Windows
+      // follows the system's animation effects and jumps when they are off, as on GitHub's
+      // Windows runners (see containers.integration.test.ts). The full-motion capture shows it.
+      const smoothScrollAnimates = stored.scenarios[0]!.checkpoints.find(
+        (c) => c.label === "jump",
+      )!.scrollMotion.some((r) => r.id === "native:window:vertical");
+      if (process.platform !== "win32") expect(smoothScrollAnimates).toBe(true);
       // The marquee started before the clicks; the reduced-motion capture adds a checkpoint at
-      // page load to see it.
-      expect(found(audit)).toEqual([
-        "jump smooth-scroll window",
+      // page load to see it. Where the anchor jump glides with full motion, it still glides.
+      const expected = [
+        ...(smoothScrollAnimates ? ["jump smooth-scroll window"] : []),
         "open large-translation test-id:panel",
         "page load (reduced-motion audit) autoplay-loop test-id:marquee",
-      ]);
+      ];
+      expect(found(audit)).toEqual(expected);
       const slide = audit.findings.find((f) => f.rule === "large-translation")!;
       expect(slide).toMatchObject({ wcag: "2.3.3", distance: 200 });
       expect(slide.fullMotion?.status).toBe("unchanged");
@@ -1030,17 +1053,6 @@ a{position:absolute;right:20px;top:60px}
       expect(loop).toMatchObject({ wcag: "2.2.2", fullMotion: null });
       // The zoom honours reduced motion: it fades instead, and is not named.
       expect(audit.findings.some((f) => f.element === "test-id:zoom")).toBe(false);
-      // Stored with the capture.
-      const latest = join(project, ".motionpr/captures", TEST_BROWSER, "latest");
-      const id = (await readFile(latest, "utf8")).trim();
-      const stored = JSON.parse(
-        await readFile(
-          join(project, ".motionpr/captures", TEST_BROWSER, id, "capture.json"),
-          "utf8",
-        ),
-      ) as { accessibility: Audit; settings: { reducedMotion: string } };
-      expect(found(stored.accessibility)).toEqual(found(audit));
-      expect(stored.settings.reducedMotion).toBe("no-preference");
 
       // run: terminal, step summary and report; never fails the run by default.
       const run = await cli(["run"], project, { GITHUB_STEP_SUMMARY: summary });
@@ -1049,7 +1061,7 @@ a{position:absolute;right:20px;top:60px}
       expect(run.stderr).toContain("Reduced motion");
       expect(run.stderr).toContain("test-id:panel still moves 200px");
       const markdown = await readFile(summary, "utf8");
-      expect(markdown).toContain("### Reduced motion · 3 findings");
+      expect(markdown).toContain(`### Reduced motion · ${expected.length} findings`);
       expect(markdown).toContain("| `large-translation` | 2.3.3 |");
       const html = await readFile(
         join(project, ".motionpr/report", TEST_BROWSER, "index.html"),
