@@ -151,9 +151,8 @@ Older captures are migrated when they are read.
 
 ### Not built yet
 
-A Motion adapter · a motion accessibility audit · a scenario recorder · motion in canvas, WebGL and
-video. The [roadmap](ROADMAP.md) orders them, and [Limitations](docs/advanced/limitations.md) lists
-every known gap.
+A scenario recorder · motion in canvas, WebGL and video. The [roadmap](ROADMAP.md) orders them, and
+[Limitations](docs/advanced/limitations.md) lists every known gap.
 
 <img alt="" src=".github/images/divider.svg" width="100%" height="4">
 
