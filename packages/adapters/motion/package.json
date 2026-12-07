@@ -1,6 +1,6 @@
 {
   "name": "@motionpr/motion",
-  "version": "0.7.0-alpha",
+  "version": "0.8.0-alpha",
   "private": true,
   "description": "MotionPR Motion adapter (published as @erenthedeveloper0/motionpr/motion).",
   "type": "module",

@@ -5,6 +5,117 @@ workspace packages it bundles are versioned with it. Format:
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). MotionPR is an alpha: until `1.0`, any
 prerelease may change the capture format or the API, and every such change is listed here.
 
+## [0.8.0-alpha] — 2026-12-07
+
+The two roadmap features planned for 0.8.0-alpha. A Motion adapter (the library formerly Framer
+Motion) records `animate()`, `motion` components and layout animations with the springs they
+declare, and a comparison of two springs names what changed as a spring: it overshoots more,
+settles later or starts with another velocity, instead of an easing curve that moved (roadmap: a
+Motion adapter). The reduced-motion audit captures every scenario a second time with
+`prefers-reduced-motion: reduce` and names what still moves there that reduced motion should take
+away (large translations, zoom, scroll-linked motion, smooth scrolling and loops that play on
+their own), with the element, how far and how fast it moves and the WCAG success criterion; it
+reports in a section of its own and fails a run only when `accessibility.failOn` says so (roadmap:
+a motion accessibility audit). One fix: a Web Animation of an element that never joins the
+document (a library checking what the browser supports) is no longer recorded as motion.
+Capture schema, comparison schema and adapter protocol stay at 2, with optional additions only;
+0.7 captures and baselines read unchanged, 0.7 reads 0.8 captures, and the audit is not part of
+the config hash.
+
+### Added
+
+- **Motion adapter: `@erenthedeveloper0/motionpr/motion`** (roadmap: a Motion adapter).
+  `createMotionInstrumentation({ version })`, called before Motion's first animation, listens to
+  Motion's inspector hook (`globalThis.__MOTION_INSPECT__`) without wrapping Motion or changing
+  its options; an inspector already there keeps receiving every record, and `dispose()` gives the
+  hook back. Animations on Motion's frame loop are recorded with their declared timing, Motion's
+  ease (sampled from Motion's own function) or spring, `repeat` and `repeatType`, one record per
+  element of a stagger (sharing a `group`), and layout animations (`name: "layout"`) with their
+  start and end boxes. They are replayed through Motion's `sampleTime()` without running
+  `onUpdate`, `onComplete` or motion value subscribers, and every value and inline style is
+  restored. The Web Animations Motion creates are claimed: recorded once, as `source: "motion"`,
+  `driver: "waapi"`, with the spring Motion traced into their `linear()` easing. Values without an
+  element are timing-only records. Tested with Motion 15.0.1 (`>=15.0.0 <16.0.0`) in Chromium,
+  Firefox and WebKit; with Motion 13.5 to 14, `animate()` records keep their timing, easing and
+  spring without samples. Motion is not a peer dependency (the adapter never imports it). The adapter passes the conformance suite.
+- **Springs, recorded and compared as springs.** An animation record carries `spring` when its
+  animation follows one: the options as declared (`stiffness`, `damping`, `mass`, `bounce`,
+  `visualDuration`, `duration`, `velocity`, `restDelta`, `restSpeed`), the numbers the value moved
+  between, the physics they resolve to by Motion's formulas, and what the spring does over that
+  distance: `dampingRatio`, `overshoot`, `oscillations`, `settleTime` and `initialVelocity`. A
+  spring's easing is its curve (`spring(stiffness 300, damping 30)`) with exact samples. Two
+  springs are compared on overshoot (with the easing thresholds), settle time (with the duration
+  thresholds) and initial velocity, under a new severity rule `spring`:
+  _Spring overshoot 22.1% → 47.4% of the distance; swings past it 4× (was 2×) (damping 15 → 8)_,
+  _Spring settles 712ms later (793ms → 1505ms)_. A change in the curve none of these explains is
+  reported as _Spring curve: …_. The report's track inspector shows the spring's overshoot,
+  settle time, damping ratio and initial velocity for both sides.
+- `spring` on adapter animations and claims (`AdapterSpring`), an optional addition to adapter
+  protocol 2: custom adapters of spring engines get the same records and comparison. A malformed
+  spring is ignored, and `motionpr adapter check` names it.
+- `motion` in `motionpr doctor` (installed version, tested range, registration in the page),
+  `motionpr init` (detected from `package.json`, with its setup line in the config) and the
+  report (engine label and filter, `Motion · WAAPI` and `Motion · layout` kinds);
+  `SUPPORTED_ENGINE_RANGES.motion`; the types `SpringRecord` and `AdapterSpring` in the public
+  API.
+- **Reduced-motion audit** (roadmap: a motion accessibility audit). With `--accessibility` on
+  `capture` and `run`, or `accessibility: { enabled: true }` in the config, each engine captures
+  the scenarios a second time with `prefers-reduced-motion: reduce` (without filmstrips or
+  checkpoint screenshots, in a temporary directory, with a checkpoint added at page load) and checks what still moves there.
+  Five rules: `large-translation` (an element still travels further than `maxDistance`, 48 px),
+  `zoom` (its scale still changes by more than `maxScaleChange`, 20%), `scroll-linked` (parallax
+  and other scroll-driven motion still moves), `smooth-scroll` (the page or a container still
+  scrolls smoothly instead of jumping) and `autoplay-loop` (motion that started on its own repeats
+  forever or plays longer than `maxLoopDuration`, five seconds). Each finding names the element
+  (key, selector, label), how far it moves and how fast (peak px/s), the WCAG success criterion
+  (2.3.3 Animation from Interactions; 2.2.2 Pause, Stop, Hide for loops), and whether the same
+  motion is unchanged, changed or absent with full motion. Findings are `warning` by default;
+  `severity` grades or turns off each rule, `ignore` leaves scenarios and elements out, and
+  `failOn` (default `never`) decides when they fail the run. A config that already captures
+  reduced motion is audited from its own capture, without a second one.
+- The audit is stored in `capture.json` as `accessibility`, printed after the capture
+  (`Reduced motion  PASSED | FINDINGS | FAILED`), shown in the report (a top-bar badge and a
+  _Reduced motion_ section in the checkpoint and track inspectors, with the WCAG criterion), added
+  to `$GITHUB_STEP_SUMMARY`, `summary.md` and the report's Markdown export, and given in `--json`
+  as `accessibility`. A finding at or above `accessibility.failOn` makes `capture` and `run` exit
+  `1`, also without a baseline and when the comparison passes. `motionpr merge` adds up the audits
+  of shards, and `report --regenerate` shows the audit a capture holds. `--no-accessibility` skips
+  it for one run.
+- `auditReducedMotion()`, `ACCESSIBILITY_RULES`, `ACCESSIBILITY_WCAG` and the types
+  `AccessibilityConfig`, `AccessibilityRule`, `AccessibilityResult`, `AccessibilityFinding` and
+  `AccessibilitySeverity` in the public API; `accessibility` and `onAccessibilityPass` in
+  `CaptureProjectOptions` (`captureProject()`).
+
+### Fixed
+
+- **A library's support check was recorded as motion.** A Web Animation of an element that never
+  joined the document (Motion animates a detached element once to find out whether the browser
+  supports `linear()` easing) was recorded as an animation of its own, matched by DOM position,
+  and could appear as _Added_ or _Removed_ between runs. Animations whose element was detached when
+  they started and still is when the checkpoint is collected are now left out; an element
+  animated first and attached right after is recorded as before.
+
+### Upgrading
+
+Nothing to change: 0.7 configs, captures and baselines work unchanged, and baselines stay
+comparable. To record Motion, add `createMotionInstrumentation({ version })` to the app and
+`{ name: "motion", required: true }` to `adapters`, then approve a new baseline: the Web Animations
+Motion creates, recorded as native before, are now Motion's records, and its frame-loop animations
+are recorded for the first time. To audit reduced motion, set
+`accessibility: { enabled: true }` or pass `--accessibility`; it reports without failing until
+`accessibility.failOn` is set.
+
+### Known limitations
+
+- Motion: layout animations whose edges run on springs of their own (interrupted with velocity)
+  are timing and spring only; values without an element are timing only; `animate()` sequences
+  have no timeline record; `scroll()`, `useScroll`, `AnimatePresence`, drag and gestures are not
+  covered by tests yet, nor the `framer-motion` package.
+- The reduced-motion audit captures every scenario a second time, in real time (on the demo app
+  in Chromium, 14.5 s on top of the capture's 25 s). It finds motion; it does not decide whether a page conforms to WCAG (essential
+  motion and pause controls are not looked for). Canvas, WebGL and video are not audited, and a
+  loop started between two checkpoints is in neither window. `motionpr compare` does not audit.
+
 ## [0.7.0-alpha] — 2026-12-05
 
 Four roadmap features, planned across 0.7.0-alpha to 0.10.0-alpha, ship together.
@@ -768,6 +879,7 @@ published or tagged, so this release collects their work and the version starts 
 - Filled values are never written to captures or reports; inputs are masked in screenshots; query
   values in recorded URLs are redacted by default. MotionPR sends no telemetry.
 
+[0.8.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.8.0-alpha
 [0.7.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.7.0-alpha
 [0.6.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.6.0-alpha
 [0.5.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.5.0-alpha
