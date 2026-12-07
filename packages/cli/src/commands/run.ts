@@ -11,6 +11,7 @@ import {
   readCaptureBundle,
   resolveBaselineDir,
   webServers,
+  type AccessibilityResult,
   type BrowserName,
   type BudgetResult,
   type CaptureBundle,
@@ -18,7 +19,12 @@ import {
   type ReportPreview,
 } from "@motionpr/core";
 import { runCapture, startWebServers } from "@motionpr/capture";
-import { budgetExitCode, checkBudgets, exitCodeFor } from "@motionpr/comparison";
+import {
+  accessibilityExitCode,
+  budgetExitCode,
+  checkBudgets,
+  exitCodeFor,
+} from "@motionpr/comparison";
 import { writeBrowserIndex, writeBrowserReportSummary } from "@motionpr/report";
 import {
   captureProject,
@@ -31,9 +37,11 @@ import {
 import { assertUrlsFree, checkoutBase, type BaseCheckout } from "../against.ts";
 import { loadConfig, type LoadedConfig } from "../config/load.ts";
 import {
+  accessibilityMarkdown,
   budgetsMarkdown,
   captureMarkdown,
   comparisonMarkdown,
+  printAccessibility,
   printBudgets,
   printCaptureSummary,
   printComparison,
@@ -82,6 +90,8 @@ export interface RunCommandOptions extends GlobalOptions {
   workers?: string;
   /** `--parallel`: with several engines, run all of them at the same time. */
   parallel?: boolean;
+  /** `--accessibility` / `--no-accessibility`: audit reduced motion (default: the config's). */
+  accessibility?: boolean;
 }
 
 async function writeStepSummary(markdown: string, enabled: boolean): Promise<void> {
@@ -105,6 +115,8 @@ export interface BrowserRunOutcome {
   result: ComparisonResult | null;
   /** The current capture checked against the motion budgets; null when none is configured. */
   budgets: BudgetResult | null;
+  /** The reduced-motion audit of the current capture; null when the run did not audit. */
+  accessibility: AccessibilityResult | null;
   error: { code: string; message: string; hint?: string } | null;
   /** True when the baseline was read from the 0.1 single-browser layout. */
   legacyBaseline: boolean;
@@ -160,6 +172,13 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
     ...(options.debug ? { debug: true } : {}),
     ...(shard ? { shard } : {}),
     ...(workers ? { workers } : {}),
+    ...(options.accessibility !== undefined ? { accessibility: options.accessibility } : {}),
+    onAccessibilityPass: () => {
+      if (!options.json)
+        t.step(
+          `${multi ? `${label}: ` : ""}capturing again with prefers-reduced-motion: reduce (accessibility audit)`,
+        );
+    },
     webServer: false,
     signal: abortSignal,
     onEvent: captureProgress(t, {
@@ -168,9 +187,13 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
   });
   const capture = { id: bundle.id, dir, version: bundle.environment.browser.version };
   const heading = multi ? `### ${label}\n\n` : "";
-  // Budgets hold the current capture to the config's rules, with or without a baseline.
+  // Budgets hold the current capture to the config's rules, with or without a baseline; the
+  // reduced-motion audit was made with it.
   const budgets = checkBudgets(bundle, config.budgets);
-  const budgetSection = budgets ? `\n${budgetsMarkdown(budgets)}` : "";
+  const accessibility = bundle.accessibility ?? null;
+  const checkSections =
+    (budgets ? `\n${budgetsMarkdown(budgets)}` : "") +
+    (accessibility ? `\n${accessibilityMarkdown(accessibility)}` : "");
 
   // 6: no baseline for this engine → capture-only report.
   if (!baselineAt) {
@@ -183,12 +206,13 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
         `No approved ${label} baseline yet: this report inspects the current ${label} capture only.`,
       ],
       budgets,
-      summary: captureMarkdown(bundle, note) + budgetSection,
+      summary: captureMarkdown(bundle, note) + checkSections,
     });
     await writeBrowserReportSummary(out, summaryOf(browserName, bundle, null));
     if (!options.json) {
       printCaptureSummary(t, bundle, dir);
       if (budgets) printBudgets(t, budgets);
+      if (accessibility) printAccessibility(t, accessibility);
       t.write();
       t.warn(`No approved ${label} baseline yet, so there is nothing to compare against.`);
       t.hint(
@@ -196,19 +220,24 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
       );
       t.write(`  ${t.c.bold("Report")}  ${t.tech(report.indexPath)}`);
     }
-    const summary = heading + captureMarkdown(bundle, note) + budgetSection;
+    const summary = heading + captureMarkdown(bundle, note) + checkSections;
     const failedScenarios = bundle.scenarios.some((s) => s.status === "failed");
     const ciFailure = t.ci && !options.allowMissingBaseline;
     const outcome: BrowserRunOutcome = {
       browser: browserName,
       status: "no-baseline",
-      exitCode: combineExitCodes([ciFailure || failedScenarios ? 2 : 0, budgetExitCode(budgets)]),
+      exitCode: combineExitCodes([
+        ciFailure || failedScenarios ? 2 : 0,
+        budgetExitCode(budgets),
+        accessibilityExitCode(accessibility),
+      ]),
       capture,
       report: report.indexPath,
       summaryFile: report.summaryPath,
       previews: [],
       result: null,
       budgets,
+      accessibility,
       error: null,
       legacyBaseline: false,
     };
@@ -243,7 +272,7 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
       : {}),
     budgets,
     previews: config.previews,
-    summary: comparisonMarkdown(result, againstLine) + budgetSection,
+    summary: comparisonMarkdown(result, againstLine) + checkSections,
   });
   const previews = report.previews.map((p) => ({ ...p, file: join(out, p.file) }));
   await writeBrowserReportSummary(out, summaryOf(browserName, bundle, result));
@@ -256,6 +285,7 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
         : {}),
     });
     if (budgets) printBudgets(t, budgets);
+    if (accessibility) printAccessibility(t, accessibility);
     if (baselineAt.legacy)
       t.hint(
         `The ${label} baseline is in the 0.1 layout (${relativeTo(loaded.rootDir, baselineAt.dir)}). \`npx motionpr baseline migrate\` moves it to ${relativeTo(loaded.rootDir, own.baseline)}.`,
@@ -272,17 +302,22 @@ async function runOne(ctx: RunContext, browserName: BrowserName): Promise<Engine
     heading +
     comparisonMarkdown(result, { artifactName: "motionpr-report", ...againstLine }) +
     (note ? `\n${note}` : "") +
-    budgetSection;
+    checkSections;
   const outcome: BrowserRunOutcome = {
     browser: browserName,
     status: result.summary.status,
-    exitCode: combineExitCodes([exitCodeFor(result), budgetExitCode(budgets)]),
+    exitCode: combineExitCodes([
+      exitCodeFor(result),
+      budgetExitCode(budgets),
+      accessibilityExitCode(accessibility),
+    ]),
     capture,
     report: report.indexPath,
     summaryFile: report.summaryPath,
     previews,
     result,
     budgets,
+    accessibility,
     error: null,
     legacyBaseline: baselineAt.legacy,
   };
@@ -303,6 +338,7 @@ function errorOutcome(
     previews: [],
     result: null,
     budgets: null,
+    accessibility: null,
     error: {
       code: error.code,
       message: error.message,
@@ -545,6 +581,7 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
               previews: o.previews,
               ...against,
               ...(o.budgets ? { budgets: o.budgets } : {}),
+              ...(o.accessibility ? { accessibility: o.accessibility } : {}),
             }
           : {
               status: "no-baseline",
@@ -553,6 +590,7 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
               report: o.report,
               summaryFile: o.summaryFile,
               ...(o.budgets ? { budgets: o.budgets } : {}),
+              ...(o.accessibility ? { accessibility: o.accessibility } : {}),
             },
       );
     } else {
@@ -572,6 +610,7 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
           summary: o.result?.summary ?? null,
           differences: o.result?.differences ?? [],
           ...(o.budgets ? { budgets: o.budgets } : {}),
+          ...(o.accessibility ? { accessibility: o.accessibility } : {}),
           error: o.error,
         })),
       });
@@ -589,7 +628,9 @@ export async function runCommand(options: RunCommandOptions): Promise<number> {
               : o.status === "no-baseline"
                 ? t.c.yellow("no baseline")
                 : t.c.red("did not run");
-        const budget = o.budgets?.status === "failed" ? t.c.red(" · over budget") : "";
+        const budget =
+          (o.budgets?.status === "failed" ? t.c.red(" · over budget") : "") +
+          (o.accessibility?.status === "failed" ? t.c.red(" · reduced-motion audit failed") : "");
         t.write(
           `    ${BROWSER_LABELS[o.browser].padEnd(9)} ${state}${budget}${o.capture ? t.c.dim(`  ${o.capture.version} · ${o.capture.id}`) : ""}`,
         );

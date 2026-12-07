@@ -1,16 +1,20 @@
 /**
  * Performance measurements for the parts of MotionPR that scale with project size: comparison,
- * scroll metrics and report-model building. Prints wall-clock medians of several runs on this
+ * the reduced-motion audit's rules, scroll metrics and report-model building. Prints wall-clock medians of several runs on this
  * machine; no numbers are hard-coded anywhere else. Run: pnpm bench
  */
 import { performance } from "node:perf_hooks";
 import { resolveConfig, type ScrollMotionRecord } from "@motionpr/core";
-import { compareCaptures, scrollMetrics } from "@motionpr/comparison";
+import { auditReducedMotion, compareCaptures, scrollMetrics } from "@motionpr/comparison";
 import { buildModel } from "../packages/report/src/viewer/model.ts";
 import { anim, bundle, checkpoint, scenario } from "../packages/comparison/tests/helpers.ts";
 
 const config = resolveConfig({ baseURL: "http://x", scenarios: [{ id: "x" }] }).comparison;
 const comparisonConfig = { ...config, visual: { ...config.visual, enabled: false } };
+const accessibility = resolveConfig({
+  baseURL: "http://x",
+  scenarios: [{ id: "x" }],
+}).accessibility;
 
 function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b);
@@ -133,6 +137,9 @@ for (const [s, c, a] of [
       comparison: result,
       notes: [],
     }),
+  );
+  await time(`  auditReducedMotion (with the full-motion capture)`, 5, () =>
+    auditReducedMotion({ reduced: k, full: b, config: accessibility }),
   );
   await time(`  JSON.parse of the capture`, 5, () => JSON.parse(json));
   console.log();

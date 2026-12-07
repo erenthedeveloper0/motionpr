@@ -1,4 +1,5 @@
 import type {
+  AccessibilityFinding,
   AnimationComparison,
   AnimationRecord,
   Asset,
@@ -689,6 +690,24 @@ export function scrollVelocities(r: ScrollMotionRecord | null): { t: number; v: 
       out.push({ t: (a.time + b.time) / 2, v: (b.animatedScroll - a.animatedScroll) / dt });
   }
   return out;
+}
+
+/**
+ * Reduced-motion findings of one checkpoint (`<scenario key>/<label>`), optionally only one
+ * track's. Findings name the animations of the reduced-motion capture, which keep the ids of the
+ * same animations in the (full-motion) candidate.
+ */
+export function accessibilityFindings(
+  data: ReportData,
+  checkpointId: string,
+  track?: TrackView,
+): AccessibilityFinding[] {
+  const id = track?.candidate?.id;
+  return (data.candidate.accessibility?.findings ?? []).filter(
+    (f) =>
+      `${f.scenario}/${f.checkpoint}` === checkpointId &&
+      (!track || (id !== undefined && f.animations.includes(id))),
+  );
 }
 
 /** Budget findings of one checkpoint (`<scenario key>/<label>`), optionally only one track's. */

@@ -4,6 +4,13 @@ export {
   ENGINE_DEPENDENT_CHANGES,
   type CompareOptions,
 } from "./compare.ts";
+export {
+  accessibilityExitCode,
+  auditReducedMotion,
+  measureMotion,
+  measureScroll,
+  type AuditOptions,
+} from "./accessibility.ts";
 export { compareMatchedAnimation, easingChange } from "./diff-animation.ts";
 export {
   matchAnimations,

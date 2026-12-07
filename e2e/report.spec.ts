@@ -2,8 +2,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { budgetsConfigSchema, serializeJsonForHtml, type ReportData } from "@motionpr/core";
-import { checkBudgets } from "@motionpr/comparison";
+import {
+  accessibilityConfigSchema,
+  budgetsConfigSchema,
+  serializeJsonForHtml,
+  type ReportData,
+} from "@motionpr/core";
+import { auditReducedMotion, checkBudgets } from "@motionpr/comparison";
 
 const REPORT = pathToFileURL(resolve(".tmp/e2e/report/index.html")).href;
 
@@ -242,6 +247,60 @@ test("shows motion budget findings in the top bar and the inspector", async ({ p
     .filter({ hasText: "Motion runs until" });
   await ceiling.getByRole("button", { name: /^Go to / }).click();
   await expect(playhead(page)).not.toHaveText("00.000");
+  expect(errors).toEqual([]);
+});
+
+test("shows reduced-motion findings in the top bar and the inspector", async ({ page }) => {
+  // The demo's candidate audited as if it were its own reduced-motion capture: what moves far
+  // is named, and leads to the same animation of the (full-motion) candidate.
+  const html = await readFile(resolve(".tmp/e2e/report/index.html"), "utf8");
+  const element =
+    /(<script id="motionpr-report-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
+  const data = JSON.parse(element.exec(html)![2]!) as ReportData;
+  const accessibility = auditReducedMotion({
+    reduced: data.candidate,
+    full: data.candidate,
+    config: accessibilityConfigSchema.parse({ maxDistance: 24 }),
+  });
+  const slide = accessibility.findings.find(
+    (f) =>
+      f.rule === "large-translation" &&
+      f.element === "motionpr-id:nav-panel" &&
+      f.animations.length === 1,
+  );
+  expect(slide).toBeDefined();
+  await writeFile(
+    resolve(".tmp/e2e/report/accessibility.html"),
+    html.replace(element, (_, open: string, _data: string, close: string) =>
+      [
+        open,
+        serializeJsonForHtml({ ...data, candidate: { ...data.candidate, accessibility } }),
+        close,
+      ].join(""),
+    ),
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(resolve(".tmp/e2e/report/accessibility.html")).href);
+  await expect(page.getByTestId("accessibility")).toHaveText(
+    `Reduced motion${accessibility.findings.length}`,
+  );
+
+  await page.getByRole("button", { name: /Navigation menu opens and closes/ }).click();
+  await page
+    .getByRole("navigation", { name: "Scenarios" })
+    .getByRole("button", { name: new RegExp(` ${slide!.checkpoint} [\\d.]+m?s$`) })
+    .click();
+  const inspector = page.getByRole("tabpanel");
+  const list = inspector.getByTestId("accessibility-findings");
+  const row = list.getByRole("listitem").filter({ hasText: slide!.message });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("WCAG 2.3.3");
+  await row.getByRole("button", { name: "Inspect the animation" }).click();
+  await expect(inspector.getByRole("heading", { name: "nav-panel" })).toBeVisible();
+  await expect(
+    inspector.getByTestId("accessibility-findings").getByText(slide!.message),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 

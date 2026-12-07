@@ -194,7 +194,12 @@ Docs:    ${MOTIONPR_DOCS_URL}`,
         "--workers <n>",
         "scenario runs captured at the same time (default: capture.concurrency)",
       )
-      .option("--parallel", "with several browsers, capture with every engine at the same time");
+      .option("--parallel", "with several browsers, capture with every engine at the same time")
+      .option(
+        "--accessibility",
+        "audit reduced motion: capture again with prefers-reduced-motion: reduce (default: accessibility.enabled)",
+      )
+      .option("--no-accessibility", "do not audit reduced motion in this run");
 
   captureOptions(
     program

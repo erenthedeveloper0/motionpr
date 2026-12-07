@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { accessibilityResultSchema } from "../accessibility.ts";
 import { captureSelectionSchema } from "../selection.ts";
 
 /**
@@ -606,5 +607,11 @@ export const captureBundleSchema = z.object({
   scenarios: z.array(scenarioResultSchema),
   assets: z.record(assetId, assetSchema),
   diagnostics: z.array(diagnosticSchema),
+  /**
+   * The motion accessibility audit of this run: the scenarios captured again with
+   * `prefers-reduced-motion: reduce`, and what still moves there. Absent when the run did not
+   * audit (`accessibility.enabled`), and in captures made before `0.8.0-alpha`.
+   */
+  accessibility: accessibilityResultSchema.optional(),
 });
 export type CaptureBundle = z.infer<typeof captureBundleSchema>;

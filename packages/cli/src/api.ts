@@ -2,8 +2,12 @@
  * Programmatic API. Everything the CLI does is available here so MotionPR can be scripted
  * (custom CI steps, test-runner integration) without spawning the CLI.
  */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import {
+  accessibilityEnabled,
+  accessibilityMarkdown,
   browserPaths,
   budgetsMarkdown,
   captureBrowser,
@@ -15,6 +19,8 @@ import {
   readCaptureBundle,
   setLatestCapture,
   webServers,
+  writeCaptureBundle,
+  type AccessibilityResult,
   type BrowserName,
   type BudgetResult,
   type CaptureBundle,
@@ -30,10 +36,11 @@ import {
   type CaptureEvent,
   type WebServerLogger,
 } from "@motionpr/capture";
-import { compareCaptures } from "@motionpr/comparison";
+import { auditReducedMotion, compareCaptures } from "@motionpr/comparison";
 import { generateReport, type GeneratedReport } from "@motionpr/report";
 import { readViewerTemplate } from "./assets.ts";
 import type { LoadedConfig } from "./config/load.ts";
+import { reducedMotionConfig } from "./reduced-motion.ts";
 
 export interface CaptureProjectOptions {
   /**
@@ -58,6 +65,15 @@ export interface CaptureProjectOptions {
   shard?: { index: number; total: number };
   /** Scenario runs captured at the same time (default: `capture.concurrency`). */
   workers?: number;
+  /**
+   * Audit reduced motion (default: the config's `accessibility.enabled`): capture every scenario
+   * again with `prefers-reduced-motion: reduce` and store what still moves in the capture's
+   * `accessibility`. A config that captures with `browser.reducedMotion: "reduce"` is audited
+   * from its own capture, without a second one.
+   */
+  accessibility?: boolean;
+  /** Called before the reduced-motion capture starts (its progress comes through `onEvent`). */
+  onAccessibilityPass?: () => void;
 }
 
 export interface ProjectCapture {
@@ -119,6 +135,14 @@ export async function captureProject(
       ...(options.shard ? { shard: options.shard } : {}),
       ...(options.workers ? { workers: options.workers } : {}),
     });
+    if (accessibilityEnabled(config.accessibility, options.accessibility)) {
+      outcome.bundle.accessibility = await auditProject(loaded, outcome.bundle, {
+        ...options,
+        browserName,
+        id,
+      });
+      await writeCaptureBundle(dir, outcome.bundle);
+    }
     const insideCaptures =
       !relative(captures, dir).startsWith("..") && relative(captures, dir).split(sep).length === 1;
     if (insideCaptures) {
@@ -128,6 +152,56 @@ export async function captureProject(
     return outcome;
   } finally {
     await servers?.stop();
+  }
+}
+
+/**
+ * The motion accessibility audit of a capture: the same scenarios captured again with
+ * `prefers-reduced-motion: reduce` (`reducedMotionConfig`: no filmstrips, no checkpoint
+ * screenshots, a checkpoint at page load; into a temporary directory that is removed afterwards)
+ * and checked with `auditReducedMotion`. A capture already made with reduced motion is audited as
+ * it is.
+ */
+async function auditProject(
+  loaded: LoadedConfig,
+  captured: CaptureBundle,
+  options: CaptureProjectOptions & { browserName: BrowserName; id: string },
+): Promise<AccessibilityResult> {
+  const { config, rootDir } = loaded;
+  if (config.browser.reducedMotion === "reduce")
+    return auditReducedMotion({ reduced: captured, full: null, config: config.accessibility });
+  options.onAccessibilityPass?.();
+  const dir = await mkdtemp(join(tmpdir(), "motionpr-reduced-motion-"));
+  const forward = options.onEvent;
+  try {
+    const { bundle } = await runCapture({
+      config: reducedMotionConfig(config),
+      rootDir,
+      outputDir: dir,
+      id: `${options.id}-reduced-motion`,
+      browserName: options.browserName,
+      ...(captured.project.git ? { git: captured.project.git } : {}),
+      ...(options.scenarios ? { scenarios: options.scenarios } : {}),
+      ...(options.viewports ? { viewports: options.viewports } : {}),
+      ...(options.headless !== undefined ? { headless: options.headless } : {}),
+      ...(options.debug ? { debug: true } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.shard ? { shard: options.shard } : {}),
+      ...(options.workers ? { workers: options.workers } : {}),
+      ...(forward
+        ? {
+            // Same progress, marked as the reduced-motion pass; its diagnostics repeat the first
+            // capture's, and a scenario that fails here is listed in the audit instead.
+            onEvent: (event: CaptureEvent) => {
+              if (event.type === "diagnostic") return;
+              forward("key" in event ? { ...event, key: `${event.key} · reduced motion` } : event);
+            },
+          }
+        : {}),
+    });
+    return auditReducedMotion({ reduced: bundle, full: captured, config: config.accessibility });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 }
 
@@ -178,7 +252,8 @@ export interface WriteReportOptions {
   previews?: ResolvedPreviews | false;
   /**
    * Markdown for `summary.md`, before the previews. Default: the comparison's summary (or the
-   * capture's) and the budget findings, as `motionpr run` writes them to `$GITHUB_STEP_SUMMARY`.
+   * capture's), the budget findings and the reduced-motion audit, as `motionpr run` writes them
+   * to `$GITHUB_STEP_SUMMARY`.
    */
   summary?: string;
 }
@@ -191,7 +266,12 @@ function defaultSummary(options: WriteReportOptions): string {
         options.candidate.bundle,
         options.notes?.[0] ?? "No comparison: this report inspects the capture only.",
       );
-  return options.budgets ? `${head}\n${budgetsMarkdown(options.budgets)}` : head;
+  const audit = options.candidate.bundle.accessibility;
+  return [
+    head,
+    ...(options.budgets ? [budgetsMarkdown(options.budgets)] : []),
+    ...(audit ? [accessibilityMarkdown(audit)] : []),
+  ].join("\n");
 }
 
 export async function writeReport(options: WriteReportOptions): Promise<GeneratedReport> {

@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import gsap from "gsap";
-import type { AnimationRecord, BudgetFinding, Change, ChangeKind } from "@motionpr/core";
+import type {
+  AccessibilityFinding,
+  AnimationRecord,
+  BudgetFinding,
+  Change,
+  ChangeKind,
+} from "@motionpr/core";
 import { ms, num, percent, signed } from "../format.ts";
 import { usePrefersReducedMotion } from "../hooks.ts";
 import {
+  accessibilityFindings,
   boxAt,
   budgetFindings,
   varyingChannels,
@@ -478,6 +485,7 @@ function TrackInspector({ track, checkpoint }: { track: TrackView; checkpoint: C
     state.channel && channels.includes(state.channel) ? state.channel : (channels[0] ?? null);
   const ref = track.candidate ?? track.baseline!;
   const budgets = budgetFindings(model.data, checkpoint.id, track);
+  const reduced = accessibilityFindings(model.data, checkpoint.id, track);
   return (
     <>
       <div className="border-b px-4 py-3">
@@ -610,6 +618,11 @@ function TrackInspector({ track, checkpoint }: { track: TrackView; checkpoint: C
           <BudgetList findings={budgets} />
         </Section>
       )}
+      {reduced.length > 0 && (
+        <Section title={`Reduced motion (${reduced.length})`}>
+          <BudgetList findings={reduced} testId="accessibility-findings" />
+        </Section>
+      )}
       {track.completeness !== "complete" && (
         <Section title="Capture completeness">
           <Completeness track={track} />
@@ -634,6 +647,7 @@ function CheckpointOverview({ checkpoint }: { checkpoint: CheckpointView }) {
     (t) => t.status !== "unchanged" && t.status !== "captured",
   );
   const budgets = budgetFindings(model.data, checkpoint.id);
+  const reduced = accessibilityFindings(model.data, checkpoint.id);
   return (
     <>
       <div className="border-b px-4 py-3">
@@ -725,6 +739,11 @@ function CheckpointOverview({ checkpoint }: { checkpoint: CheckpointView }) {
           <BudgetList findings={budgets} checkpoint={checkpoint} />
         </Section>
       )}
+      {reduced.length > 0 && (
+        <Section title={`Reduced motion (${reduced.length})`}>
+          <BudgetList findings={reduced} checkpoint={checkpoint} testId="accessibility-findings" />
+        </Section>
+      )}
       {diags.length > 0 && (
         <Section title={`Diagnostics (${diags.length})`}>
           <Diagnostics items={diags} />
@@ -734,18 +753,23 @@ function CheckpointOverview({ checkpoint }: { checkpoint: CheckpointView }) {
   );
 }
 
-/** Budget findings, with a way to the track a finding is about. */
+/**
+ * Budget or reduced-motion findings, with a way to the track a finding is about (a reduced-motion
+ * finding leads to the same animation in the full-motion capture).
+ */
 function BudgetList({
   findings,
   checkpoint,
+  testId = "budget-findings",
 }: {
-  findings: BudgetFinding[];
+  findings: (BudgetFinding | AccessibilityFinding)[];
   checkpoint?: CheckpointView;
+  testId?: string;
 }) {
   const { dispatch } = useViewer();
   const seek = useSeek();
   return (
-    <ul className="space-y-1.5" data-testid="budget-findings">
+    <ul className="space-y-1.5" data-testid={testId}>
       {findings.map((f, i) => {
         const track =
           checkpoint && f.animations.length === 1
@@ -756,6 +780,7 @@ function BudgetList({
             <span className="flex items-center gap-2 font-mono text-2xs text-g-400 uppercase">
               <SeverityMark severity={f.severity} />
               {f.rule}
+              {"wcag" in f && <span className="normal-case">· WCAG {f.wcag}</span>}
               <span className="ml-auto normal-case">
                 {f.value} · {f.allowed}
               </span>

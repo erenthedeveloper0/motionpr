@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   absorbPartialCapture,
+  accessibilityCounts,
   captureBundleSchema,
   describeSelection,
   mergeShardBundles,
@@ -14,6 +15,8 @@ import {
   selectionCovers,
   shardRange,
   writeCombinedCapture,
+  type AccessibilityFinding,
+  type AccessibilityResult,
   type CaptureBundle,
   type CapturePart,
 } from "../src/index.ts";
@@ -34,6 +37,48 @@ function capture(ids: string[], over: Partial<CaptureBundle> = {}): CaptureBundl
       ...over,
     },
   );
+}
+
+/** A reduced-motion audit of some scenarios, with one finding per entry of `findings`. */
+function audit(
+  ids: string[],
+  findings: AccessibilityFinding["severity"][],
+  over: Partial<AccessibilityResult> = {},
+): AccessibilityResult {
+  const list = findings.map((severity, i): AccessibilityFinding => ({
+    rule: "large-translation",
+    severity,
+    wcag: "2.3.3",
+    scenario: `${ids[i % ids.length]}@default`,
+    checkpoint: "done",
+    element: `test-id:el-${i}`,
+    animations: [`test-id:el-${i}::css-transition::transform`],
+    properties: ["transform"],
+    distance: 100,
+    speed: 400,
+    duration: 300,
+    fullMotion: null,
+    value: "moves 100px",
+    allowed: "at most 48px",
+    message: `el-${i} still moves 100px`,
+  }));
+  return {
+    status: "passed",
+    failOn: "warning",
+    rules: ["large-translation", "zoom"],
+    thresholds: { maxDistance: 48, maxScaleChange: 0.2, maxLoopDuration: 5000 },
+    checked: {
+      scenarios: ids.length,
+      checkpoints: ids.length,
+      animations: ids.length * 2,
+      fullMotionAnimations: ids.length * 3,
+      scrollers: 1,
+    },
+    failedScenarios: [],
+    counts: accessibilityCounts(list),
+    findings: list,
+    ...over,
+  };
 }
 
 function shard(index: number, total: number, over: Partial<CaptureBundle> = {}): CapturePart {
@@ -116,6 +161,51 @@ describe("mergeShardBundles", () => {
     expect(mergeShardBundles(parts).selection).toEqual({ viewports: ["mobile"] });
   });
 
+  it("adds up the reduced-motion audits of the shards, in run order", () => {
+    // Shard 2 found a warning (failOn: warning) but says passed: the merge decides again.
+    const parts = [
+      shard(2, 2, { accessibility: audit(["d", "e"], ["warning"], { failedScenarios: ["e"] }) }),
+      shard(1, 2, { accessibility: audit(["a", "b", "c"], ["info", "info"]) }),
+    ];
+    const merged = mergeShardBundles(parts).accessibility!;
+    expect(merged.findings.map((f) => f.scenario)).toEqual(["a@default", "b@default", "d@default"]);
+    expect(merged.status).toBe("failed");
+    expect(merged.counts).toEqual({ critical: 0, warning: 1, info: 2 });
+    expect(merged.checked).toEqual({
+      scenarios: 5,
+      checkpoints: 5,
+      animations: 10,
+      fullMotionAnimations: 15,
+      scrollers: 2,
+    });
+    expect(merged.failedScenarios).toEqual(["e"]);
+    expect(merged.rules).toEqual(["large-translation", "zoom"]);
+    expect(() => captureBundleSchema.parse(mergeShardBundles(parts))).not.toThrow();
+  });
+
+  it("merges audits with and without a full-motion capture, and leaves none out of none", () => {
+    const parts = [
+      shard(1, 2, { accessibility: audit(["a", "b", "c"], []) }),
+      shard(2, 2, {
+        accessibility: audit(["d", "e"], [], {
+          checked: {
+            scenarios: 2,
+            checkpoints: 2,
+            animations: 4,
+            fullMotionAnimations: null,
+            scrollers: 0,
+          },
+        }),
+      }),
+    ];
+    const merged = mergeShardBundles(parts).accessibility!;
+    expect(merged.status).toBe("passed");
+    expect(merged.checked.fullMotionAnimations).toBeNull();
+    // A first shard's audit is not carried over when no shard audited.
+    const plain = mergeShardBundles([shard(1, 2), shard(2, 2)]);
+    expect(plain).not.toHaveProperty("accessibility");
+  });
+
   it("merges a shard that ran nothing (more shards than runs)", () => {
     const empty: CapturePart = {
       dir: "/shards/2",
@@ -185,6 +275,17 @@ describe("absorbPartialCapture", () => {
     expect(merged.selection).toBeUndefined();
     // c's screenshot is no longer referenced.
     expect(Object.keys(merged.assets).sort()).toEqual(["a-shot.png", "b-shot.png", "x-shot.png"]);
+  });
+
+  it("keeps no reduced-motion audit: neither side's covers the combined scenarios", () => {
+    const withAudit = { ...baseline, accessibility: audit(["a", "b", "c"], ["warning"]) };
+    const partial = capture(["b"], {
+      selection: { scenarios: ["b"] },
+      accessibility: audit(["b"], []),
+    });
+    const { bundle: merged } = absorbPartialCapture(withAudit, partial);
+    expect(merged).not.toHaveProperty("accessibility");
+    expect(partial.accessibility).toBeDefined();
   });
 
   it("takes a shard's keys as its selection", () => {

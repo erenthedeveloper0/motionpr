@@ -3,13 +3,14 @@ import {
   BROWSER_LABELS,
   describeSelection,
   parseShard,
+  type AccessibilityResult,
   type BrowserName,
   type BudgetResult,
 } from "@motionpr/core";
-import { budgetExitCode, checkBudgets } from "@motionpr/comparison";
+import { accessibilityExitCode, budgetExitCode, checkBudgets } from "@motionpr/comparison";
 import { captureProject, startProjectServers } from "../api.ts";
 import { loadConfig } from "../config/load.ts";
-import { printBudgets, printCaptureSummary } from "../output/format.ts";
+import { printAccessibility, printBudgets, printCaptureSummary } from "../output/format.ts";
 import { abortSignal, onCleanup } from "../runtime/signals.ts";
 import {
   assertBrowsersInstalled,
@@ -41,6 +42,8 @@ export interface CaptureCommandOptions extends GlobalOptions {
   workers?: string;
   /** `--parallel`: with several engines, capture with all of them at the same time. */
   parallel?: boolean;
+  /** `--accessibility` / `--no-accessibility`: audit reduced motion (default: the config's). */
+  accessibility?: boolean;
 }
 
 export function viewportFilter(options: {
@@ -88,6 +91,7 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
     dir: string;
     failed: number;
     budgets: BudgetResult | null;
+    accessibility: AccessibilityResult | null;
     json: unknown;
   }
   let results: Captured[];
@@ -112,12 +116,18 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
           : {}),
         ...(shard ? { shard } : {}),
         ...(workers ? { workers } : {}),
+        ...(options.accessibility !== undefined ? { accessibility: options.accessibility } : {}),
+        onAccessibilityPass: () => {
+          if (!options.json)
+            out.step("Capturing again with prefers-reduced-motion: reduce (accessibility audit)");
+        },
         webServer: false,
         signal: abortSignal,
         onEvent: captureProgress(out, { concurrent }),
       });
       const failed = bundle.scenarios.filter((s) => s.status === "failed").length;
       const budgets = checkBudgets(bundle, loaded.config.budgets);
+      const accessibility = bundle.accessibility ?? null;
       if (!options.json) {
         printCaptureSummary(out, bundle, dir);
         if (bundle.selection?.shard)
@@ -125,6 +135,7 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
             `  ${out.c.bold("Shard")}     ${describeSelection(bundle.selection)} ${out.c.dim(`· ${bundle.selection.shard.keys.length} of the scenario runs; merge every shard with \`npx motionpr merge\``)}`,
           );
         if (budgets) printBudgets(out, budgets);
+        if (accessibility) printAccessibility(out, accessibility);
       }
       return {
         browser: browserName,
@@ -132,6 +143,7 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
         dir,
         failed,
         budgets,
+        accessibility,
         json: {
           id: bundle.id,
           dir,
@@ -144,6 +156,7 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
           })),
           ...(bundle.selection ? { selection: bundle.selection } : {}),
           ...(budgets ? { budgets } : {}),
+          ...(accessibility ? { accessibility } : {}),
         },
       };
     });
@@ -162,10 +175,17 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
     return 2;
   }
   const overBudget = results.filter((r) => budgetExitCode(r.budgets) === 1);
+  const inaccessible = results.filter((r) => accessibilityExitCode(r.accessibility) === 1);
+  const engines = (rs: Captured[]) =>
+    multi ? ` in ${rs.map((r) => BROWSER_LABELS[r.browser]).join(", ")}` : "";
   if (overBudget.length && !options.json) {
     t.write();
+    t.fail(`Over the motion budgets${engines(overBudget)}.`);
+  }
+  if (inaccessible.length && !options.json) {
+    if (!overBudget.length) t.write();
     t.fail(
-      `Over the motion budgets${multi ? ` in ${overBudget.map((r) => BROWSER_LABELS[r.browser]).join(", ")}` : ""}.`,
+      `Motion that reduced motion should take away${engines(inaccessible)} (accessibility.failOn: ${inaccessible[0]!.accessibility!.failOn}).`,
     );
   }
   const flag = multi
@@ -184,5 +204,5 @@ export async function captureCommand(options: CaptureCommandOptions): Promise<nu
             `npx motionpr baseline accept${flag}   # approve this capture`,
           ],
     );
-  return overBudget.length ? 1 : 0;
+  return overBudget.length || inaccessible.length ? 1 : 0;
 }
