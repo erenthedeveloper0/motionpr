@@ -258,6 +258,16 @@ describe(`Web Animations (${TEST_BROWSER})`, () => {
     expect(cp.diagnostics.some((d) => d.code === "PRE_TRIGGER_ANIMATIONS")).toBe(false);
     expect(cp.window.end).toBeCloseTo(550, 0); // w-delay: 150 + 2 × 200 + 50
   });
+
+  it("leaves out a Web Animation of an element that never joins the document", async () => {
+    // Before 0.8.0-alpha, the support check of a library (an element animated without being in
+    // the document) was recorded as motion of its own, matched by position.
+    const { cp: detached } = await capture("waapi-detached");
+    expect(detached.animations.map((a) => a.id)).toEqual(["test-id:w-late::web-animation::w-late"]);
+    expect(
+      translateX(record(detached, "test-id:w-late::web-animation::w-late")).at(-1),
+    ).toBeCloseTo(240, 0);
+  });
 });
 
 describe(`trigger latency (${TEST_BROWSER})`, () => {
