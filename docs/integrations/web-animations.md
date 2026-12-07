@@ -65,3 +65,10 @@ so its `finish` event and promise behave exactly as they did.
 Anime.js's `waapi.animate()` creates real Web Animations. With the
 [Anime.js adapter](animejs.md) they are recorded once, labelled `source: "animejs"`,
 `driver: "waapi"`, never twice.
+
+## Motion and WAAPI
+
+Motion runs `opacity`, `transform`, `clipPath` and `filter` on the Web Animations API when it can
+(since `0.8.0-alpha`). With the [Motion adapter](motion.md) those animations are recorded once,
+labelled `source: "motion"`, `driver: "waapi"`, with the spring Motion traced into their
+`linear()` easing; without it they are recorded as native Web Animations.

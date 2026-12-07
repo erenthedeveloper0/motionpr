@@ -24,6 +24,13 @@ follow the comparison in the terminal, the report and the step summary, `--json`
 `budgets` object, and a finding at or above `budgets.failOn` makes the run exit `1` even when the
 comparison passes.
 
+With the [reduced-motion audit](../configuration/accessibility.md) on (`--accessibility` or
+`accessibility.enabled`, since `0.8.0-alpha`), step 1 captures each engine a second time with
+`prefers-reduced-motion: reduce`, and its findings follow the comparison (and the budgets) in the
+terminal, the report and the step summary. `--json` adds an `accessibility` object, and a
+finding at or above `accessibility.failOn` (`never` by default) makes the run exit `1`. With
+`--against`, only the current checkout is audited.
+
 The step summary names where the previews are (it cannot show images), the terminal prints
 `Previews  2 animated · …/summary.md` after the report path, and `--json` adds `summaryFile` and
 `previews` (per engine with several).
@@ -44,6 +51,7 @@ Accepts every [`capture`](capture.md) filter (`--scenario`, `--viewport`, `--hea
 | `--shard <i/n>`              | Capture and compare part `i` of `n` of the scenario runs ([below](#shards-workers-and-engines-in-parallel)) |
 | `--workers <n>`              | Scenario runs captured at the same time (default: `capture.concurrency`)                                    |
 | `--parallel`                 | With several engines, run all of them at the same time                                                      |
+| `--accessibility`            | Audit reduced motion; `--no-accessibility` turns it off for this run                                        |
 
 ## Without a baseline
 
@@ -97,8 +105,9 @@ others, but the run still exits `2`.
 
 With `--json` and several engines the output is
 `{ "kind": "motionpr-run", "exitCode", "reportIndex", "browsers": [ … ] }`; with one engine it is
-the comparison (or `{ "status": "no-baseline" }`) with a `browser` field, and `budgets` when
-budgets are configured (per engine in `browsers`). See
+the comparison (or `{ "status": "no-baseline" }`) with a `browser` field, `budgets` when
+budgets are configured and `accessibility` when the run audited reduced motion (per engine in
+`browsers`). See
 [Cross-browser testing](../browsers/cross-browser-testing.md).
 
 ## Shards, workers and engines in parallel

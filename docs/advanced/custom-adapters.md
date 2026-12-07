@@ -5,11 +5,12 @@ description: Teach MotionPR about another animation engine with adapter protocol
 
 # Custom adapters
 
-MotionPR sees CSS animations, CSS transitions and Web Animations natively, and GSAP, Anime.js and
-Lenis through its first-party adapters. For any other engine (a custom tween library, a canvas
-renderer) you can write an adapter. The first-party adapters in `packages/adapters/` are the
-reference implementations: `gsap` for replayable tweens and timelines, `animejs` for
-instrumenting an engine at creation time, `lenis` for scroll motion.
+MotionPR sees CSS animations, CSS transitions and Web Animations natively, and GSAP, Anime.js,
+Motion and Lenis through its first-party adapters. For any other engine (a custom tween library, a
+canvas renderer) you can write an adapter. The first-party adapters in `packages/adapters/` are
+the reference implementations: `gsap` for replayable tweens and timelines, `animejs` for
+instrumenting an engine at creation time, `motion` for an engine that exposes an inspector hook
+and drives Web Animations itself (claims and springs), `lenis` for scroll motion.
 
 ## Protocol 2
 
@@ -136,6 +137,7 @@ The agent also has `unregisterAdapter(adapter)`; call it from your own `dispose(
 | `notes`                                                                         | Strings: what could not be observed (the record is then _partial_)                            |
 | `timeline`, `type`, `driver`, `provenance`, `easingKind`, `easingSamplesSource` | The values the `AdapterAnimation` type lists                                                  |
 | `progressTrace`, `scrollRange`, `scrollLink`                                    | Scroll-linked animations, below                                                               |
+| `spring`                                                                        | The spring it follows, or `null` (since `0.8.0-alpha`), below                                 |
 
 ### Scroll-linked animations
 
@@ -167,6 +169,31 @@ Comparisons then report a moved start or end, and changed `scrub` or `toggleActi
 values instead of relating `progressTrace` to the recorded scroll, which depends on how each
 run's scroll was scheduled. Without it, progress at the same scroll position is compared. A
 malformed `scrollLink` is ignored (the record is kept).
+
+### Springs
+
+An animation that follows a physical spring instead of a fixed curve can report the spring as
+declared (since `0.8.0-alpha`; type `AdapterSpring`). Give what the developer set; the defaults
+resolve the rest the way Motion does:
+
+```ts
+spring: {
+  stiffness: 300, // or bounce + visualDuration, or bounce + duration (ms)
+  damping: 15,
+  mass: 1,
+  velocity: 0, // initial velocity, value units per second
+  from: 0, // numeric start and target of the value; null when not numeric
+  to: 100,
+},
+```
+
+MotionPR then records the spring with its damping ratio, overshoot, oscillations, settle time and
+initial velocity ([Springs](capture-serialization.md#springs)), and compares two springs as
+springs: overshoot, rest and initial velocity instead of the duration and the curve. Report the
+`easing` and `duration` the engine actually plays as well. Members that are not finite numbers
+are ignored (`motionpr adapter check` names them), and a `spring` that is not an object is
+ignored with the rest of the record kept. A claim (`AdapterClaim`) can carry `spring` too, for a
+native animation the engine created with the spring traced into its easing.
 
 ## Rules that keep captures trustworthy
 

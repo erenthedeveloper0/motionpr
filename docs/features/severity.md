@@ -40,6 +40,7 @@ only for critical differences. `uncertain` never fails a run unless `failOnUncer
 | `trajectory`                         | graded by px                                                            | Translate/rotate start and end values from sampled computed styles               |
 | `opacity`, `size`                    | graded                                                                  | Sampled opacity, scale and layout size                                           |
 | `stagger`                            | graded, at most warning                                                 | Interval between consecutive siblings changed                                    |
+| `spring`                             | warning when overshoot appears or disappears, else graded               | A spring's overshoot, settle time or initial velocity (since `0.8.0-alpha`)      |
 | `visual`                             | warning                                                                 | Pixels depend on fonts and platforms; never critical by default                  |
 
 ### Timing thresholds

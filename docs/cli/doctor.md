@@ -40,7 +40,7 @@ On Linux, a launch that fails for missing system libraries suggests
 
 ## Adapters
 
-For each configured adapter (`gsap`, `animejs`, `lenis`), `doctor` reports the installed package
+For each configured adapter (`gsap`, `animejs`, `motion`, `lenis`), `doctor` reports the installed package
 version and whether it is inside the tested range. When the app is reachable, it opens the first
 scenario with MotionPR's agent installed and checks that the adapter actually **registered in
 the page**, with the [adapter protocol](../advanced/custom-adapters.md#protocol-2) it declares. An

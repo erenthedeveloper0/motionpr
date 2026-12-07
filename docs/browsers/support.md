@@ -44,6 +44,7 @@ Everything below is covered by automated tests that run in each engine against a
 | GSAP ScrollTrigger values                                     | Verified | Verified | Verified |
 | GSAP ScrollTrigger positions                                  | Verified | Verified | Verified |
 | Anime.js v4 adapter (timelines, staggers, WAAPI, eases)       | Verified | Verified | Verified |
+| Motion adapter (springs, WAAPI, components, layout)           | Verified | Verified | Verified |
 | Lenis adapter (scroll motion, velocity, reduced motion)       | Verified | Verified | Verified |
 | Native scroll containers                                      | Verified | Verified | Verified |
 | Motion inside shadow roots                                    | Verified | Verified | Verified |
@@ -51,6 +52,7 @@ Everything below is covered by automated tests that run in each engine against a
 | The demo app's 11 intended changes found, nothing else        | Verified | Verified | Verified |
 | CLI: capture, compare, run, baseline, report, doctor          | Verified | Verified | Verified |
 | `run --against`, motion budgets, shards and `merge`, previews | Verified | Verified | Verified |
+| Reduced-motion audit                                          | Verified | Verified | Verified |
 | CSS scroll-driven animations                                  | Metadata | Metadata | Metadata |
 
 The test counts per engine are in the [support matrix](../advanced/support-matrix.md).

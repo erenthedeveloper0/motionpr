@@ -152,7 +152,7 @@ export function footer({ up, version }) {
       <div><p class="label">Project</p><a href="${SITE.repo}" rel="noopener">GitHub</a><a href="${SITE.npm}" rel="noopener">npm</a><a href="${SITE.repo}/blob/main/CHANGELOG.md" rel="noopener">Changelog</a><a href="${SITE.repo}/blob/main/ROADMAP.md" rel="noopener">Roadmap</a></div>
     </nav>
   </div>
-  <p class="site-footer__legal">Built by <a href="https://github.com/erenthedeveloper0" rel="noopener">Eren Sümer</a>. GSAP, Anime.js and Lenis belong to their respective authors; MotionPR is an independent project, not affiliated with them.</p>
+  <p class="site-footer__legal">Built by <a href="https://github.com/erenthedeveloper0" rel="noopener">Eren Sümer</a>. GSAP, Anime.js, Motion and Lenis belong to their respective authors; MotionPR is an independent project, not affiliated with them.</p>
 </footer>`;
 }
 

@@ -91,4 +91,5 @@ keys differ only by a trailing number form one stagger family. See
 [Motion comparison](motion-comparison.md#stagger).
 
 GSAP and Anime.js records are additionally named by the adapter (`hero-intro@lines`), so name
-timelines you care about with `track(timeline, "name")`.
+timelines you care about with `track(timeline, "name")`. Motion records are named by the value
+they animate (`x`, `opacity`, `layout`).

@@ -28,7 +28,8 @@ open roots (since `0.5.0-alpha`; [Shadow DOM](../integrations/shadow-dom.md)).
 
 JavaScript engines that write inline styles every frame are invisible to the browser's animation
 list. They report through **adapters** in your page: [GSAP](../integrations/gsap.md),
-[Anime.js](../integrations/animejs.md), and [Lenis](../integrations/lenis.md) for scrolling.
+[Anime.js](../integrations/animejs.md), [Motion](../integrations/motion.md), and
+[Lenis](../integrations/lenis.md) for scrolling.
 
 ## The window
 
@@ -72,7 +73,8 @@ Then MotionPR renders the whole window again, at times it chooses:
 - **Native animations** are cloned (`target.animate(keyframes, timing)`) and the paused clones
   are seeked. The originals never dispatch `transitionend`, `animationend` or `finish` again.
 - **Adapters** render their engines at exact times with callbacks muted: GSAP with
-  `totalTime(t, true)`, Anime.js with `seek(t, true)`.
+  `totalTime(t, true)`, Anime.js with `seek(t, true)`, Motion by writing each value's state at
+  that time and letting Motion render it.
 - Everything else is frozen, so each frame shows only the state at that time.
 
 At `capture.samples` (24) evenly spaced times per animation, MotionPR reads computed styles, the

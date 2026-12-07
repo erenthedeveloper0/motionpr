@@ -22,6 +22,12 @@ variant on an M-series MacBook). Comparison and report generation take milliseco
 | Fewer, more focused scenarios (`--scenario`)           | Less coverage per run                                   |
 | `capture.waitForNetworkIdle: false` for apps that poll | No network-idle wait after navigation                   |
 
+The [reduced-motion audit](../configuration/accessibility.md) (since `0.8.0-alpha`) captures
+every scenario a second time with `prefers-reduced-motion: reduce`, without filmstrips or
+checkpoint screenshots. On the demo app in Chromium on an Apple M5, that second capture took a
+median of 14.5 s next to 25.1 s for the capture itself (three runs each). Checking its rules is
+linear in the records and small beside it: `pnpm bench` measures 83 ms for 6 000 animations.
+
 [Animated previews](../ci/animated-previews.md) (since `0.7.0-alpha`) are written with the report:
 about 0.4 s per changed checkpoint on an Apple M5 (ten previews of the demo app in 4.2 s, 77–623 KB
 each), up to `previews.max`. A run without changes writes none; `previews: { enabled: false }` skips
@@ -59,6 +65,7 @@ captures smaller.
 
 The adapters do nothing outside a capture: `motionprGsap.register()` returns `false` and wraps
 nothing, `createAnimeInstrumentation()` returns the original functions, and
-`motionprLenis.attach()` adds no listener. Their cost in production is their download size
-(about 7 kB gzipped for `/gsap`, 13 kB for `/animejs`, 5 kB for `/lenis`). Import them only in builds you
-capture if that matters.
+`createMotionInstrumentation()` installs no inspector hook, and `motionprLenis.attach()` adds no
+listener. Their cost in production is their download size (about 9 kB gzipped for `/gsap`, 13 kB
+for `/animejs`, 12 kB for `/motion`, 5 kB for `/lenis`). Import them only in builds you capture if
+that matters.

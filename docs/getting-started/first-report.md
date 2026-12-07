@@ -47,6 +47,7 @@ Press `2` for overlay, `3` for onion skin with motion paths, `5` for a per-pixel
 - [Example projects](examples.md): plain HTML, React with GSAP, and Astro with Lenis, set up
   with scenarios, a baseline and a change to try.
 - [Interaction scenarios](../features/interaction-scenarios.md): hovers, scrolls, forms, page loads.
-- [GSAP](../integrations/gsap.md), [Anime.js](../integrations/animejs.md) and
-  [Lenis](../integrations/lenis.md): JavaScript engines need one line in your app.
+- [GSAP](../integrations/gsap.md), [Anime.js](../integrations/animejs.md),
+  [Motion](../integrations/motion.md) and [Lenis](../integrations/lenis.md): JavaScript engines
+  need one line in your app.
 - [GitHub Actions](../ci/github-actions.md): run MotionPR on every pull request.

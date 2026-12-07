@@ -23,9 +23,20 @@ the evaluator and `compareEasingSamples`. Type any CSS easing.
 | CSS animations                                        | The uniform `animation-timing-function` of their keyframes; per-keyframe easings are kept separately |
 | GSAP                                                  | GSAP's own ease function (`power3.out`, `back.out(1.7)`, `steps(5)`, CustomEase)                     |
 | Anime.js                                              | Anime.js's own ease (`out(3)`, `inOutQuad`, springs), or a sampled custom function (`custom`)        |
+| Motion                                                | Motion's own ease function (`easeOut`, `backInOut`); a spring from its physics, `exact` (below)      |
 
 An easing whose curve cannot be derived is compared by name only: a different name is reported
 as `uncertain` (_curves cannot be compared numerically_), never as a regression.
+
+### Springs
+
+A spring has no fixed curve: what it does depends on its stiffness, damping, mass and the velocity
+it starts with, and its duration is how long it takes to rest. Since `0.8.0-alpha`, an animation
+with a declared spring ([Motion](../integrations/motion.md#springs)) records it, and two springs
+are compared as springs under the `spring` rule ([Severity](severity.md)): how far past its target
+it goes and how often (`Spring overshoot 22.1% → 47.4% of the distance; swings past it 4× (was
+2×) (damping 15 → 8)`), when it comes to rest, and the velocity it starts with. Its curve, sampled
+exactly from the same physics, is still drawn in the report.
 
 ## The metrics
 

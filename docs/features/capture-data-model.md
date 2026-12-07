@@ -12,6 +12,7 @@ whenever it is read; the field-level reference is in
 
 ```text
 CaptureBundle                    schemaVersion 2, motionprVersion, environment, settings, configHash
+├─ accessibility                 the reduced-motion audit of this run, when it ran (since 0.8.0-alpha)
 └─ scenarios[]                   one per scenario × viewport: status, steps, adapters, diagnostics
    └─ checkpoints[]              one per capture/screenshot step, matched across captures by label
       ├─ window                  origin, trigger, latency, end, capped
@@ -125,21 +126,22 @@ One element animated over time. This is the record of the menu from
 }
 ```
 
-| Field                      | Meaning                                                                                              |
-| -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `id`                       | `<element key>::<type>::<name>`: the matching key ([identification](animation-identification.md))    |
-| `type`                     | `css-transition`, `css-animation`, `web-animation`, `gsap`, `animejs`, `custom`                      |
-| `source` / `driver`        | Who observed it (`native`, `gsap`, `animejs`, …) and what renders it (`css`, `waapi`, `javascript`)  |
-| `startTime`                | Local time zero relative to the window origin, in ms (frame-quantized)                               |
-| `timing.easing.samples`    | The eased output at 65 evenly spaced inputs: the curve itself, for any easing an engine can evaluate |
-| `samples[]`                | Computed values, decomposed transform and border box at `capture.samples` times during replay        |
-| `completeness`             | `complete`, `partial` or `metadata-only`, with reasons. Partial data is compared as `incomplete`     |
-| `provenance`               | Per field: `declared`, `observed`, `inferred` or `unavailable` (adapters fill this in)               |
-| `parent`                   | The `TimelineRecord` this animation belongs to                                                       |
-| `progressTrace`            | Live progress of scroll-linked animations (GSAP ScrollTrigger), window-relative                      |
-| `samples[].scrollProgress` | Scroll-linked animations only (since `0.3.0-alpha`): the progress the sample was rendered at         |
-| `scrollLink`               | Scroll-linked animations (since `0.4.0-alpha`): where they run in the scroll, see below              |
-| `element.shadowHost`       | Elements inside a shadow root (since `0.5.0-alpha`): the host's key, which starts `key`              |
+| Field                      | Meaning                                                                                                                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | `<element key>::<type>::<name>`: the matching key ([identification](animation-identification.md))                                                                                                           |
+| `type`                     | `css-transition`, `css-animation`, `web-animation`, `gsap`, `animejs`, `custom`                                                                                                                             |
+| `source` / `driver`        | Who observed it (`native`, `gsap`, `animejs`, `motion`, …) and what renders it (`css`, `waapi`, `javascript`)                                                                                               |
+| `startTime`                | Local time zero relative to the window origin, in ms (frame-quantized)                                                                                                                                      |
+| `timing.easing.samples`    | The eased output at 65 evenly spaced inputs: the curve itself, for any easing an engine can evaluate                                                                                                        |
+| `samples[]`                | Computed values, decomposed transform and border box at `capture.samples` times during replay                                                                                                               |
+| `completeness`             | `complete`, `partial` or `metadata-only`, with reasons. Partial data is compared as `incomplete`                                                                                                            |
+| `provenance`               | Per field: `declared`, `observed`, `inferred` or `unavailable` (adapters fill this in)                                                                                                                      |
+| `parent`                   | The `TimelineRecord` this animation belongs to                                                                                                                                                              |
+| `progressTrace`            | Live progress of scroll-linked animations (GSAP ScrollTrigger), window-relative                                                                                                                             |
+| `samples[].scrollProgress` | Scroll-linked animations only (since `0.3.0-alpha`): the progress the sample was rendered at                                                                                                                |
+| `scrollLink`               | Scroll-linked animations (since `0.4.0-alpha`): where they run in the scroll, see below                                                                                                                     |
+| `element.shadowHost`       | Elements inside a shadow root (since `0.5.0-alpha`): the host's key, which starts `key`                                                                                                                     |
+| `spring`                   | Animations that follow a spring (Motion; since `0.8.0-alpha`): declared options, resolved physics, overshoot, settle time, initial velocity ([serialization](../advanced/capture-serialization.md#springs)) |
 
 `scrollLink` is written for ScrollTrigger animations (and by custom adapters that report it) and
 is absent otherwise, including in captures taken with `0.3.0-alpha` or earlier:

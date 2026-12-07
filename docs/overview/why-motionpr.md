@@ -41,7 +41,7 @@ change how every screen feels without changing a single assertion in your test s
 
 MotionPR earns its place in projects where motion is designed: product sites, creative
 development, design systems with motion tokens, component libraries, and apps that use GSAP,
-Anime.js or Lenis heavily. It adds a browser run per scenario and engine, so a handful of well-chosen
+Anime.js, Motion or Lenis heavily. It adds a browser run per scenario and engine, so a handful of well-chosen
 interactions (the menu, the dialog, the hero intro, the main scroll) usually covers what matters.
 
 ## When it is not

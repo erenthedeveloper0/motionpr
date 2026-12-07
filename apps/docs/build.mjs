@@ -308,9 +308,10 @@ async function buildPages(siteData) {
       layout: "landing",
       page: "home",
       active: null,
-      title: "MotionPR · Animation regression testing for CSS, WAAPI, GSAP, Anime.js and Lenis",
+      title:
+        "MotionPR · Animation regression testing for CSS, WAAPI, GSAP, Anime.js, Motion and Lenis",
       description:
-        "Your code changed. See how your interface moves. MotionPR records CSS transitions, Web Animations, GSAP, Anime.js and Lenis scroll in Chromium, compares them with an approved baseline in CI, and opens a frame-by-frame report.",
+        "Your code changed. See how your interface moves. MotionPR records CSS transitions, Web Animations, GSAP, Anime.js, Motion and Lenis scroll in Chromium, Firefox and WebKit, compares them with an approved baseline in CI, and opens a frame-by-frame report.",
       body: (up) => landingBody({ up, version: VERSION, summary: siteData.summary, engines }),
       jsonLd: [
         {

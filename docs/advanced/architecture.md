@@ -8,11 +8,12 @@ description: How the agent, adapters, replay, normalization, comparison and repo
 ## Packages
 
 ```text
-packages/core          schemas (capture/comparison v2), config, easing math, adapter protocol, storage
+packages/core          schemas (capture/comparison v2), config, easing and spring math, adapter protocol, storage
 packages/capture       Playwright runner + the in-page agent (src/agent, bundled into the runner)
-packages/comparison    matching, animation/scroll/timeline comparison, severity, visual diff
+packages/comparison    matching, animation/scroll/timeline/spring comparison, severity, visual diff,
+                       budgets, the reduced-motion audit
 packages/report        offline report viewer (React, one HTML file) + generator
-packages/adapters/*    gsap, animejs, lenis: browser code, published as @erenthedeveloper0/motionpr/<name>
+packages/adapters/*    gsap, animejs, motion, lenis: browser code, published as @erenthedeveloper0/motionpr/<name>
 packages/cli           the motionpr CLI and the public entry points; the only published package
 fixtures/demo-app      the demo site with baseline and candidate variants (every engine)
 apps/docs              this website
@@ -49,7 +50,7 @@ unless `allowCrossBrowser` is set, in which case `ENGINE_DEPENDENT_CHANGES` are 
    themselves, so the agent wraps `attachShadow`, finds declarative open roots when it scans the
    page, and polls and listens to each root directly (`packages/capture/src/agent/shadow.ts`,
    since `0.5.0-alpha`). Elements in a root are identified through its host.
-2. **Adapters** for JavaScript engines (GSAP, Anime.js, Lenis, custom) register with the agent
+2. **Adapters** for JavaScript engines (GSAP, Anime.js, Motion, Lenis, custom) register with the agent
    from inside the app. They implement one contract (`MotionprAdapter` in
    `@motionpr/core/protocol`): `collect()` animations, and optionally `collectTimelines()`,
    `collectScroll()`, `claims()` for native animations their engine created, deterministic
@@ -71,7 +72,8 @@ unless `allowCrossBrowser` is set, in which case `ENGINE_DEPENDENT_CHANGES` are 
 5. **Replay.** Native animations are replayed by cloning them (`target.animate(keyframes,
 timing)`) and seeking the paused clones, so the originals never re-dispatch
    `transitionend`/`animationend`/`finish`. Adapters render their engines at exact times with
-   callbacks muted (GSAP `totalTime(t, true)`, Anime.js `seek(t, true)`). Clones are seeked in
+   callbacks muted (GSAP `totalTime(t, true)`, Anime.js `seek(t, true)`, Motion's
+   `sampleTime(t)` written to the element's render state). Clones are seeked in
    window-relative time rounded to 1 µs, so a sample at a `steps()` boundary is the same in every
    run and every engine. Everything else is frozen. Samples (computed styles, transforms, geometry) and filmstrip frames are taken at
    deterministic times, then all state is restored.
@@ -111,7 +113,7 @@ every frame, `isAnimating()` against the entries' timing, replay at 0 %, 50 % an
 animation with values read from computed styles, a held seek across frames, `endReplay()` against
 a snapshot, `beginWindow()`, `scrollTo()`, `claims()` with a Web Animation of its own. It then
 loads the page without MotionPR and as a real capture (`runCapture()` with the adapter required).
-MotionPR's own test suites run it against the GSAP, Anime.js and Lenis adapters in all three
+MotionPR's own test suites run it against the GSAP, Anime.js, Motion and Lenis adapters in all three
 engines, and against a small engine whose `?bug=` switches break one rule each.
 
 ## Comparison and report
@@ -122,6 +124,26 @@ each change with a rule ([Severity](../features/severity.md)), diffs screenshots
 writes `comparison.json`. `@motionpr/report` copies a prebuilt viewer (React, Tailwind, fonts,
 inlined into one HTML file) and embeds both captures and the comparison as inert JSON. Frames stay
 separate files in `assets/`.
+
+## Springs
+
+An adapter can report the spring an animation follows as declared (`spring`, since
+`0.8.0-alpha`; Motion's adapter does). `packages/core/src/spring.ts` resolves it the way Motion
+does (`bounce` with `visualDuration` or `duration` into stiffness and damping), solves the
+damped oscillator for the distance moved, and stores the damping ratio, overshoot, oscillations,
+settle time and initial velocity on the record. Two springs are compared on those
+(`packages/comparison/src/springs.ts`) instead of on a duration the engine never declared.
+
+## Reduced-motion audit
+
+With `accessibility.enabled` or `--accessibility` (since `0.8.0-alpha`), `captureProject()` in
+`packages/cli/src/api.ts` runs `runCapture()` a second time with `browser.reducedMotion:
+"reduce"`, without filmstrips or checkpoint screenshots, into a temporary directory, with a
+page-load checkpoint added to each scenario (`packages/cli/src/reduced-motion.ts`). `auditReducedMotion()` (`packages/comparison/src/accessibility.ts`) measures what still
+moves in that capture, checks it against the rules and finds each finding's motion in the
+full-motion capture; the result is written into the full-motion `capture.json` as
+`accessibility`, and the reduced-motion capture is removed. A config that captures reduced
+motion already is audited from its own capture, without a second one.
 
 ## Runs against another commit
 

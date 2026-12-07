@@ -6,8 +6,8 @@ description: Set up and run MotionPR with WebKit, the engine behind Safari — i
 # WebKit
 
 WebKit is the engine behind Safari. MotionPR captures with Playwright's WebKit build (WebKit
-27.2, build 2388, with Playwright 1.65). Native CSS and Web Animations, the GSAP, Anime.js and
-Lenis adapters, and the CLI are tested in it.
+27.2, build 2388, with Playwright 1.65). Native CSS and Web Animations, the GSAP, Anime.js,
+Motion and Lenis adapters, the reduced-motion audit and the CLI are tested in it.
 
 It is **not Safari**: Playwright's WebKit is built from the same engine source, without Safari's
 own browser layer. It is the closest automatable stand-in, and MotionPR does not drive Safari.

@@ -21,7 +21,13 @@ export async function dataset(key) {
 }
 /** "motionpr-id:nav-panel" → "nav-panel"; engine labels as the report shows them. */
 export const shortKey = (k) => k.replace(/^(motionpr-id|test-id|id|aria):/, "");
-export const ENGINE_LABEL = { native: "Native", gsap: "GSAP", animejs: "Anime.js", lenis: "Lenis" };
+export const ENGINE_LABEL = {
+  native: "Native",
+  gsap: "GSAP",
+  animejs: "Anime.js",
+  motion: "Motion",
+  lenis: "Lenis",
+};
 export function engineOf(source, type) {
   if (source === "native") return type === "web-animation" ? "WAAPI" : "Native CSS";
   return ENGINE_LABEL[source] ?? source ?? "—";

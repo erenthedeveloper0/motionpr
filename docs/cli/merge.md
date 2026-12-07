@@ -35,7 +35,9 @@ Shards are put together only when they are the shards of one run. `merge` exits 
   shards.
 
 The merged capture keeps the filters the shards shared as its `selection` (none when the run
-covered every scenario), and the first shard's environment.
+covered every scenario), and the first shard's environment. When the shards were captured with
+the [reduced-motion audit](../configuration/accessibility.md) (since `0.8.0-alpha`), their
+findings, failed scenarios and counts add up into the merged capture's `accessibility`.
 
 ```bash
 npx motionpr merge shards/1 shards/2 shards/3 shards/4
