@@ -55,6 +55,8 @@ export type {
   BudgetResult,
   BudgetFinding,
   BudgetSeverity,
+  SpringRecord,
+  AdapterSpring,
   PreviewsConfig,
   ReportPreview,
   SkippedPreview,

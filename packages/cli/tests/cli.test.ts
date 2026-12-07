@@ -41,7 +41,7 @@ describe("detectProject", () => {
       JSON.stringify({
         scripts: { dev: "vite" },
         devDependencies: { vite: "8" },
-        dependencies: { react: "19" },
+        dependencies: { react: "19", motion: "15" },
       }),
     );
     expect(await detectProject(dir)).toMatchObject({
@@ -49,6 +49,7 @@ describe("detectProject", () => {
       url: "http://localhost:5173",
       devCommand: "npm run dev",
       typescript: false,
+      engines: ["motion"],
     });
   });
 
@@ -90,12 +91,16 @@ describe("templates", () => {
       devCommand: null,
       framework: "Vite",
       exampleScenario: true,
-      engines: ["gsap", "animejs", "lenis"],
+      engines: ["gsap", "animejs", "motion", "lenis"],
     });
     expect(source).toContain('{ name: "gsap", required: true }');
     expect(source).toContain('{ name: "animejs", required: true }');
+    expect(source).toContain('{ name: "motion", required: true }');
     expect(source).toContain('{ name: "lenis", required: true }');
     expect(source).toContain("motionprLenis.attach(lenis)");
+    expect(source).toContain(
+      'import { createMotionInstrumentation } from "@erenthedeveloper0/motionpr/motion"',
+    );
     const file = join(dir, "config-engines.ts");
     await writeFile(
       file,
@@ -107,7 +112,12 @@ describe("templates", () => {
     const raw = await createJiti(import.meta.url, { moduleCache: false }).import(file, {
       default: true,
     });
-    expect(resolveConfig(raw).adapters.map((a) => a.name)).toEqual(["gsap", "animejs", "lenis"]);
+    expect(resolveConfig(raw).adapters.map((a) => a.name)).toEqual([
+      "gsap",
+      "animejs",
+      "motion",
+      "lenis",
+    ]);
   });
 
   it("suggests motion budgets that are valid once uncommented", () => {

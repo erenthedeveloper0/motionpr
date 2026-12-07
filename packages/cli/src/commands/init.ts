@@ -80,7 +80,7 @@ export async function detectProject(cwd: string): Promise<ProjectInfo> {
     devCommand: script ? `${run} ${script}` : null,
     packageManager,
     typescript: (await pathExists(join(cwd, "tsconfig.json"))) || Boolean(deps.typescript),
-    engines: ["gsap", "animejs", "lenis"].filter((e) => Boolean(deps[e])),
+    engines: ["gsap", "animejs", "motion", "lenis"].filter((e) => Boolean(deps[e])),
     hasMotionprDependency: Boolean(deps[MOTIONPR_PACKAGE]),
   };
 }

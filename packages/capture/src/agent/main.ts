@@ -44,6 +44,7 @@ import {
   diagnosticProblems,
   formatProblems,
   scrollTrackProblems,
+  springOf,
   timelineProblems,
   type ContractProblem,
 } from "@motionpr/core/adapter-contract";
@@ -663,6 +664,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       },
       notes,
       samplable,
+      spring: claim ? springOf(claim.spring) : null,
     };
   }
 
@@ -823,6 +825,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       group: a.group ?? null,
       meta: a.meta ?? {},
       notes: [...(a.notes ?? [])],
+      spring: springOf(a.spring),
       samplable:
         a.samplable &&
         a.target !== null &&

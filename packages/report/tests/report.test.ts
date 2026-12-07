@@ -4,9 +4,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateReport, REPORT_DATA_PLACEHOLDER } from "../src/generator/index.ts";
 import {
+  ENGINE_LABEL,
   assertReportData,
   boxAt,
   buildModel,
+  engineOf,
+  kindLabel,
   frameAt,
   progressAt,
   resolveLink,
@@ -243,6 +246,21 @@ describe("viewer model", () => {
 
   it("rejects foreign data", () => {
     expect(() => assertReportData({ kind: "other" })).toThrow(/MotionPR report data/);
+  });
+});
+
+describe("Motion in the viewer", () => {
+  it("labels Motion records by how they run", () => {
+    const js = { ...anim({ type: "custom" }), source: "motion", driver: "javascript" as const };
+    const waapi = { ...js, type: "web-animation" as const, driver: "waapi" as const };
+    const layout = { ...js, meta: { motionValue: "layout", fromBox: "0,0 100×100" } };
+    expect(engineOf(js)).toBe("motion");
+    expect(ENGINE_LABEL[engineOf(waapi)]).toBe("Motion");
+    expect([kindLabel(js), kindLabel(waapi), kindLabel(layout)]).toEqual([
+      "Motion",
+      "Motion · WAAPI",
+      "Motion · layout",
+    ]);
   });
 });
 

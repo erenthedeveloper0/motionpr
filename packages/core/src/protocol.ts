@@ -16,6 +16,7 @@ export const SUPPORTED_ENGINE_RANGES = {
   gsap: ">=3.12.0 <4.0.0",
   animejs: ">=4.0.0 <5.0.0",
   lenis: ">=1.1.0 <2.0.0",
+  motion: ">=15.0.0 <16.0.0",
 } as const;
 
 /**
@@ -133,6 +134,34 @@ export interface AdapterAnimation {
   easingKind?: "css" | "gsap" | "animejs" | "custom" | "unknown";
   /** `exact` when samples come from a known easing definition, `sampled` for opaque functions. */
   easingSamplesSource?: "exact" | "sampled";
+  /**
+   * The spring this animation follows, as declared (Motion's `type: "spring"`). MotionPR derives
+   * overshoot, settle time and initial velocity from it and compares animations as springs.
+   * Optional (since `0.8.0-alpha`); a malformed value is ignored.
+   */
+  spring?: AdapterSpring | null;
+}
+
+/**
+ * A spring as declared to the engine (see {@link AdapterAnimation.spring}). Every member is
+ * optional: give what the developer set, and the engine's defaults resolve the rest the way
+ * Motion does. Durations in ms, velocity in value units per second.
+ */
+export interface AdapterSpring {
+  stiffness?: number;
+  damping?: number;
+  mass?: number;
+  /** -1..1: 0 is critically damped, towards 1 bouncier. */
+  bounce?: number;
+  visualDuration?: number;
+  duration?: number;
+  /** Initial velocity in value units per second. */
+  velocity?: number;
+  restDelta?: number;
+  restSpeed?: number;
+  /** Numeric start and target of the value it moves; null (or absent) when not numeric. */
+  from?: number | null;
+  to?: number | null;
 }
 
 /**
@@ -209,12 +238,14 @@ export interface AdapterScrollTrack {
   meta?: Record<string, MetaValue>;
 }
 
-/** Native animations an adapter created itself (e.g. Anime.js `waapi.animate()`). */
+/** Native animations an adapter created itself (e.g. Anime.js `waapi.animate()`, Motion's WAAPI path). */
 export interface AdapterClaim {
   name?: string | null;
   group?: string | null;
   meta?: Record<string, MetaValue>;
   provenance?: Record<string, ProvenanceValue>;
+  /** The spring the engine traced into the animation's easing (since `0.8.0-alpha`). */
+  spring?: AdapterSpring | null;
 }
 
 export interface AdapterDiagnostic {
@@ -228,7 +259,7 @@ export type AdapterCapability =
   "animations" | "timelines" | "staggers" | "replay" | "scroll" | "scroll-control" | "waapi-claims";
 
 /**
- * Contract implemented by every adapter running inside the page (GSAP, Anime.js, Lenis, custom):
+ * Contract implemented by every adapter running inside the page (GSAP, Anime.js, Motion, Lenis, custom):
  * adapter protocol 2. Every member except `name` and `collect` is optional; the agent checks
  * capabilities before calling. Adapters must never throw out of these methods into application
  * code, must not re-fire application callbacks, and must leave engine state as they found it
@@ -336,7 +367,14 @@ export interface RawAnimation {
   meta: Record<string, MetaValue>;
   notes: string[];
   samplable: boolean;
+  /** The declared spring (checked by the agent), or null/absent when the animation has none. */
+  spring?: RawSpring | null;
 }
+
+/** {@link AdapterSpring} as the agent hands it to Node: finite numbers only. */
+export type RawSpring = {
+  [K in Exclude<keyof AdapterSpring, "from" | "to">]?: number;
+} & { from: number | null; to: number | null };
 
 /** {@link AdapterScrollLink} as the agent hands it to Node: the scroller as its element key. */
 export interface RawScrollLink {

@@ -12,6 +12,7 @@
     "./semver": "./src/semver.ts",
     "./identity": "./src/identity.ts",
     "./easing": "./src/easing/index.ts",
+    "./spring": "./src/spring.ts",
     "./timeline": "./src/timeline.ts",
     "./values": "./src/values.ts",
     "./markdown": "./src/markdown.ts",

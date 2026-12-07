@@ -104,6 +104,8 @@ try {
     "dist/animejs.d.ts",
     "dist/lenis.js",
     "dist/lenis.d.ts",
+    "dist/motion.js",
+    "dist/motion.d.ts",
     "dist/viewer/index.html",
     "dist/demo-app/index.html",
     "README.md",
@@ -161,6 +163,12 @@ try {
     check(!deps.includes(engine), `${engine} is not a dependency`);
     check(pkg.peerDependenciesMeta?.[engine]?.optional === true, `${engine} is an optional peer`);
   }
+  // The Motion adapter never imports Motion (it listens on Motion's inspector hook), so Motion is
+  // no peer either: npm would refuse projects whose Motion is outside the tested range.
+  check(
+    !deps.includes("motion") && !(pkg.peerDependencies && "motion" in pkg.peerDependencies),
+    "motion is neither a dependency nor a peer",
+  );
   const allDeps = { ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.devDependencies };
   check(
     !Object.values(allDeps).some(
@@ -207,6 +215,7 @@ try {
       ["createAnimeInstrumentation", "resolveEaseName", "sampleEase", "SUPPORTED_ANIMEJS_RANGE"],
     ],
     ["lenis", ["motionprLenis", "readState", "SUPPORTED_LENIS_RANGE"]],
+    ["motion", ["createMotionInstrumentation", "SUPPORTED_MOTION_RANGE"]],
   ]) {
     const file = join(pkgDir, `dist/${entry}.js`);
     const source = readFileSync(file, "utf8");
@@ -264,10 +273,11 @@ try {
       const g = await import("${pkg.name}/gsap");
       const a = await import("${pkg.name}/animejs");
       const l = await import("${pkg.name}/lenis");
+      const mo = await import("${pkg.name}/motion");
       const p = await import("${pkg.name}/package.json", { with: { type: "json" } });
       console.log(JSON.stringify({
         defineConfig: typeof m.defineConfig, loadConfig: typeof m.loadConfig, compareCaptures: typeof m.compareCaptures,
-        gsap: typeof g.motionprGsap?.register, animejs: typeof a.createAnimeInstrumentation, lenis: typeof l.motionprLenis?.attach,
+        gsap: typeof g.motionprGsap?.register, animejs: typeof a.createAnimeInstrumentation, lenis: typeof l.motionprLenis?.attach, motion: typeof mo.createMotionInstrumentation,
         version: m.MOTIONPR_VERSION, pkg: p.default.version,
       }));`;
     const api = JSON.parse(
@@ -280,8 +290,11 @@ try {
       `${pkg.name} exports defineConfig, loadConfig, compareCaptures`,
     );
     check(
-      api.gsap === "function" && api.animejs === "function" && api.lenis === "function",
-      "the gsap, animejs and lenis entry points resolve through the exports map",
+      api.gsap === "function" &&
+        api.animejs === "function" &&
+        api.lenis === "function" &&
+        api.motion === "function",
+      "the gsap, animejs, lenis and motion entry points resolve through the exports map",
     );
     check(
       api.version === pkg.version && api.pkg === pkg.version,
@@ -294,8 +307,10 @@ try {
 import { motionprGsap, SUPPORTED_GSAP_RANGE } from "${pkg.name}/gsap";
 import { createAnimeInstrumentation } from "${pkg.name}/animejs";
 import { motionprLenis } from "${pkg.name}/lenis";
+import { createMotionInstrumentation, type MotionInstrumentation } from "${pkg.name}/motion";
+const motion: MotionInstrumentation = createMotionInstrumentation({ version: "15.0.1" });
 const config: MotionprConfig = defineConfig({ baseURL: "http://localhost:3000", scenarios: [{ id: "home", steps: [{ type: "capture", label: "loaded" }] }] });
-export { config, motionprGsap, SUPPORTED_GSAP_RANGE, createAnimeInstrumentation, motionprLenis };
+export { config, motionprGsap, SUPPORTED_GSAP_RANGE, createAnimeInstrumentation, motionprLenis, motion };
 `,
     );
     writeFileSync(

@@ -25,6 +25,10 @@ const ROWS: {
   get: Getter;
   fmt?: (v: number) => string;
   numeric?: boolean;
+  /** Formats the candidate − baseline difference (default: milliseconds). */
+  delta?: (d: number) => string;
+  /** Shown only when either side declares a spring (Motion and other spring engines). */
+  spring?: true;
 }[] = [
   {
     label: "Duration",
@@ -70,6 +74,41 @@ const ROWS: {
     kinds: [],
     get: (r) =>
       r.timing.effectiveEasing.scope === "segment" ? "per keyframe segment" : "whole iteration",
+  },
+  {
+    label: "Spring overshoot",
+    kinds: ["easing"],
+    get: (r) => r.spring?.overshoot ?? null,
+    fmt: (v) => (v ? `${percent(v, 1)} of the distance` : "none"),
+    numeric: true,
+    delta: (d) => signed(d * 100, 1, " pt"),
+    spring: true,
+  },
+  {
+    label: "Spring settles",
+    kinds: ["duration"],
+    get: (r) => (r.spring ? (r.spring.settleTime ?? "not within 20 s") : null),
+    fmt: (v) => ms(v),
+    numeric: true,
+    spring: true,
+  },
+  {
+    label: "Damping ratio",
+    kinds: [],
+    get: (r) => r.spring?.dampingRatio ?? null,
+    fmt: (v) => num(v, 3),
+    numeric: true,
+    delta: (d) => signed(d, 3),
+    spring: true,
+  },
+  {
+    label: "Initial velocity",
+    kinds: ["easing"],
+    get: (r) => r.spring?.initialVelocity ?? null,
+    fmt: (v) => `${num(v, 2)}× distance/s`,
+    numeric: true,
+    delta: (d) => signed(d, 2, "×"),
+    spring: true,
   },
   { label: "Source", kinds: [], get: (r) => `${r.source} · ${r.type}` },
   { label: "Timeline", kinds: [], get: (r) => r.timeline },
@@ -122,62 +161,66 @@ function TimingTable({ track, comparison }: { track: TrackView; comparison: bool
         </tr>
       </thead>
       <tbody>
-        {ROWS.map((row) => {
-          const b = track.baseline ? row.get(track.baseline) : undefined;
-          const c = track.candidate ? row.get(track.candidate) : undefined;
-          const isChanged = row.kinds.some((k) => changed.has(k));
-          const delta =
-            row.numeric && typeof b === "number" && typeof c === "number" ? c - b : null;
-          return (
-            <tr
-              key={row.label}
-              className={cx("border-t border-white/[0.04]", isChanged && "bg-sev-warning/[0.05]")}
-            >
-              <th scope="row" className="py-1.5 pr-2 text-left align-top font-normal text-g-400">
-                <span className="flex items-center gap-1.5">
-                  {isChanged && (
-                    <span className="size-1 rounded-full bg-sev-warning" aria-label="changed" />
-                  )}
-                  {row.label}
-                </span>
-              </th>
-              {sides.map((side) => (
-                <td
-                  key={side}
-                  className={cx(
-                    "py-1.5 pr-2 align-top font-mono text-[11.5px] break-words",
-                    isChanged && side === "candidate" ? "text-paper" : "text-g-200",
-                  )}
-                  title={String((side === "baseline" ? b : c) ?? "")}
-                >
-                  <Cell
-                    value={side === "baseline" ? b : c}
-                    fmt={row.fmt}
-                    missing={
-                      (side === "baseline" ? track.baseline : track.candidate)
-                        ? "Not captured for this animation"
-                        : `Animation not present in the ${side}`
-                    }
-                  />
-                </td>
-              ))}
-              {comparison && (
-                <td
-                  className={cx(
-                    "py-1.5 text-right font-mono text-[11.5px]",
-                    delta ? "text-sev-warning" : "text-g-500",
-                  )}
-                >
-                  {delta === null
-                    ? ""
-                    : row.label === "Playback rate"
-                      ? signed(delta, 2, "×")
-                      : signed(delta, 1, "ms")}
-                </td>
-              )}
-            </tr>
-          );
-        })}
+        {ROWS.filter((row) => !row.spring || track.baseline?.spring || track.candidate?.spring).map(
+          (row) => {
+            const b = track.baseline ? row.get(track.baseline) : undefined;
+            const c = track.candidate ? row.get(track.candidate) : undefined;
+            const isChanged = row.kinds.some((k) => changed.has(k));
+            const delta =
+              row.numeric && typeof b === "number" && typeof c === "number" ? c - b : null;
+            return (
+              <tr
+                key={row.label}
+                className={cx("border-t border-white/[0.04]", isChanged && "bg-sev-warning/[0.05]")}
+              >
+                <th scope="row" className="py-1.5 pr-2 text-left align-top font-normal text-g-400">
+                  <span className="flex items-center gap-1.5">
+                    {isChanged && (
+                      <span className="size-1 rounded-full bg-sev-warning" aria-label="changed" />
+                    )}
+                    {row.label}
+                  </span>
+                </th>
+                {sides.map((side) => (
+                  <td
+                    key={side}
+                    className={cx(
+                      "py-1.5 pr-2 align-top font-mono text-[11.5px] break-words",
+                      isChanged && side === "candidate" ? "text-paper" : "text-g-200",
+                    )}
+                    title={String((side === "baseline" ? b : c) ?? "")}
+                  >
+                    <Cell
+                      value={side === "baseline" ? b : c}
+                      fmt={row.fmt}
+                      missing={
+                        (side === "baseline" ? track.baseline : track.candidate)
+                          ? "Not captured for this animation"
+                          : `Animation not present in the ${side}`
+                      }
+                    />
+                  </td>
+                ))}
+                {comparison && (
+                  <td
+                    className={cx(
+                      "py-1.5 text-right font-mono text-[11.5px]",
+                      delta ? "text-sev-warning" : "text-g-500",
+                    )}
+                  >
+                    {delta === null
+                      ? ""
+                      : row.delta
+                        ? row.delta(delta)
+                        : row.label === "Playback rate"
+                          ? signed(delta, 2, "×")
+                          : signed(delta, 1, "ms")}
+                  </td>
+                )}
+              </tr>
+            );
+          },
+        )}
       </tbody>
     </table>
   );

@@ -300,6 +300,7 @@ export const SEVERITY_RULES = [
   "scroll-curve",
   "scroll-velocity",
   "scroll-overshoot",
+  "spring",
 ] as const;
 export type SeverityRule = (typeof SEVERITY_RULES)[number];
 

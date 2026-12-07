@@ -33,4 +33,5 @@ export {
   CURVE_POINTS,
 } from "./scroll.ts";
 export { compareTimelineRecords } from "./timelines.ts";
+export { springChanges } from "./springs.ts";
 export { budgetExitCode, checkBudgets } from "./budgets.ts";

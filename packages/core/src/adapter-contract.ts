@@ -9,6 +9,7 @@ import {
   type AdapterCapability,
   type AnimationType,
   type MotionprAdapter,
+  type RawSpring,
 } from "./protocol.ts";
 
 /**
@@ -87,6 +88,41 @@ const LEVELS = ["info", "warning", "error"];
 const CLOCK_TOLERANCE_MS = 3_600_000;
 /** CSS properties in kebab-case, custom properties, and the `attr:` / `prop:` forms. */
 const PROPERTY = /^(?:--[\w-]+|-?[a-z]+(?:-[a-z0-9]+)*|attr:.+|prop:.+)$/;
+
+/** Numeric members of {@link AdapterSpring}, besides `from` and `to`. */
+const SPRING_OPTIONS = [
+  "stiffness",
+  "damping",
+  "mass",
+  "bounce",
+  "visualDuration",
+  "duration",
+  "velocity",
+  "restDelta",
+  "restSpeed",
+] as const;
+
+/**
+ * An adapter's spring as the agent records it: its finite options, and `from`/`to` when finite.
+ * Null when it is absent, not an object, or sets no option and no positions.
+ */
+export function springOf(value: unknown): RawSpring | null {
+  if (!isObject(value)) return null;
+  const out: RawSpring = { from: null, to: null };
+  let any = false;
+  for (const key of SPRING_OPTIONS) {
+    const v = value[key];
+    if (isFinite(v)) {
+      out[key] = v;
+      any = true;
+    }
+  }
+  if (isFinite(value["from"]) && isFinite(value["to"])) {
+    out.from = value["from"];
+    out.to = value["to"];
+  }
+  return any || out.from !== null ? out : null;
+}
 
 /** A short, safe description of a value for problem messages. */
 export function describeValue(value: unknown): string {
@@ -402,6 +438,29 @@ export function animationProblems(
           "scrollLink.toggleActions must be a string or null.",
         );
     }
+  }
+
+  const spring = a["spring"];
+  if (spring !== undefined && spring !== null) {
+    // The agent records the finite options of a spring and ignores the rest.
+    if (!isObject(spring))
+      p.add("violation", "spring", "spring must be an object or null; it was ignored.");
+    else
+      for (const [key, value] of Object.entries(spring)) {
+        if (value === undefined || ((key === "from" || key === "to") && value === null)) continue;
+        if (key !== "from" && key !== "to" && !(SPRING_OPTIONS as readonly string[]).includes(key))
+          p.add(
+            "advice",
+            `spring.${key}`,
+            `spring.${key} is not a spring option MotionPR knows (${SPRING_OPTIONS.join(", ")}, from, to); it was ignored.`,
+          );
+        else if (!isFinite(value))
+          p.add(
+            "violation",
+            `spring.${key}`,
+            `spring.${key} must be a finite number; got ${describeValue(value)}, ignored.`,
+          );
+      }
   }
 
   if (a["target"] == null && typeof a["objectKey"] !== "string" && typeof a["name"] !== "string")

@@ -131,6 +131,7 @@ const SOURCE_LABEL: Record<string, string> = {
   gsap: "GSAP",
   animejs: "Anime.js",
   lenis: "Lenis",
+  motion: "Motion",
 };
 
 /** `motionpr-id:menu` → `menu`; other kinds of keys stay as they are. */

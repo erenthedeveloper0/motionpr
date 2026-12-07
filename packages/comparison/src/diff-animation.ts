@@ -13,6 +13,7 @@ import {
   type NumericSnapshot,
 } from "@motionpr/core";
 import type { AnimationMatch } from "./match.ts";
+import { springChanges } from "./springs.ts";
 import {
   capSeverity,
   finalizeChanges,
@@ -736,9 +737,19 @@ export function compareMatchedAnimation(
       message: match.notes.join(" ") || `Matched by ${match.method}`,
     });
   }
-  drafts.push(...timingChanges(b, c, config));
+  // Two springs are compared as springs: overshoot, rest and initial velocity replace the
+  // duration (when the engine stops evaluating it) and the easing curve.
+  const springs = b.spring && c.spring ? springChanges(b, c, config) : null;
+  drafts.push(...timingChanges(b, c, config).filter((d) => !(springs && d.kind === "duration")));
   const easing = easingChange(b, c, config);
-  if (easing.change) drafts.push(easing.change);
+  if (springs?.length) drafts.push(...springs);
+  else if (springs && easing.change)
+    drafts.push({
+      ...easing.change,
+      rule: "spring",
+      message: `Spring curve: ${easing.change.message}`,
+    });
+  else if (easing.change) drafts.push(easing.change);
   drafts.push(...propertySetChanges(b, c));
   // Scroll-linked animations are sampled at the progress the scroll reached, which differs
   // between captures: their values are compared at equal progress, not by sample index.

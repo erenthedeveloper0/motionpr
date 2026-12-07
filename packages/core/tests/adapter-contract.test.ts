@@ -14,6 +14,7 @@ import {
   formatProblems,
   isVersionRange,
   scrollTrackProblems,
+  springOf,
   timelineProblems,
   type ContractProblem,
 } from "../src/index.ts";
@@ -113,6 +114,26 @@ describe("adapter protocol 2: animation entries", () => {
 
   it("knows the capture schema's animation types", () => {
     expect([...ADAPTER_ANIMATION_TYPES]).toEqual([...ANIMATION_TYPES]);
+  });
+
+  it("checks a declared spring and records only its finite options", () => {
+    const spring = { stiffness: 300, damping: 15, from: 0, to: 200 };
+    expect(animationProblems(animation({ spring }))).toEqual([]);
+    expect(animationProblems(animation({ spring: null }))).toEqual([]);
+    expect(levels(animationProblems(animation({ spring: "stiff" })))).toEqual(["violation spring"]);
+    expect(
+      levels(
+        animationProblems(animation({ spring: { stiffness: "300", tension: 2, from: null } })),
+      ),
+    ).toEqual(["violation spring.stiffness", "advice spring.tension"]);
+    expect(springOf(spring)).toEqual(spring);
+    expect(springOf({ stiffness: Number.NaN, damping: 10, from: 0, to: "1" })).toEqual({
+      damping: 10,
+      from: null,
+      to: null,
+    });
+    expect(springOf({})).toBeNull();
+    expect(springOf("spring")).toBeNull();
   });
 });
 

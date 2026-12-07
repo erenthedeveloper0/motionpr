@@ -9,7 +9,7 @@ import { captureSelectionSchema } from "../selection.ts";
  * never embedded in the JSON.
  *
  * Version 2 separates the kinds of motion MotionPR records, because they mean different things:
- * - {@link AnimationRecord}: one animated element over time (CSS, WAAPI, GSAP, Anime.js).
+ * - {@link AnimationRecord}: one animated element over time (CSS, WAAPI, GSAP, Anime.js, Motion).
  * - {@link TimelineRecord}: a container that sequences animations (GSAP / Anime.js timelines).
  * - {@link ScrollMotionRecord}: how a scroller moved (Lenis or native scrolling). Scroll positions
  *   are observed live, never replayed, and are not treated as animation durations.
@@ -188,6 +188,47 @@ export const scrollLinkSchema = z.object({
 });
 export type ScrollLink = z.infer<typeof scrollLinkSchema>;
 
+/**
+ * The spring an animation follows (Motion's `type: "spring"`): what was declared, the physics it
+ * resolves to, and what it does when it moves the value from `from` to `to` (see
+ * `packages/core/src/spring.ts`). Absent for animations without a spring, and in captures made
+ * before `0.8.0-alpha`.
+ */
+export const springSchema = z.object({
+  /** As declared: durations in ms, velocity in value units per second. Unset options are absent. */
+  declared: z.object({
+    stiffness: z.number().optional(),
+    damping: z.number().optional(),
+    mass: z.number().optional(),
+    bounce: z.number().optional(),
+    visualDuration: z.number().optional(),
+    duration: z.number().optional(),
+    velocity: z.number().optional(),
+    restDelta: z.number().optional(),
+    restSpeed: z.number().optional(),
+  }),
+  /** Numeric start and target of the value; null for non-numeric values (sprung over 0..100). */
+  from: z.number().nullable(),
+  to: z.number().nullable(),
+  /** Resolved physics. */
+  stiffness: z.number(),
+  damping: z.number(),
+  mass: z.number(),
+  /** Below 1 the spring oscillates; 1 is critically damped. */
+  dampingRatio: z.number(),
+  /** Resolved from `duration` and `bounce`: starts from rest and ends at exactly its duration. */
+  durationBased: z.boolean(),
+  /** Furthest travel past the target, as a fraction of the distance (0 when it does not). */
+  overshoot: z.number(),
+  /** Swings past the target before it rests. */
+  oscillations: z.number().int(),
+  /** ms until it rests by Motion's rule; null when not within 20 s. */
+  settleTime: z.number().nullable(),
+  /** Initial velocity as a multiple of the distance per second; null when it moves no distance. */
+  initialVelocity: z.number().nullable(),
+});
+export type SpringRecord = z.infer<typeof springSchema>;
+
 export const ANIMATION_TYPES = [
   "css-animation",
   "css-transition",
@@ -234,6 +275,8 @@ export const animationRecordSchema = z.object({
    * and in captures made before MotionPR recorded it.
    */
   scrollLink: scrollLinkSchema.optional(),
+  /** The spring it follows (Motion), since `0.8.0-alpha`. Absent otherwise. */
+  spring: springSchema.optional(),
   playState: z.string(),
   group: z.string().nullable(),
   meta: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),

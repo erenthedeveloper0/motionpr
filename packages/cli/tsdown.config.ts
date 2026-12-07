@@ -41,4 +41,11 @@ export default defineConfig([
     target: "es2020",
     clean: false,
   },
+  {
+    ...shared,
+    entry: { motion: "src/motion.ts" },
+    platform: "browser",
+    target: "es2020",
+    clean: false,
+  },
 ]);

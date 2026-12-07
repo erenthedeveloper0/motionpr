@@ -29,13 +29,15 @@ export type Completeness = AnimationRecord["completeness"]["status"];
  * Engines a record can come from. Used for labels and the engine filter; derived from the
  * record's `source` and `driver`, never guessed from property names.
  */
-export type EngineKey = "css" | "waapi" | "gsap" | "animejs" | "lenis" | "native-scroll" | "custom";
+export type EngineKey =
+  "css" | "waapi" | "gsap" | "animejs" | "motion" | "lenis" | "native-scroll" | "custom";
 
 export const ENGINE_LABEL: Record<EngineKey, string> = {
   css: "Native CSS",
   waapi: "WAAPI",
   gsap: "GSAP",
   animejs: "Anime.js",
+  motion: "Motion",
   lenis: "Lenis",
   "native-scroll": "Native scroll",
   custom: "Custom adapter",
@@ -44,6 +46,7 @@ export const ENGINE_LABEL: Record<EngineKey, string> = {
 export function engineOf(r: Pick<AnimationRecord, "source" | "driver" | "type">): EngineKey {
   if (r.source === "gsap") return "gsap";
   if (r.source === "animejs") return "animejs";
+  if (r.source === "motion") return "motion";
   if (r.source === "native") return r.driver === "css" ? "css" : "waapi";
   return "custom";
 }
@@ -55,7 +58,7 @@ export function scrollEngineOf(r: Pick<ScrollMotionRecord, "source">): EngineKey
 /** Maps a difference's `source` to an engine (scroll differences carry `scrollKey`). */
 export function differenceEngine(d: Difference): EngineKey | null {
   if (d.scrollKey) return d.source === "lenis" ? "lenis" : "native-scroll";
-  if (d.source === "gsap" || d.source === "animejs") return d.source;
+  if (d.source === "gsap" || d.source === "animejs" || d.source === "motion") return d.source;
   if (d.source === "native") return null; // css vs waapi is decided by the record
   return d.source ? "custom" : null;
 }
@@ -185,9 +188,18 @@ export const TYPE_LABEL: Record<string, string> = {
   custom: "custom adapter",
 };
 
-/** Engine-aware label: an Anime.js-created Web Animation reads "Anime.js · WAAPI". */
+/**
+ * Engine-aware label: an Anime.js-created Web Animation reads "Anime.js · WAAPI"; a Motion
+ * layout animation (recorded with `fromBox`/`toBox` in its meta) reads "Motion · layout".
+ */
 export function kindLabel(r: AnimationRecord): string {
   if (r.source === "animejs") return r.driver === "waapi" ? "Anime.js · WAAPI" : "Anime.js";
+  if (r.source === "motion")
+    return r.driver === "waapi"
+      ? "Motion · WAAPI"
+      : "fromBox" in r.meta
+        ? "Motion · layout"
+        : "Motion";
   if (r.source !== "native" && r.source !== "gsap" && r.type === "web-animation")
     return `${r.source} · WAAPI`;
   return TYPE_LABEL[r.type] ?? r.type;
@@ -319,7 +331,7 @@ function timelineViews(
   const bById = new Map((b?.timelines ?? []).map((r) => [r.id, r]));
   const cById = new Map((c?.timelines ?? []).map((r) => [r.id, r]));
   const engine = (r: TimelineRecord): EngineKey =>
-    r.source === "gsap" ? "gsap" : r.source === "animejs" ? "animejs" : "custom";
+    r.source === "gsap" || r.source === "animejs" || r.source === "motion" ? r.source : "custom";
   if (cmp) {
     return cmp.timelines.map((tc) => {
       const baseline = bById.get(tc.key) ?? null;
