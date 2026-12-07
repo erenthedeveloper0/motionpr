@@ -42,6 +42,7 @@ export const DEFAULT_RULE_SEVERITY: Record<SeverityRule, Severity> = {
   "scroll-curve": "warning",
   "scroll-velocity": "warning",
   "scroll-overshoot": "warning",
+  spring: "warning",
 };
 
 /** Applies a configured override for `rule`. Returns null when the rule is turned off. */

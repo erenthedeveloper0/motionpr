@@ -258,6 +258,13 @@ export const KNOWN_ADAPTERS: Record<
     entry: `${MOTIONPR_PACKAGE}/animejs`,
     setup: "createAnimeInstrumentation() and its wrapAnimate/wrapTimeline functions",
   },
+  motion: {
+    label: "Motion",
+    pkg: "motion",
+    range: SUPPORTED_ENGINE_RANGES.motion,
+    entry: `${MOTIONPR_PACKAGE}/motion`,
+    setup: "createMotionInstrumentation({ version }) before Motion's first animation",
+  },
   lenis: {
     label: "Lenis",
     pkg: "lenis",

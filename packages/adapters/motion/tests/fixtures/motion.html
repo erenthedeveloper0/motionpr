@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Motion fixture</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #fff;
+        font: 14px sans-serif;
+      }
+      .box {
+        width: 80px;
+        height: 40px;
+        margin: 8px 0;
+        background: rgb(255, 0, 0);
+      }
+      .item {
+        display: inline-block;
+        width: 40px;
+        height: 40px;
+        margin-right: 8px;
+        background: rgb(0, 128, 0);
+      }
+      button {
+        margin-right: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <button data-testid="spring-js">spring (JS)</button>
+      <button data-testid="spring-waapi">spring (WAAPI)</button>
+      <button data-testid="tween">tween</button>
+      <button data-testid="stagger">stagger</button>
+      <button data-testid="loop">loop</button>
+      <button data-testid="value">value</button>
+      <button data-testid="velocity">velocity</button>
+    </div>
+    <div class="box" data-testid="width-box"></div>
+    <div class="box" data-testid="slide-box"></div>
+    <div class="box" data-testid="tween-box"></div>
+    <div class="box" data-testid="velocity-box"></div>
+    <div>
+      <span class="item" data-testid="item-1"></span><span class="item" data-testid="item-2"></span
+      ><span class="item" data-testid="item-3"></span>
+    </div>
+    <div class="box" data-testid="loop-box" style="width: 40px"></div>
+    <script src="adapter.js"></script>
+    <script>
+      window.motionpr = MotionprMotion.createMotionInstrumentation();
+    </script>
+    <script src="motion.js"></script>
+  </body>
+</html>

@@ -7,11 +7,13 @@
       "@motionpr/core/protocol": ["../core/src/protocol.ts"],
       "@motionpr/core/identity": ["../core/src/identity.ts"],
       "@motionpr/core/easing": ["../core/src/easing/index.ts"],
+      "@motionpr/core/spring": ["../core/src/spring.ts"],
       "@motionpr/capture": ["../capture/src/index.ts"],
       "@motionpr/comparison": ["../comparison/src/index.ts"],
       "@motionpr/gsap": ["../adapters/gsap/src/index.ts"],
       "@motionpr/animejs": ["../adapters/animejs/src/index.ts"],
       "@motionpr/lenis": ["../adapters/lenis/src/index.ts"],
+      "@motionpr/motion": ["../adapters/motion/src/index.ts"],
       "@motionpr/report": ["../report/src/generator/index.ts"]
     }
   },

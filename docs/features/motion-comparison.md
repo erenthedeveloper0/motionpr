@@ -54,6 +54,9 @@ delay changes it explains.
 
 - **Timelines** ([GSAP](../integrations/gsap.md), [Anime.js](../integrations/animejs.md)):
   duration, repeat, speed, labels that moved, appeared or disappeared, reordered labels.
+- **Springs** ([Motion](../integrations/motion.md#springs); since `0.8.0-alpha`): overshoot and
+  how often it swings past the target, settle time and initial velocity, in place of the curve and
+  duration differences they explain, with the declared options that changed.
 - **Scroll** ([Lenis](../integrations/lenis.md)): start, end and target position, settle
   duration, the normalized progress curve, peak velocity, overshoot, direction changes,
   smooth-scroll lag and engine options, for the document, each Lenis instance and (since

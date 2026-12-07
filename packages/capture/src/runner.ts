@@ -56,6 +56,7 @@ const execFileAsync = promisify(execFile);
 const ADAPTER_HINTS: Record<string, string> = {
   gsap: "Call motionprGsap.register(gsap) in your app (see docs/integrations/gsap.md).",
   animejs: `Wrap Anime.js with createAnimeInstrumentation() from ${MOTIONPR_PACKAGE}/animejs (see docs/integrations/animejs.md).`,
+  motion: `Call createMotionInstrumentation() from ${MOTIONPR_PACKAGE}/motion before Motion's first animation (see docs/integrations/motion.md).`,
   lenis: "Call motionprLenis.attach(lenis) after creating Lenis (see docs/integrations/lenis.md).",
 };
 

@@ -180,6 +180,21 @@ Alternatively, `run --ci --shard ${{ matrix.shard }}/4` in each job compares eac
 part of the baseline, with a report and an exit code per job. See
 [`motionpr merge`](../cli/merge.md).
 
+## Auditing reduced motion
+
+Since `0.8.0-alpha`, `--accessibility` (or `accessibility.enabled`) adds the
+[reduced-motion audit](../configuration/accessibility.md) to a run: a second capture with
+`prefers-reduced-motion: reduce`, whose findings go into the step summary, the report and the
+exit code (only when `accessibility.failOn` says so). The second capture runs the scenarios again
+in real time (without filmstrips, about 60% of the first on the demo app), so a large suite can
+audit in one engine:
+
+```yaml
+- run: npx motionpr run --ci --accessibility --browser chromium
+```
+
+With shards, each shard job audits its scenarios, and `merge` adds the audits up.
+
 ## Next
 
 - [Pull request workflow](pull-request-workflow.md): two ways to set up the comparison.

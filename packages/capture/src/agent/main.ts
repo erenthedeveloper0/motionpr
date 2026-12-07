@@ -44,6 +44,7 @@ import {
   diagnosticProblems,
   formatProblems,
   scrollTrackProblems,
+  springOf,
   timelineProblems,
   type ContractProblem,
 } from "@motionpr/core/adapter-contract";
@@ -75,6 +76,12 @@ interface Tracked {
    * still identified through that root's host (and re-found there for replay).
    */
   shadowRoot: ShadowRoot | null;
+  /**
+   * Its target was not in the document when it was discovered. Still detached at collect time,
+   * it was never on screen: a library checking what the browser supports (Motion animates a
+   * detached element to test `linear()` easing), not motion anyone saw.
+   */
+  detached: boolean;
 }
 
 /** A native scroll container (an overflow element) known in the current window. */
@@ -309,9 +316,13 @@ export function installAgent(win: Window & typeof globalThis): void {
       finished: false,
       liveAtTrigger: false,
       shadowRoot: null,
+      detached: false,
     };
     const target = anim.effect instanceof win.KeyframeEffect ? anim.effect.target : null;
-    if (target) entry.shadowRoot = shadowRootOf(target);
+    if (target) {
+      entry.shadowRoot = shadowRootOf(target);
+      entry.detached = !target.isConnected;
+    }
     tracked.set(anim, entry);
     lastDiscoveryAt = entry.discoveredAt;
     // `finish()` called in the same task as `animate()` (a common reduced-motion fallback) jumps
@@ -564,6 +575,7 @@ export function installAgent(win: Window & typeof globalThis): void {
     if (!(effect instanceof win.KeyframeEffect)) return null;
     const target = effect.target;
     if (!target || isIgnoredTarget(target)) return null;
+    if (entry.detached && !target.isConnected) return null;
     const type = nativeType(anim);
     const claim = claimOf(anim);
     const name = claim?.name ?? nativeName(anim, type);
@@ -652,6 +664,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       },
       notes,
       samplable,
+      spring: claim ? springOf(claim.spring) : null,
     };
   }
 
@@ -812,6 +825,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       group: a.group ?? null,
       meta: a.meta ?? {},
       notes: [...(a.notes ?? [])],
+      spring: springOf(a.spring),
       samplable:
         a.samplable &&
         a.target !== null &&

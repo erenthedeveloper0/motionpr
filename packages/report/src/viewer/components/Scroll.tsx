@@ -34,6 +34,7 @@ export function enginesIn(checkpoint: CheckpointView | null): EngineKey[] {
     "waapi",
     "gsap",
     "animejs",
+    "motion",
     "lenis",
     "native-scroll",
     "custom",

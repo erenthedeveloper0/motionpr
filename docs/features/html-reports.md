@@ -81,21 +81,26 @@ that was (_input → motion latency_).
 ## Inspector (right)
 
 With no animation selected: checkpoint summary, changed animations, stagger changes, the
-settled-frame visual result, [motion budget](../configuration/budgets.md) findings and diagnostics
-(warnings first, informational notes folded). A budget finding links to the animation it is about
-and to the moment a ceiling was crossed; the top bar says whether the capture is within budget.
+settled-frame visual result, [motion budget](../configuration/budgets.md) findings,
+[reduced-motion](../configuration/accessibility.md) findings and diagnostics (warnings first,
+informational notes folded). A budget finding links to the animation it is about and to the moment
+a ceiling was crossed; the top bar says whether the capture is within budget. A reduced-motion
+finding names its WCAG criterion and links to the same animation with full motion; the top bar's
+_Reduced motion_ badge counts the findings (since `0.8.0-alpha`).
 
 With an animation selected:
 
 - **Changes** with severity, the rule that produced it, and how it was measured;
 - **Timing** table, baseline vs candidate with deltas. `—` means _not captured_ (hover to see
-  why), which is different from `0`;
+  why), which is different from `0`. A spring adds its overshoot, settle time, damping ratio and
+  initial velocity (since `0.8.0-alpha`);
 - **Easing curve**: both curves over normalised time, sample points, the point of largest
   deviation, the live progress of each side and a hover crosshair with exact values;
 - **Sampled values**: a measured channel (translate, scale, rotate, opacity, box x/y/size) over time;
 - **Properties**: declared keyframe values per property;
 - **Element**: identity key, matching method and confidence, selector, live bounds;
 - **Motion budgets**: the budget findings about this animation, if any;
+- **Reduced motion**: what the reduced-motion audit found about this animation, if anything;
 - **Capture completeness**: why data is partial, if it is.
 
 ## Differences explorer

@@ -70,6 +70,7 @@ describe("docs", () => {
   it.each([
     ["gsap", "docs/integrations/gsap.md"],
     ["animejs", "docs/integrations/animejs.md"],
+    ["motion", "docs/integrations/motion.md"],
     ["lenis", "docs/integrations/lenis.md"],
   ])("documents every export of @erenthedeveloper0/motionpr/%s", (entry, doc) => {
     const names = exportedNames(read(`packages/cli/src/${entry}.ts`)).filter(
@@ -173,6 +174,9 @@ describe("docs", () => {
       "identity.attribute",
       "ignore.selectors",
       "budgets.failOn",
+      "accessibility.enabled",
+      "accessibility.maxDistance",
+      "accessibility.failOn",
       "against.install",
       "MOTIONPR_BASE_URL",
       "MOTIONPR_BROWSER_PATH",
@@ -239,7 +243,7 @@ describe("docs", () => {
 describe("versions", () => {
   it("keeps every package and MOTIONPR_VERSION on the public package's version", () => {
     const version = (JSON.parse(read("packages/cli/package.json")) as { version: string }).version;
-    expect(version).toBe("0.7.0-alpha");
+    expect(version).toBe("0.8.0-alpha");
     for (const dir of [
       "core",
       "capture",
@@ -247,6 +251,7 @@ describe("versions", () => {
       "report",
       "adapters/gsap",
       "adapters/animejs",
+      "adapters/motion",
       "adapters/lenis",
     ])
       expect(

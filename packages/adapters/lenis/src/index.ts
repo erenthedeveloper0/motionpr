@@ -3,10 +3,10 @@
  *
  * Lenis is a scroll engine, not an animation timeline, so MotionPR records what it actually
  * does: the rendered (`animatedScroll`), native (`actualScroll`) and target positions, velocity,
- * direction and state, on MotionPR's monotonic clock (`performance.now()`), for every Lenis
- * `scroll` event during a checkpoint window. These become `ScrollMotionRecord`s, compared with
- * scroll-specific metrics (distance, settle time, normalized progress curve, peak velocity,
- * overshoot) rather than animation rules.
+ * direction and state, on MotionPR's monotonic clock (`performance.now()`) and on Lenis's own
+ * (the frame time of its `raf()`), for every Lenis `scroll` event during a checkpoint window.
+ * These become `ScrollMotionRecord`s, compared with scroll-specific metrics (distance, settle
+ * time, normalized progress curve, peak velocity, overshoot) rather than animation rules.
  *
  * What the adapter never does: start a RAF loop, call `lenis.raf()`, change options (easing,
  * lerp, duration), intercept input, or call `destroy()`. It adds one `scroll` listener per Lenis
@@ -97,7 +97,7 @@ interface Session {
   id: string;
   listener: (lenis: LenisLike) => void;
   unsubscribe: (() => void) | null;
-  samples: (ScrollState & { t: number })[];
+  samples: (ScrollState & { t: number; engineTime?: number })[];
   events: number;
   window: number;
   thinned: boolean;
@@ -113,6 +113,20 @@ function lenisVersion(): string | null {
 
 const num = (v: unknown, fallback = 0) =>
   typeof v === "number" && Number.isFinite(v) ? v : fallback;
+
+/**
+ * A sample of Lenis's state now: `t` on MotionPR's clock, when the page saw it, and `engineTime`
+ * on Lenis's, the frame time its last `raf()` computed the position for. Frames the page could not
+ * run on time run back to back, each with its own frame time: their positions arrive a fraction of
+ * a millisecond apart but are a frame apart on Lenis's clock, which the movement is timed on.
+ */
+function sampleOf(lenis: LenisLike): ScrollState & { t: number; engineTime?: number } {
+  const t = performance.now();
+  const state = readState(lenis);
+  return typeof lenis.time === "number" && Number.isFinite(lenis.time)
+    ? { t, ...state, engineTime: lenis.time }
+    : { t, ...state };
+}
 
 /** Reads the public state of a Lenis instance. Missing fields fall back to neutral values. */
 export function readState(lenis: LenisLike): ScrollState {
@@ -263,7 +277,7 @@ class LenisAdapter implements MotionprAdapter {
       session.samples.splice(1, 1);
       session.thinned = true;
     }
-    session.samples.push({ t: performance.now(), ...readState(lenis) });
+    session.samples.push(sampleOf(lenis));
   }
 
   /** Starts a window with the scroller's state at rest, so curves begin where it was. */
@@ -271,7 +285,7 @@ class LenisAdapter implements MotionprAdapter {
     session.window = this.#window;
     session.events = 0;
     session.thinned = false;
-    session.samples = [{ t: performance.now(), ...readState(session.lenis) }];
+    session.samples = [sampleOf(session.lenis)];
   }
 
   beginWindow(): void {
@@ -289,7 +303,7 @@ class LenisAdapter implements MotionprAdapter {
       if (session.window !== this.#window) this.#reset(session);
       const lenis = session.lenis;
       // Close the curve with the current (settled) state.
-      const samples = [...session.samples, { t: performance.now(), ...readState(lenis) }];
+      const samples = [...session.samples, sampleOf(lenis)];
       const moved = samples.some(
         (s, i) => i > 0 && Math.abs(s.animatedScroll - samples[i - 1]!.animatedScroll) > 0.01,
       );

@@ -199,6 +199,15 @@ describe("configHash", () => {
     const c = resolveConfig({ ...minimal, capture: { samples: 12 } });
     expect(configHash(c)).not.toBe(configHash(resolveConfig(minimal)));
   });
+
+  it("leaves the reduced-motion audit out: turning it on changes no captured data", () => {
+    const audited = resolveConfig({
+      ...minimal,
+      accessibility: { enabled: true, maxDistance: 24, failOn: "warning" },
+    });
+    expect(audited.accessibility.enabled).toBe(true);
+    expect(configHash(audited)).toBe(configHash(resolveConfig(minimal)));
+  });
 });
 
 describe("utilities", () => {

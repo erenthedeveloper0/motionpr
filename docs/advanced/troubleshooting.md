@@ -163,6 +163,17 @@ the baseline would hold scenarios that cannot be compared with one another. Capt
 scenario (or merge the shards of a run) and accept that capture. A `capture.concurrency` that
 depends on the environment (`ci ? 2 : 1`) changes the config hash; pass `--workers` instead.
 
+## The reduced-motion audit names motion my styles turn off
+
+The audit reports what the reduced-motion capture recorded: the page did not turn that motion
+off under `prefers-reduced-motion: reduce` in that browser. A finding whose `fullMotion` is
+`unchanged` moves exactly as it does with full motion, so the preference changes nothing there.
+Check that the media query wraps the animation itself (not only its duration), and that
+JavaScript engines read the preference (`matchMedia("(prefers-reduced-motion: reduce)")`, or
+Motion's `MotionConfig reducedMotion="user"`, which turns transform and layout animations off and
+keeps `opacity` and colours). Motion you have reviewed and keep goes in
+`accessibility.ignore.elements` ([Reduced-motion audit](../configuration/accessibility.md)).
+
 ## The report shows "Report unavailable"
 
 The HTML file has no data embedded (for example the bare template was copied). Regenerate:
@@ -173,12 +184,12 @@ npx motionpr report --regenerate
 
 ## Exit codes
 
-| Code      | Meaning                                                                                        |
-| --------- | ---------------------------------------------------------------------------------------------- |
-| 0         | Success; comparison within thresholds                                                          |
-| 1         | A configured regression threshold was exceeded (`comparison.failOn` or `budgets.failOn`)       |
-| 2         | Configuration, execution or comparison error (including failed captures in `motionpr capture`) |
-| 130 / 143 | Interrupted (Ctrl+C / SIGTERM); servers and the browser are shut down first                    |
+| Code      | Meaning                                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------------------------- |
+| 0         | Success; comparison within thresholds                                                                            |
+| 1         | A configured regression threshold was exceeded (`comparison.failOn`, `budgets.failOn` or `accessibility.failOn`) |
+| 2         | Configuration, execution or comparison error (including failed captures in `motionpr capture`)                   |
+| 130 / 143 | Interrupted (Ctrl+C / SIGTERM); servers and the browser are shut down first                                      |
 
 ## Known capture limitations
 
@@ -209,7 +220,8 @@ npx motionpr report --regenerate
 - **Scroll is not replayed:** filmstrips of scroll windows show the final scroll position.
 - **Engines created before MotionPR's adapters** (GSAP tweens before `register()`, Anime.js
   instances created with the unwrapped functions) need `track()` and may be recorded with less
-  detail; see each integration guide.
+  detail; Motion animations started before `createMotionInstrumentation()` are not reported to
+  it at all (`MOTION_NOTHING_OBSERVED`); see each integration guide.
 
 ## Diagnostic codes
 

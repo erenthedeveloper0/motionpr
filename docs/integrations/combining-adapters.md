@@ -1,6 +1,6 @@
 ---
 title: Combining adapters
-description: Use native animations, GSAP, Anime.js and Lenis together, and read their relationships.
+description: Use native animations, GSAP, Anime.js, Motion and Lenis together, and read their relationships.
 ---
 
 # Combining adapters
@@ -8,12 +8,12 @@ description: Use native animations, GSAP, Anime.js and Lenis together, and read 
 A creative site rarely uses one engine. MotionPR records every engine in the same checkpoint,
 on one clock, and keeps their meaning separate:
 
-| Record               | What it is                                         | Produced by                                                                                                                     |
-| -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `AnimationRecord`    | One element animated over time                     | CSS (`driver: css`), WAAPI (`waapi`), GSAP and Anime.js (`javascript`), Anime.js `waapi.animate()` (`waapi`, `source: animejs`) |
-| `TimelineRecord`     | A container that sequences animations, with labels | GSAP and Anime.js timelines                                                                                                     |
-| `ScrollMotionRecord` | How a scroller moved                               | Lenis (`source: lenis`) and native scrolling (`source: native`)                                                                 |
-| `FrameSample`        | Computed values of one animation at one instant    | Deterministic replay                                                                                                            |
+| Record               | What it is                                         | Produced by                                                                                                                                                                       |
+| -------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AnimationRecord`    | One element animated over time                     | CSS (`driver: css`), WAAPI (`waapi`), GSAP, Anime.js and Motion (`javascript`), Anime.js `waapi.animate()` and Motion's WAAPI animations (`waapi`, `source: animejs` or `motion`) |
+| `TimelineRecord`     | A container that sequences animations, with labels | GSAP and Anime.js timelines                                                                                                                                                       |
+| `ScrollMotionRecord` | How a scroller moved                               | Lenis (`source: lenis`) and native scrolling (`source: native`)                                                                                                                   |
+| `FrameSample`        | Computed values of one animation at one instant    | Deterministic replay                                                                                                                                                              |
 
 ```ts
 // motionpr.config.ts
@@ -38,13 +38,14 @@ export default defineConfig({
 ```
 
 Connect each engine in the app as its guide describes ([GSAP](gsap.md), [Anime.js](animejs.md),
-[Lenis](lenis.md)). Order does not matter, and each one is a no-op outside a capture.
+[Motion](motion.md), [Lenis](lenis.md)). Order does not matter, and each one is a no-op outside a capture.
 
 ## No duplicate records
 
 - An animation is recorded by exactly one source. Anime.js `waapi.animate()` creates real Web
   Animations; the Anime.js adapter _claims_ them, so MotionPR's native collector records them
-  once, labelled `source: animejs`, `driver: waapi`.
+  once, labelled `source: animejs`, `driver: waapi`. The Motion adapter claims the Web Animations
+  Motion creates the same way (`source: motion`, since `0.8.0-alpha`).
 - When Lenis drives the document scroller, the native document scroll is not recorded again;
   when it drives a scroll container (`wrapper`), that container is not recorded again as a native
   scroll container.
@@ -81,7 +82,7 @@ _â€œScroll-linked translateY differs by up to 120px at the same scroll progressâ
 ## Filtering by engine
 
 The report's timeline and difference list can be filtered by engine: Native CSS, WAAPI, GSAP,
-Anime.js, Lenis (and Native scroll when present). Every difference carries its `source`, and
+Anime.js, Motion, Lenis (and Native scroll when present). Every difference carries its `source`, and
 JSON/Markdown output include it.
 
 ## Tested combinations
@@ -91,5 +92,6 @@ JSON/Markdown output include it.
 | GSAP + Lenis (ScrollTrigger via `gsap.ticker`)    | demo app `lenis-journal`, CLI end-to-end test               |
 | Anime.js + native CSS transitions                 | Anime.js browser tests, demo app                            |
 | Anime.js + WAAPI (`waapi.animate`, no duplicates) | Anime.js browser tests                                      |
+| Motion + WAAPI (claimed, no duplicates)           | Motion browser tests                                        |
 | GSAP + native animations                          | GSAP browser tests, demo app                                |
 | GSAP + Anime.js + Lenis in one page               | demo app (11 scenarios), `motionpr run` CLI end-to-end test |

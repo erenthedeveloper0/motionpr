@@ -95,6 +95,10 @@
         top: 470px;
         background: #6c0;
       }
+      #w-late {
+        top: 520px;
+        background: #c60;
+      }
       button {
         position: absolute;
         right: 20px;
@@ -107,6 +111,7 @@
     <button data-testid="css-anim" type="button" style="top: 100px">css animation</button>
     <button data-testid="waapi" type="button" style="top: 140px">waapi</button>
     <button data-testid="waapi-cancel" type="button" style="top: 180px">waapi cancel</button>
+    <button data-testid="waapi-detached" type="button" style="top: 220px">waapi detached</button>
     <div class="box" id="multi" data-testid="multi"></div>
     <div class="box" id="quick" data-testid="quick"></div>
     <div class="box" id="slider" data-testid="slider"></div>
@@ -168,6 +173,26 @@
         const move = [{ transform: "translateX(0px)" }, { transform: "translateX(240px)" }];
         const cancel = $("w-cancel").animate(move, { duration: 800, id: "w-cancel" });
         setTimeout(() => cancel.cancel(), 120);
+      });
+      document.querySelector("[data-testid=waapi-detached]").addEventListener("click", () => {
+        // How a library checks what the browser supports (Motion tests linear() easing this
+        // way): an element that never joins the document, animated with nothing to see.
+        document
+          .createElement("div")
+          .animate(
+            { opacity: [0, 1] },
+            { duration: 300, easing: "linear(0, 0.5, 1)", id: "probe" },
+          );
+        // Created detached and attached in the same task: on screen, so recorded.
+        const late = document.createElement("div");
+        late.className = "box";
+        late.id = "w-late";
+        late.dataset.testid = "w-late";
+        late.animate([{ transform: "translateX(0px)" }, { transform: "translateX(240px)" }], {
+          duration: 300,
+          id: "w-late",
+        });
+        document.body.append(late);
       });
     </script>
   </body>

@@ -17,13 +17,15 @@ CaptureBundle
 │                              arch, osRelease, node, playwright, ci, capabilities
 ├─ settings, configHash, selection?  (the --scenario / --viewport / --shard of a partial capture)
 ├─ assets: { "<id>.png": { file: "assets/<id>.png", width, height, bytes } }
+├─ accessibility?             the reduced-motion audit of the run (see Accessibility below)
 └─ scenarios[]: ScenarioResult
    ├─ adapters[]: AdapterStatus        (id, protocol, engineVersion, supportedRange, versionStatus, status, capabilities, diagnostics)
    ├─ steps[], diagnostics[]
    └─ checkpoints[]: Checkpoint
       ├─ window (origin, trigger, latency, end, capped)
       ├─ animations[]: AnimationRecord (type, source, driver, provenance, parent, timing,
-      │                                  properties, samples[]: FrameSample, progressTrace, …)
+      │                                  properties, samples[]: FrameSample, progressTrace,
+      │                                  spring?, …)
       ├─ timelines[]: TimelineRecord   (duration, iterations, labels, children, …)
       ├─ scrollMotion[]: ScrollMotionRecord (axis, wrapper, config, samples[]: ScrollSample, …)
       ├─ correlations[]: { scroll, animation, kind: "scroll-linked" | "overlap", overlapMs }
@@ -106,6 +108,63 @@ capture is read; `0.6.0-alpha` ignores it. A capture made with `--shard i/n` als
 (`<scenario>@<viewport>`) the shard captured; it covers exactly those.
 [`motionpr merge`](../cli/merge.md) turns the shards of a run back into one capture, without
 `shard`. The capture schema stays at version 2.
+
+MotionPR 0.8 adds two optional fields: `spring` on animation records that follow a spring
+([Springs](#springs)) and `accessibility` on the capture when the run audited reduced motion
+([Accessibility](#accessibility)). Both are absent from older captures, which read unchanged, and
+`0.7.0-alpha` ignores both when it reads a 0.8 capture. Comparisons of springs use the existing
+change kinds (`easing`, `duration`) with `rule: "spring"`, so `0.7.0-alpha` reads 0.8 comparisons
+too. The capture schema stays at version 2 and the comparison schema at version 2.
+
+## Springs
+
+An animation that follows a spring (Motion's `type: "spring"`, see
+[Motion](../integrations/motion.md#springs)) carries `spring`, since `0.8.0-alpha`:
+
+| Field                          | Meaning                                                                                                                                                                                            |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `declared`                     | The options as the page passed them: `stiffness`, `damping`, `mass`, `bounce`, `visualDuration` and `duration` (ms), `velocity`, `restDelta`, `restSpeed`. Options the page left unset are absent. |
+| `from`, `to`                   | Numeric start and target of the value; `null` for values that are not numbers (the spring then runs over 0..100).                                                                                  |
+| `stiffness`, `damping`, `mass` | The physics the options resolve to, the way Motion resolves them (`bounce` and `visualDuration` included).                                                                                         |
+| `dampingRatio`                 | Below 1 the spring oscillates; 1 is critically damped.                                                                                                                                             |
+| `durationBased`                | Resolved from `duration` and `bounce`: it starts from rest and ends at exactly its duration.                                                                                                       |
+| `overshoot`                    | Furthest travel past the target, as a fraction of the distance (0 when it does not go past it).                                                                                                    |
+| `oscillations`                 | How many times it swings past the target before it rests.                                                                                                                                          |
+| `settleTime`                   | ms until it rests by Motion's rule (`restDelta`, `restSpeed`); `null` when it does not rest within 20 s.                                                                                           |
+| `initialVelocity`              | Initial velocity as a multiple of the distance per second; `null` when it moves no distance.                                                                                                       |
+
+Everything but `declared` is computed from the declared options, not measured; the samples of
+the same record are what the page drew. A spring's duration is `inferred` in `provenance`.
+
+## Accessibility
+
+A run with the [reduced-motion audit](../configuration/accessibility.md) on stores its result in
+`capture.json` as `accessibility`, since `0.8.0-alpha`. It is absent when the run did not audit.
+
+```text
+AccessibilityResult
+├─ status                     passed | failed (a finding at or above failOn)
+├─ failOn                     critical | warning | info | never
+├─ rules[]                    the rules that were checked (not turned off)
+├─ thresholds                 maxDistance, maxScaleChange, maxLoopDuration
+├─ checked                    scenarios, checkpoints, animations, fullMotionAnimations (null
+│                             without a full-motion capture), scrollers
+├─ failedScenarios[]          scenario keys whose reduced-motion capture failed (not audited)
+├─ counts                     critical, warning, info
+└─ findings[]: AccessibilityFinding
+   ├─ rule, severity, wcag    large-translation | zoom | scroll-linked | smooth-scroll |
+   │                          autoplay-loop; WCAG 2.3.3 or 2.2.2
+   ├─ scenario, checkpoint, element, selector?, label?
+   ├─ animations[], scroll?, properties[]
+   ├─ distance, speed, scrollRate?, scaleChange?, duration, iterations?, time?
+   ├─ fullMotion              { status: unchanged | changed | absent, distance, scaleChange? },
+   │                          or null when the checkpoint was not in the full-motion capture
+   └─ value, allowed, message
+```
+
+`rule` and `wcag` are stored as plain strings, so a capture written by a later MotionPR with more
+rules still reads here. [`motionpr merge`](../cli/merge.md) adds the audits of the shards up.
+The reduced-motion capture itself is not kept: only this result is.
 
 ## Untrusted input
 

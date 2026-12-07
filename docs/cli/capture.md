@@ -27,6 +27,7 @@ any scenario failed, or if a requested engine is not installed (nothing is captu
 | `--shard <i/n>`       | Capture part `i` of `n` of the scenario runs ([below](#shards-workers-and-engines-in-parallel)) |
 | `--workers <n>`       | Scenario runs captured at the same time (default: `capture.concurrency`)                        |
 | `--parallel`          | With several engines, capture with all of them at the same time                                 |
+| `--accessibility`     | Audit reduced motion ([below](#reduced-motion-audit)); `--no-accessibility` turns it off        |
 
 A capture made with `--scenario` or `--viewport` records those filters (`selection`). Compared
 with a complete baseline (by `run -s menu`, or `compare`), it is compared with the baseline's
@@ -38,6 +39,26 @@ With [motion budgets](../configuration/budgets.md) configured (since `0.7.0-alph
 each capture is checked against them and the findings are printed; `--json` adds a `budgets`
 object. A finding at or above `budgets.failOn` makes `capture` exit `1` (a failed scenario still
 exits `2`).
+
+## Reduced-motion audit
+
+Since `0.8.0-alpha`. With `--accessibility`, or `accessibility.enabled` in the config, each
+engine captures the scenarios a second time with `prefers-reduced-motion: reduce` and checks
+what still moves ([Reduced-motion audit](../configuration/accessibility.md)). The terminal
+prints the findings after the capture:
+
+```text
+  Reduced motion  FINDINGS  fail on: never  2 warnings
+    ▲ menu@desktop › open · WCAG 2.3.3: test-id:panel still moves 240px at up to 1900px/s with reduced motion; prefers-reduced-motion changes nothing here. Motion an interaction starts must be possib…
+    ▲ home@desktop › page load (reduced-motion audit) · WCAG 2.2.2: test-id:marquee repeats forever on its own with reduced motion, moving 600px; prefers-reduced-motion changes nothing here. Motion that starts by itself and las…
+```
+
+Without findings the line reads `PASSED` and how many animations still run with reduced motion
+(`3 of 7 animations still run`).
+
+The result is stored in `capture.json` as `accessibility`, and `--json` adds it as an
+`accessibility` object. A finding at or above `accessibility.failOn` (`never` by default) makes
+`capture` exit `1`. `--no-accessibility` skips the audit for one run when the config turns it on.
 
 ## Shards, workers and engines in parallel
 

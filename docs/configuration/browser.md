@@ -105,8 +105,11 @@ configuration; the comparison adds a `CONFIG_DIFFERS` note when the two hashes d
 
 ## Reduced motion
 
-Your reduced-motion styles are motion too. Capture them as a separate environment, with its own
-baseline directory:
+Your reduced-motion styles are motion too. To check what still moves under reduced motion
+without a second baseline, turn on the [reduced-motion audit](accessibility.md) (since
+`0.8.0-alpha`): each run captures again with `prefers-reduced-motion: reduce` and names motion
+that reduced motion should take away. To catch regressions in the reduced-motion variant itself,
+capture it as a separate environment, with its own baseline directory:
 
 ```ts
 environments: {

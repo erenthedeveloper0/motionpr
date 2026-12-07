@@ -6,8 +6,8 @@ description: Set up and run MotionPR with Firefox — installation, preferences,
 # Firefox
 
 MotionPR captures with Playwright's Firefox build (Firefox 159.0, build 1572, with Playwright
-1.65). Native CSS and Web Animations, the GSAP, Anime.js and Lenis adapters, and the CLI are
-tested in it.
+1.65). Native CSS and Web Animations, the GSAP, Anime.js, Motion and Lenis adapters, the
+reduced-motion audit and the CLI are tested in it.
 
 ## Setup
 

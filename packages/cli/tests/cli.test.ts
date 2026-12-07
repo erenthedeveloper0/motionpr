@@ -3,11 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createJiti } from "jiti";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { budgetsConfigSchema, comparisonMarkdown, mdEscape, resolveConfig } from "@motionpr/core";
+import {
+  AUDIT_LOAD_CHECKPOINT,
+  accessibilityConfigSchema,
+  budgetsConfigSchema,
+  comparisonMarkdown,
+  mdEscape,
+  resolveConfig,
+} from "@motionpr/core";
 import { PINNED_ACTIONS } from "../src/actions.ts";
 import { detectProject } from "../src/commands/init.ts";
 import { parseThreshold } from "../src/commands/compare.ts";
 import { viewportFilter } from "../src/commands/capture.ts";
+import { reducedMotionConfig } from "../src/reduced-motion.ts";
 import { configTemplate, workflowTemplate } from "../src/templates.ts";
 
 let dir: string;
@@ -41,7 +49,7 @@ describe("detectProject", () => {
       JSON.stringify({
         scripts: { dev: "vite" },
         devDependencies: { vite: "8" },
-        dependencies: { react: "19" },
+        dependencies: { react: "19", motion: "15" },
       }),
     );
     expect(await detectProject(dir)).toMatchObject({
@@ -49,6 +57,7 @@ describe("detectProject", () => {
       url: "http://localhost:5173",
       devCommand: "npm run dev",
       typescript: false,
+      engines: ["motion"],
     });
   });
 
@@ -90,12 +99,16 @@ describe("templates", () => {
       devCommand: null,
       framework: "Vite",
       exampleScenario: true,
-      engines: ["gsap", "animejs", "lenis"],
+      engines: ["gsap", "animejs", "motion", "lenis"],
     });
     expect(source).toContain('{ name: "gsap", required: true }');
     expect(source).toContain('{ name: "animejs", required: true }');
+    expect(source).toContain('{ name: "motion", required: true }');
     expect(source).toContain('{ name: "lenis", required: true }');
     expect(source).toContain("motionprLenis.attach(lenis)");
+    expect(source).toContain(
+      'import { createMotionInstrumentation } from "@erenthedeveloper0/motionpr/motion"',
+    );
     const file = join(dir, "config-engines.ts");
     await writeFile(
       file,
@@ -107,10 +120,15 @@ describe("templates", () => {
     const raw = await createJiti(import.meta.url, { moduleCache: false }).import(file, {
       default: true,
     });
-    expect(resolveConfig(raw).adapters.map((a) => a.name)).toEqual(["gsap", "animejs", "lenis"]);
+    expect(resolveConfig(raw).adapters.map((a) => a.name)).toEqual([
+      "gsap",
+      "animejs",
+      "motion",
+      "lenis",
+    ]);
   });
 
-  it("suggests motion budgets that are valid once uncommented", () => {
+  it("suggests motion budgets and the reduced-motion audit, valid once uncommented", () => {
     const source = configTemplate({
       typescript: true,
       baseURL: "http://localhost:3000",
@@ -122,6 +140,13 @@ describe("templates", () => {
     expect(line).not.toBeNull();
     const budgets = new Function(`return (${line![1]});`)() as unknown;
     expect(budgetsConfigSchema.parse(budgets).maxDuration).toBe(600);
+    const audit = /^ {2}\/\/ accessibility: (\{.*\}),$/m.exec(source);
+    expect(audit).not.toBeNull();
+    const accessibility = new Function(`return (${audit![1]});`)() as unknown;
+    expect(accessibilityConfigSchema.parse(accessibility)).toMatchObject({
+      enabled: true,
+      failOn: "never",
+    });
   });
 
   it("pins workflow actions to full commit SHAs", () => {
@@ -149,6 +174,59 @@ describe("argument helpers", () => {
       "tablet",
     ]);
     expect(viewportFilter({})).toBeUndefined();
+  });
+});
+
+describe("reduced-motion audit capture", () => {
+  const config = resolveConfig({
+    baseURL: "http://localhost:3000",
+    capture: { frames: { enabled: true } },
+    scenarios: [
+      {
+        id: "menu",
+        steps: [
+          { type: "click", selector: "#menu" },
+          { type: "capture", label: "open", frames: true },
+          { type: "screenshot", label: "settled" },
+          { type: "capture", label: "closed", maxWindow: 4000 },
+        ],
+      },
+      { id: "hero", steps: [{ type: "capture", label: "intro", screenshot: true }] },
+    ],
+  });
+
+  it("captures with reduced motion and takes no filmstrip or checkpoint screenshot", () => {
+    const audited = reducedMotionConfig(config);
+    expect(audited.browser.reducedMotion).toBe("reduce");
+    expect(audited.capture.frames.enabled).toBe(false);
+    const captures = audited.scenarios.flatMap((s) => s.steps.filter((s) => s.type === "capture"));
+    expect(captures).toHaveLength(4);
+    // A step's own `frames: true` or `screenshot: true` would otherwise win over the defaults.
+    for (const step of captures) expect(step).toMatchObject({ frames: false, screenshot: false });
+    // Everything else about a step is kept, so each checkpoint is reached as in the full capture.
+    expect(audited.scenarios[0]!.steps.slice(1)).toEqual([
+      { type: "click", selector: "#menu" },
+      { type: "capture", label: "open", frames: false, screenshot: false },
+      { type: "screenshot", label: "settled" },
+      { type: "capture", label: "closed", maxWindow: 4000, frames: false, screenshot: false },
+    ]);
+  });
+
+  it("adds a page-load checkpoint where a scenario does not begin with one", () => {
+    const [menu, hero] = reducedMotionConfig(config).scenarios;
+    expect(menu!.steps[0]).toEqual({
+      type: "capture",
+      label: AUDIT_LOAD_CHECKPOINT,
+      frames: false,
+      screenshot: false,
+    });
+    expect(hero!.steps.map((s) => s.type === "capture" && s.label)).toEqual(["intro"]);
+  });
+
+  it("leaves the run's own config as it was", () => {
+    const before = structuredClone(config);
+    reducedMotionConfig(config);
+    expect(config).toEqual(before);
   });
 });
 

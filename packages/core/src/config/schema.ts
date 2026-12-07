@@ -300,6 +300,7 @@ export const SEVERITY_RULES = [
   "scroll-curve",
   "scroll-velocity",
   "scroll-overshoot",
+  "spring",
 ] as const;
 export type SeverityRule = (typeof SEVERITY_RULES)[number];
 
@@ -459,6 +460,53 @@ export const budgetsConfigSchema = z.object({
     .default({}),
   /** Exit with code 1 when a finding at or above this severity is found. */
   failOn: z.enum(["critical", "warning", "info", "never"]).default("warning"),
+});
+
+// ---------------------------------------------------------------------------------------------
+// Motion accessibility audit (a second capture with prefers-reduced-motion: reduce)
+// ---------------------------------------------------------------------------------------------
+
+export const ACCESSIBILITY_RULES = [
+  "large-translation",
+  "zoom",
+  "scroll-linked",
+  "smooth-scroll",
+  "autoplay-loop",
+] as const;
+export type AccessibilityRule = (typeof ACCESSIBILITY_RULES)[number];
+
+export const accessibilityConfigSchema = z.object({
+  /**
+   * Capture every scenario a second time with `prefers-reduced-motion: reduce` and check what
+   * still moves. `--accessibility` / `--no-accessibility` decide for one run.
+   */
+  enabled: z.boolean().default(false),
+  /** An element that still travels further than this (px) under reduced motion is reported. */
+  maxDistance: z.number().min(0).max(10_000).default(48),
+  /**
+   * A scale that still changes by more than this fraction of its largest value (0.2: from 0.8×
+   * to 1×) under reduced motion is reported as zoom.
+   */
+  maxScaleChange: z.number().min(0).max(1).default(0.2),
+  /**
+   * Motion that plays on its own for longer than this (ms), or repeats forever, is reported as a
+   * loop. WCAG 2.2.2 sets five seconds.
+   */
+  maxLoopDuration: ms().default(5000),
+  ignore: z
+    .object({
+      /** Scenario ids (`*` / `?` globs) that are not audited. */
+      scenarios: z.array(z.string().min(1)).default([]),
+      /** Element keys (`test-id:spinner`, `*` / `?` globs) whose motion is not audited. */
+      elements: z.array(z.string().min(1)).default([]),
+    })
+    .prefault({}),
+  /** Severity of a rule's findings (`warning` by default), or `off`. */
+  severity: z
+    .partialRecord(z.enum(ACCESSIBILITY_RULES), z.enum(["critical", "warning", "info", "off"]))
+    .default({}),
+  /** Exit with code 1 when a finding at or above this severity is found (never, by default). */
+  failOn: z.enum(["critical", "warning", "info", "never"]).default("never"),
 });
 
 /** `previews`: animated previews of changed checkpoints (baseline and current on one clock). */
@@ -648,6 +696,12 @@ export const configSchema = z.object({
    */
   budgets: budgetsConfigSchema.prefault({}),
   /**
+   * Motion accessibility audit: every scenario captured a second time with
+   * `prefers-reduced-motion: reduce`, and what still moves checked against what reduced motion
+   * should take away. Not part of the config hash. See docs/configuration/accessibility.md.
+   */
+  accessibility: accessibilityConfigSchema.prefault({}),
+  /**
    * Animated previews of changed checkpoints, written next to each comparison report with a
    * `summary.md` that shows them. Not part of the config hash.
    */
@@ -670,4 +724,6 @@ export type ComparisonConfig = z.output<typeof comparisonConfigSchema>;
 export type SeverityOverride = z.infer<typeof severityOverride>;
 export type IgnoreRegion = z.infer<typeof ignoreRegionSchema>;
 export type BudgetsConfig = z.input<typeof budgetsConfigSchema>;
+export type AccessibilityConfig = z.input<typeof accessibilityConfigSchema>;
+export type ResolvedAccessibility = z.output<typeof accessibilityConfigSchema>;
 export type ResolvedBudgets = z.output<typeof budgetsConfigSchema>;

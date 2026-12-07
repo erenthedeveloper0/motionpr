@@ -4,7 +4,11 @@ import {
   canonicalEasing,
   cssEasingSamples,
   decomposeTransform,
+  describeSpring,
   parseCssNumeric,
+  resolveSpring,
+  springEasingSamples,
+  springMetrics,
   tryParseCssEasing,
   type AnimationRecord,
   type EasingDescriptor,
@@ -16,10 +20,35 @@ import {
   type RawAnimation,
   type RawSample,
   type RawScrollTrack,
+  type RawSpring,
   type RawTimeline,
   type ScrollMotionRecord,
+  type SpringRecord,
   type TimelineRecord,
 } from "@motionpr/core";
+
+/** A declared spring with the physics it resolves to and what it does over its distance. */
+export function springRecord(raw: RawSpring): SpringRecord {
+  const { from, to, ...declared } = raw;
+  const resolved = resolveSpring(declared);
+  // Motion springs non-numeric values (colours) over 0..100.
+  const metrics = springMetrics(declared, from ?? 0, to ?? 100);
+  const r4 = (n: number) => Math.round(n * 1e4) / 1e4;
+  return {
+    declared,
+    from,
+    to,
+    stiffness: r4(resolved.stiffness),
+    damping: r4(resolved.damping),
+    mass: r4(resolved.mass),
+    dampingRatio: metrics.dampingRatio,
+    durationBased: resolved.durationBased,
+    overshoot: metrics.overshoot,
+    oscillations: metrics.oscillations,
+    settleTime: metrics.settleTime,
+    initialVelocity: metrics.initialVelocity,
+  };
+}
 
 function cssEasingDescriptor(value: string, scope: EasingDescriptor["scope"]): EasingDescriptor {
   const samples = cssEasingSamples(value);
@@ -33,6 +62,18 @@ function easingDescriptors(raw: RawAnimation): {
   keyframeEasings?: string[];
   effective: EasingDescriptor;
 } {
+  if (raw.keyframes.length === 0 && raw.spring && !raw.easingSamples) {
+    // A JavaScript-driven spring: its curve is the spring's response over its settle time.
+    const { from, to, ...declared } = raw.spring;
+    const samples = springEasingSamples(declared, from ?? 0, to ?? 100);
+    const easing: EasingDescriptor = {
+      value: describeSpring(declared),
+      kind: "custom",
+      scope: "effect",
+      ...(samples ? { samples, samplesSource: "exact" as const } : {}),
+    };
+    return { easing, effective: easing };
+  }
   if (raw.keyframes.length === 0) {
     // Adapter-reported (JavaScript-driven) animation: the adapter supplies easing samples.
     const kind: EasingDescriptor["kind"] =
@@ -231,6 +272,7 @@ export function normalizeAnimations(
       timeline: raw.timeline,
       progressTrace: raw.progressTrace ?? [],
       ...(raw.scrollLink ? { scrollLink: { ...raw.scrollLink } } : {}),
+      ...(raw.spring ? { spring: springRecord(raw.spring) } : {}),
       playState: raw.playState,
       group: raw.group,
       meta: raw.meta,
@@ -317,6 +359,9 @@ export function normalizeScroll(raws: readonly RawScrollTrack[]): ScrollMotionRe
       config: raw.config,
       samples: raw.samples.map((sample) => ({
         time: sample.time,
+        ...(typeof sample.engineTime === "number" && Number.isFinite(sample.engineTime)
+          ? { engineTime: round3(sample.engineTime) }
+          : {}),
         actualScroll: round3(sample.actualScroll),
         animatedScroll: round3(sample.animatedScroll),
         targetScroll: round3(sample.targetScroll),

@@ -4,9 +4,13 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateReport, REPORT_DATA_PLACEHOLDER } from "../src/generator/index.ts";
 import {
+  ENGINE_LABEL,
+  accessibilityFindings,
   assertReportData,
   boxAt,
   buildModel,
+  engineOf,
+  kindLabel,
   frameAt,
   progressAt,
   resolveLink,
@@ -243,6 +247,76 @@ describe("viewer model", () => {
 
   it("rejects foreign data", () => {
     expect(() => assertReportData({ kind: "other" })).toThrow(/MotionPR report data/);
+  });
+});
+
+describe("Motion and the reduced-motion audit in the viewer", () => {
+  it("labels Motion records by how they run", () => {
+    const js = { ...anim({ type: "custom" }), source: "motion", driver: "javascript" as const };
+    const waapi = { ...js, type: "web-animation" as const, driver: "waapi" as const };
+    const layout = { ...js, meta: { motionValue: "layout", fromBox: "0,0 100×100" } };
+    expect(engineOf(js)).toBe("motion");
+    expect(ENGINE_LABEL[engineOf(waapi)]).toBe("Motion");
+    expect([kindLabel(js), kindLabel(waapi), kindLabel(layout)]).toEqual([
+      "Motion",
+      "Motion · WAAPI",
+      "Motion · layout",
+    ]);
+  });
+
+  it("finds a checkpoint's reduced-motion findings in the candidate", () => {
+    const record = anim({ key: "test-id:drawer" });
+    const candidate = bundle([scenario("menu", [checkpoint("open", [record])])]);
+    const finding = {
+      rule: "large-translation",
+      severity: "warning" as const,
+      wcag: "2.3.3",
+      scenario: "menu@default",
+      checkpoint: "open",
+      element: "test-id:drawer",
+      animations: [record.id],
+      properties: ["transform"],
+      distance: 200,
+      speed: 500,
+      duration: 400,
+      fullMotion: null,
+      value: "moves 200px",
+      allowed: "at most 48px",
+      message: "test-id:drawer still moves 200px",
+    };
+    candidate.accessibility = {
+      status: "passed",
+      failOn: "never",
+      rules: ["large-translation"],
+      thresholds: { maxDistance: 48, maxScaleChange: 0.2, maxLoopDuration: 5000 },
+      checked: {
+        scenarios: 1,
+        checkpoints: 1,
+        animations: 1,
+        fullMotionAnimations: null,
+        scrollers: 0,
+      },
+      failedScenarios: [],
+      counts: { critical: 0, warning: 1, info: 0 },
+      findings: [finding],
+    };
+    const data = {
+      kind: "motionpr-report",
+      schemaVersion: 1,
+      motionprVersion: "test",
+      generatedAt: "2026-12-07T00:00:00.000Z",
+      project: "test",
+      mode: "capture",
+      baseline: null,
+      candidate,
+      comparison: null,
+      notes: [],
+    } satisfies ReportData;
+    const model = buildModel(data);
+    const cp = model.scenarios[0]!.checkpoints[0]!;
+    expect(accessibilityFindings(data, cp.id)).toEqual([finding]);
+    expect(accessibilityFindings(data, cp.id, cp.tracks[0])).toEqual([finding]);
+    expect(accessibilityFindings(data, "menu@default/closed")).toEqual([]);
   });
 });
 

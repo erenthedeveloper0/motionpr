@@ -1,6 +1,7 @@
 import {
   browserLabel,
   captureBrowser,
+  type AccessibilityResult,
   type BudgetResult,
   type CaptureBundle,
   type ComparisonResult,
@@ -148,8 +149,36 @@ export function printBudgets(t: Terminal, result: BudgetResult, max = 12): void 
     t.write(`    ${t.c.dim(`+${result.findings.length - max} more in the report and in --json`)}`);
 }
 
+/** Reduced-motion audit for the terminal: a count line, then the findings. */
+export function printAccessibility(t: Terminal, result: AccessibilityResult, max = 12): void {
+  t.write();
+  const counts = { ...result.counts, uncertain: 0 };
+  const { checked } = result;
+  const fewer =
+    checked.fullMotionAnimations !== null
+      ? `${checked.animations} of ${checked.fullMotionAnimations} animations still run`
+      : `${checked.animations} animations checked`;
+  t.write(
+    `  ${t.c.bold("Reduced motion")}  ${result.status === "failed" ? t.c.red(t.c.bold("FAILED")) : result.findings.length ? t.c.yellow(t.c.bold("FINDINGS")) : t.c.green(t.c.bold("PASSED"))}  ${t.c.dim(`fail on: ${result.failOn}`)}  ${result.findings.length ? countsLine(t, counts) : t.c.dim(fewer)}`,
+  );
+  if (result.failedScenarios.length)
+    t.warn(`Not audited (the reduced-motion capture failed): ${result.failedScenarios.join(", ")}`);
+  for (const f of result.findings.slice(0, max))
+    t.write(
+      `    ${severityIcon(t, f.severity)} ${t.c.dim(`${f.scenario} › ${f.checkpoint} · WCAG ${f.wcag}:`)} ${truncate(f.message, 160)}`,
+    );
+  if (result.findings.length > max)
+    t.write(`    ${t.c.dim(`+${result.findings.length - max} more in the report and in --json`)}`);
+}
+
 function truncate(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
 
-export { budgetsMarkdown, captureMarkdown, comparisonMarkdown, mdEscape } from "@motionpr/core";
+export {
+  accessibilityMarkdown,
+  budgetsMarkdown,
+  captureMarkdown,
+  comparisonMarkdown,
+  mdEscape,
+} from "@motionpr/core";

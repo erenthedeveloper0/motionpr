@@ -6,6 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { cp, mkdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { mergeAccessibilityResults } from "./accessibility.ts";
 import { stableStringify } from "./config/resolve.ts";
 import { MotionprError } from "./errors.ts";
 import type { CaptureBundle, Diagnostic } from "./schema/capture.ts";
@@ -150,6 +151,9 @@ export function mergeShardBundles(parts: readonly CapturePart[], id?: string): C
   const selection = withoutShard(first.selection);
   if (selection) merged.selection = selection;
   else delete merged.selection;
+  const accessibility = mergeAccessibilityResults(ordered.map((p) => p.bundle.accessibility));
+  if (accessibility) merged.accessibility = accessibility;
+  else delete merged.accessibility;
   return merged;
 }
 
@@ -216,6 +220,8 @@ export function absorbPartialCapture(
   };
   delete merged.selection;
   if (baseline.selection) merged.selection = baseline.selection;
+  // The capture's accessibility audit covers its scenarios only, not the combined baseline.
+  delete merged.accessibility;
   const used = new Set(referencedAssets(merged));
   merged.assets = Object.fromEntries(Object.entries(assets).filter(([id]) => used.has(id)));
   return { bundle: merged, replaced, added, kept, removed };

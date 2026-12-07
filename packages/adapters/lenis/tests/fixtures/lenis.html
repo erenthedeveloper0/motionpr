@@ -41,7 +41,8 @@
       }
     </style>
     <script>
-      // ?lerp=, ?raf=external|ticker|auto, ?attach=0, ?orientation=horizontal, ?stop=1, ?jank=<ms>
+      // ?lerp=, ?raf=external|ticker|auto, ?attach=0, ?orientation=horizontal, ?stop=1, ?jank=<ms>,
+      // ?late=<ms>
       window.params = new URLSearchParams(location.search);
       if (params.get("orientation") === "horizontal")
         document.documentElement.classList.add("horizontal");
@@ -70,10 +71,25 @@
       window.appEvents = 0;
       lenis.on("scroll", () => window.appEvents++);
       window.rafCalls = 0;
+      // late=1 (with raf=external): after every scrollTo(), Lenis's second step reaches the page a
+      // frame late and the next raf() covers two frames, as Chromium ran a loaded page's frames:
+      // late, then catching up. Each step is computed for its own frame's time.
+      const late = params.get("late") === "1";
+      let lateFrame = 0;
+      let held = 0;
       if (external) {
         const loop = (time) => {
           window.rafCalls++;
-          lenis.raf(rafMode === "ticker" ? performance.now() : time);
+          if (lateFrame === 2) {
+            held = time;
+            lateFrame = 3;
+          } else if (lateFrame === 3) {
+            lenis.raf(held);
+            lateFrame = 0;
+          } else {
+            if (lateFrame === 1) lateFrame = 2;
+            lenis.raf(rafMode === "ticker" ? performance.now() : time);
+          }
           requestAnimationFrame(loop);
         };
         requestAnimationFrame(loop);
@@ -92,10 +108,11 @@
       // jank=<ms>: the main thread stays busy that long after every scrollTo(), so the page misses
       // the frames just as the scroll begins (what a loaded CI machine does now and then).
       const jank = Number(params.get("jank") ?? 0);
-      if (jank > 0) {
+      if (jank > 0 || late) {
         const scrollTo = lenis.scrollTo.bind(lenis);
         lenis.scrollTo = (...args) => {
           scrollTo(...args);
+          if (late) lateFrame = 1;
           const end = performance.now() + jank;
           while (performance.now() < end);
         };

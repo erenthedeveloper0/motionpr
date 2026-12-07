@@ -1,3 +1,4 @@
+import type { AccessibilityResult } from "./accessibility.ts";
 import type { BudgetResult, BudgetSeverity } from "./budgets.ts";
 import { browserLabel, captureBrowser } from "./browsers.ts";
 import type { PreviewSkipReason, ReportPreview, SkippedPreview } from "./previews.ts";
@@ -120,6 +121,41 @@ export function budgetsMarkdown(result: BudgetResult): string {
     for (const f of result.findings.slice(0, BUDGET_ROWS)) {
       lines.push(
         `| ${MD_ICON[f.severity]} | \`${f.rule}\` | \`${mdEscape(f.scenario)}\` › ${mdEscape(f.checkpoint)}${f.element ? ` · \`${mdEscape(f.element)}\`` : ""} | ${mdEscape(f.value)} | ${mdEscape(f.allowed)} |`,
+      );
+    }
+    if (result.findings.length > BUDGET_ROWS)
+      lines.push("", `${result.findings.length - BUDGET_ROWS} more in the report.`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** Markdown section for the motion accessibility audit (reduced motion). */
+export function accessibilityMarkdown(result: AccessibilityResult): string {
+  const counts = (["critical", "warning", "info"] as const)
+    .filter((s) => result.counts[s])
+    .map((s) => `${MD_ICON[s]} ${result.counts[s]} ${s}`)
+    .join(" · ");
+  const { checked } = result;
+  const removed =
+    checked.fullMotionAnimations !== null
+      ? ` (${checked.fullMotionAnimations} with full motion)`
+      : "";
+  const lines = [
+    `### Reduced motion · ${result.status === "failed" ? "failed" : result.findings.length ? `${result.findings.length} finding${result.findings.length === 1 ? "" : "s"}` : "nothing left to take away"}`,
+    "",
+    `${checked.scenarios} scenario${checked.scenarios === 1 ? "" : "s"} captured again with \`prefers-reduced-motion: reduce\`: ${checked.animations} animation${checked.animations === 1 ? "" : "s"}${removed} and ${checked.scrollers} moving scroller${checked.scrollers === 1 ? "" : "s"} checked against ${result.rules.map((r) => `\`${r}\``).join(", ") || "no rule"}${counts ? `: ${counts}` : ""}. Fails on: ${result.failOn}.`,
+  ];
+  if (result.failedScenarios.length)
+    lines.push(
+      "",
+      `Not audited (the reduced-motion capture failed): ${result.failedScenarios.map((k) => `\`${mdEscape(k)}\``).join(", ")}.`,
+    );
+  if (result.findings.length) {
+    lines.push("", "| | Rule | WCAG | Where | Found | Allowed |", "|---|---|---|---|---|---|");
+    for (const f of result.findings.slice(0, BUDGET_ROWS)) {
+      const same = f.fullMotion?.status === "unchanged" ? " (same with full motion)" : "";
+      lines.push(
+        `| ${MD_ICON[f.severity]} | \`${f.rule}\` | ${mdEscape(f.wcag)} | \`${mdEscape(f.scenario)}\` › ${mdEscape(f.checkpoint)} · \`${mdEscape(f.element)}\` | ${mdEscape(f.value)}${same} | ${mdEscape(f.allowed)} |`,
       );
     }
     if (result.findings.length > BUDGET_ROWS)

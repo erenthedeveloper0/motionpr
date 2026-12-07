@@ -57,6 +57,7 @@ export {
 
 // Values, easing, identity, timeline
 export * from "./timeline.ts";
+export * from "./spring.ts";
 export * from "./values.ts";
 export * from "./easing/index.ts";
 export * from "./identity.ts";
@@ -86,6 +87,21 @@ export {
   type BudgetSeverity,
 } from "./budgets.ts";
 
+// Motion accessibility audit (reduced motion)
+export {
+  ACCESSIBILITY_WCAG,
+  AUDIT_LOAD_CHECKPOINT,
+  accessibilityCounts,
+  accessibilityEnabled,
+  accessibilityFindingSchema,
+  accessibilityResultSchema,
+  accessibilityStatus,
+  mergeAccessibilityResults,
+  type AccessibilityFinding,
+  type AccessibilityResult,
+  type AccessibilitySeverity,
+} from "./accessibility.ts";
+
 // Merging captures (shards, partial captures into a baseline)
 export {
   absorbPartialCapture,
@@ -99,6 +115,7 @@ export {
 
 // Markdown summaries
 export {
+  accessibilityMarkdown,
   budgetsMarkdown,
   captureMarkdown,
   comparisonMarkdown,

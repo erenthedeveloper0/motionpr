@@ -209,6 +209,38 @@ describe("Lenis adapter: comparison", () => {
     expect(scroll.filter((d) => d.severity !== "info").map((d) => d.title)).toEqual([]);
   });
 
+  it("reads the same peak velocity when Lenis's frames reach the page late", async () => {
+    // examples/astro-lenis under load, Chromium (0.8.0-alpha release check): two captures of one
+    // build compared as "Peak scroll velocity 10.78 → 5.37 px/ms (-50%)", a warning. Lenis
+    // computes each position for its frame's time; one step reached the page a frame late and the
+    // next raf() covered two frames, so on the page two frames' movement came in one. The adapter
+    // records Lenis's clock with every sample, and the movement is timed on it.
+    const a = await h.capture("/lenis.html?raf=external", scrollTo(1200));
+    const b = await h.capture("/lenis.html?raf=external&late=1", scrollTo(1200));
+    for (const bundle of [a, b])
+      expect(
+        lenisTrack(checkpoint(bundle)).samples.every((s) => typeof s.engineTime === "number"),
+      ).toBe(true);
+    const config = comparisonConfig();
+    const result = await compareCaptures({
+      baseline: { bundle: a, dir: h.root },
+      candidate: { bundle: b, dir: h.root },
+      config,
+    });
+    const scroll = result.differences.filter((d) => d.category === "scroll");
+    expect(scroll.filter((d) => d.title.includes("Peak scroll velocity"))).toEqual([]);
+    expect(scroll.filter((d) => d.severity !== "info").map((d) => d.title)).toEqual([]);
+    // The late step is in the data: on the window's clock the late capture moves much faster.
+    const late = lenisTrack(checkpoint(b));
+    const windowOnly = {
+      ...late,
+      samples: late.samples.map(({ engineTime: _engine, ...rest }) => rest),
+    };
+    expect(scrollMetrics(windowOnly, config).peakVelocity).toBeGreaterThan(
+      scrollMetrics(late, config).peakVelocity * 1.4,
+    );
+  });
+
   it("detects a slower lerp as a longer, differently shaped scroll", async () => {
     const a = await h.capture("/lenis.html", scrollTo(1200));
     const b = await h.capture("/lenis.html?lerp=0.05", scrollTo(1200));

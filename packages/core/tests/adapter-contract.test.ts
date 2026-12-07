@@ -14,6 +14,7 @@ import {
   formatProblems,
   isVersionRange,
   scrollTrackProblems,
+  springOf,
   timelineProblems,
   type ContractProblem,
 } from "../src/index.ts";
@@ -114,6 +115,26 @@ describe("adapter protocol 2: animation entries", () => {
   it("knows the capture schema's animation types", () => {
     expect([...ADAPTER_ANIMATION_TYPES]).toEqual([...ANIMATION_TYPES]);
   });
+
+  it("checks a declared spring and records only its finite options", () => {
+    const spring = { stiffness: 300, damping: 15, from: 0, to: 200 };
+    expect(animationProblems(animation({ spring }))).toEqual([]);
+    expect(animationProblems(animation({ spring: null }))).toEqual([]);
+    expect(levels(animationProblems(animation({ spring: "stiff" })))).toEqual(["violation spring"]);
+    expect(
+      levels(
+        animationProblems(animation({ spring: { stiffness: "300", tension: 2, from: null } })),
+      ),
+    ).toEqual(["violation spring.stiffness", "advice spring.tension"]);
+    expect(springOf(spring)).toEqual(spring);
+    expect(springOf({ stiffness: Number.NaN, damping: 10, from: 0, to: "1" })).toEqual({
+      damping: 10,
+      from: null,
+      to: null,
+    });
+    expect(springOf({})).toBeNull();
+    expect(springOf("spring")).toBeNull();
+  });
 });
 
 describe("adapter protocol 2: timelines, scroll tracks, diagnostics", () => {
@@ -170,6 +191,15 @@ describe("adapter protocol 2: timelines, scroll tracks, diagnostics", () => {
     expect(
       levels(scrollTrackProblems({ ...track, samples: [{ ...sample, t: 30 }, sample] })),
     ).toEqual(["violation samples"]);
+    // The engine's clock is optional (since 0.8.0-alpha); when given, it is a finite number.
+    const engine = [
+      { ...sample, engineTime: 1000 },
+      { ...sample, t: 26, engineTime: 1016.7 },
+    ];
+    expect(scrollTrackProblems({ ...track, samples: engine })).toEqual([]);
+    expect(
+      levels(scrollTrackProblems({ ...track, samples: [{ ...sample, engineTime: "16" }] })),
+    ).toEqual(["invalid samples[0].engineTime"]);
   });
 
   it("checks diagnostics", () => {

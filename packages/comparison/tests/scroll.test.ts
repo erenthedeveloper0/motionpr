@@ -118,7 +118,120 @@ describe("scrollMetrics", () => {
   });
 });
 
+/**
+ * A Lenis scroll as Lenis computes it with `lerp`: frame-rate independent damping over the time
+ * between its `raf()` calls. `frames` are the times (ms) of those calls on Lenis's clock and the
+ * window times the page saw each new position at; the first covers one 60 Hz frame (Lenis's
+ * `startRaf()`), later frames continue at `frame` ms until the scroll settles. With `engine`, the
+ * samples carry Lenis's clock, as the adapter records it since 0.8.0-alpha.
+ */
+function lenisRun(
+  to: number,
+  frames: { engine: number; seen: number }[],
+  { lerp = 0.1, frame = 16.667, engine = true } = {},
+): ScrollMotionRecord {
+  const timed = [...frames];
+  let pos = 0;
+  let last = timed[0]!.engine - 1000 / 60;
+  const samples: ScrollMotionRecord["samples"] = [
+    { ...sample(0, 0, to), ...(engine ? { engineTime: last - 100 } : {}) },
+  ];
+  for (let i = 0; i < 400; i++) {
+    const f = timed[i] ?? {
+      engine: timed[i - 1]!.engine + frame,
+      seen: timed[i - 1]!.seen + frame,
+    };
+    timed[i] = f;
+    pos += (to - pos) * (1 - Math.exp((-lerp * 60 * (f.engine - last)) / 1000));
+    last = f.engine;
+    if (Math.abs(to - pos) < 0.5) pos = to;
+    samples.push({
+      ...sample(f.seen, Math.round(pos * 1000) / 1000, to),
+      ...(engine ? { engineTime: f.engine } : {}),
+    });
+    if (pos === to) break;
+  }
+  const end = samples.at(-1)!;
+  samples.push({ ...end, time: end.time + 200 });
+  return { ...lerpScroll(to), samples, events: samples.length };
+}
+
 describe("compareScrollRecords", () => {
+  it("times a Lenis movement on Lenis's clock when the page saw its frames back to back", () => {
+    // examples/astro-lenis under load, Chromium (0.8.0-alpha release check): after the click the
+    // page ran Lenis's queued frames back to back, three steps of a frame each within 1.8 ms. In
+    // one capture the next position came 17.4 ms later but two frames on (one raf() covering
+    // 33 ms), in the other a frame on: the same build compared as "Peak scroll velocity 10.78 →
+    // 5.37 px/ms (-50%)", a warning, and a capture whose frames ran on time read a 12% easing
+    // change at 4% of the movement. The positions are a function of Lenis's own frame times.
+    const onTime = lenisRun(1260, [{ engine: 0, seen: 16.67 }]);
+    const queuedThenSkip = lenisRun(1260, [
+      { engine: 0, seen: 16.67 },
+      { engine: 16.667, seen: 17.27 },
+      { engine: 50, seen: 34.67 },
+    ]);
+    const queuedThree = lenisRun(1260, [
+      { engine: 0, seen: 16.67 },
+      { engine: 16.667, seen: 17.27 },
+      { engine: 33.333, seen: 18.47 },
+      { engine: 50, seen: 35.07 },
+    ]);
+    // Four steps that reached the page 33 ms late, within 1.8 ms of each other.
+    const lateFour = lenisRun(1260, [
+      { engine: 0, seen: 50 },
+      { engine: 16.667, seen: 50.6 },
+      { engine: 33.333, seen: 51.2 },
+      { engine: 50, seen: 51.8 },
+      { engine: 66.667, seen: 68.4 },
+    ]);
+    const peak = (r: ScrollMotionRecord) => scrollMetrics(r, config).peakVelocity;
+    for (const [b, c] of [
+      [queuedThenSkip, queuedThree],
+      [onTime, queuedThree],
+      [onTime, queuedThenSkip],
+      [onTime, lateFour],
+    ] as const) {
+      const [cmp] = compareScrollRecords([b], [c], config);
+      expect(cmp!.changes).toEqual([]);
+      expect(cmp!.curve!.maxDeviation).toBeLessThan(0.01);
+      expect(Math.abs(peak(b) - peak(c)) / peak(c)).toBeLessThan(0.05);
+    }
+
+    // Without Lenis's clock (a capture before 0.8.0-alpha) the window's is all there is.
+    const strip = (r: ScrollMotionRecord): ScrollMotionRecord => ({
+      ...r,
+      samples: r.samples.map(({ engineTime: _engine, ...rest }) => rest),
+    });
+    expect(peak(strip(queuedThenSkip)) / peak(strip(queuedThree))).toBeGreaterThan(1.8);
+    const kinds = (b: ScrollMotionRecord, c: ScrollMotionRecord) =>
+      compareScrollRecords([strip(b)], [strip(c)], config)[0]!.changes.map((x) => [
+        x.kind,
+        x.severity,
+      ]);
+    expect(kinds(queuedThenSkip, queuedThree)).toEqual([["scroll-velocity", "warning"]]);
+    expect(kinds(onTime, queuedThree)).toContainEqual(["scroll-curve", "warning"]);
+    // The duration still counts on the window's clock, from the interaction: a scroll whose frames
+    // all came 400 ms later takes longer to settle, with the same easing.
+    const later = lenisRun(1260, [{ engine: 0, seen: 416.67 }]);
+    const [delayed] = compareScrollRecords([onTime], [later], config);
+    expect(delayed!.changes.map((x) => [x.kind, x.severity])).toEqual([
+      ["scroll-duration", "warning"],
+    ]);
+  });
+
+  it("times a Lenis movement on the window's clock when the engine's does not move with the positions", () => {
+    // Lenis following a native scroll (or jumping with `immediate`) emits outside its raf(), and
+    // its time stays where the last frame left it.
+    const r = lenisRun(1200, [{ engine: 0, seen: 16.67 }]);
+    const stale = {
+      ...r,
+      samples: r.samples.map((x, i) => (i > 5 ? { ...x, engineTime: 999 } : x)),
+    };
+    const none = { ...r, samples: r.samples.map(({ engineTime: _e, ...rest }) => rest) };
+    expect(scrollMetrics(stale, config)).toEqual(scrollMetrics(none, config));
+    expect(scrollMetrics(stale, config).peakVelocity).toBeGreaterThan(5);
+  });
+
   it("ignores browser scheduling noise: time offsets and frame jitter", () => {
     const b = lerpScroll(1200);
     const c = lerpScroll(1200, { t0: 23, frame: 16.9 });

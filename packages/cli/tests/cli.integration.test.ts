@@ -948,6 +948,180 @@ describe(`motion budgets (${TEST_BROWSER})`, () => {
   }, 180_000);
 });
 
+describe(`motion accessibility audit (${TEST_BROWSER})`, () => {
+  // A slide that ignores reduced motion, a zoom that honours it (a fade instead), a marquee that
+  // loops from load, and an anchor link scrolled smoothly by `scroll-behavior: smooth`.
+  const A11Y_PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;height:3000px}
+.panel{position:absolute;left:0;top:0;width:200px;height:200px;background:#222;transform:translateX(-100%);transition:transform 300ms ease-out}
+.open .panel{transform:none}
+.zoom{position:absolute;left:300px;top:40px;width:120px;height:120px;background:#06c;transform:scale(.5);opacity:.5;transition:transform 300ms ease-out,opacity 300ms}
+.open .zoom{transform:none;opacity:1}
+@media (prefers-reduced-motion: reduce){.zoom{transform:none;transition:opacity 300ms}}
+.marquee{position:absolute;left:0;top:300px;width:80px;height:20px;background:#c60;animation:slide 2s linear infinite}
+@keyframes slide{to{transform:translateX(300px)}}
+button{position:absolute;right:20px;top:20px}
+a{position:absolute;right:20px;top:60px}
+#end{position:absolute;top:2400px}
+</style></head><body>
+<button data-testid="toggle" onclick="document.body.classList.toggle('open')">Toggle</button>
+<a data-testid="jump" href="#end">Jump</a>
+<div class="panel" data-testid="panel"></div>
+<div class="zoom" data-testid="zoom"></div>
+<div class="marquee" data-testid="marquee"></div>
+<div id="end" data-testid="end">End</div>
+</body></html>`;
+  const STEPS = [
+    { type: "click", selector: "[data-testid=toggle]" },
+    { type: "capture", label: "open" },
+    { type: "click", selector: "[data-testid=jump]" },
+    { type: "waitForScrollSettled" },
+    { type: "capture", label: "jump" },
+  ];
+  interface Audit {
+    status: string;
+    failOn: string;
+    rules: string[];
+    checked: { scenarios: number; animations: number; fullMotionAnimations: number | null };
+    findings: {
+      rule: string;
+      wcag: string;
+      checkpoint: string;
+      element: string;
+      distance: number | null;
+      fullMotion: { status: string } | null;
+      message: string;
+    }[];
+  }
+  const found = (a: Audit) =>
+    a.findings.map((f) => `${f.checkpoint} ${f.rule} ${f.element}`).sort();
+
+  it("captures again with prefers-reduced-motion: reduce and names what still moves", async () => {
+    const project = await pageProject(
+      "motionpr-a11y-",
+      STEPS,
+      `
+  accessibility: { enabled: true },`,
+    );
+    await writeFile(join(project, "index.html"), A11Y_PAGE);
+    const summary = join(project, "summary.md");
+    try {
+      const captured = await cli(["capture", "--json"], project);
+      expect(captured.code, captured.stderr).toBe(0);
+      const audit = (JSON.parse(captured.stdout) as { accessibility: Audit }).accessibility;
+      expect(audit.status).toBe("passed");
+      expect(audit.failOn).toBe("never");
+      expect(audit.checked.scenarios).toBe(1);
+      // Full motion: the slide, and the zoom's scale and fade. Reduced: the slide, the fade alone,
+      // and the marquee at page load.
+      expect(audit.checked).toMatchObject({ animations: 3, fullMotionAnimations: 3 });
+      // Stored with the (full-motion) capture.
+      const latest = join(project, ".motionpr/captures", TEST_BROWSER, "LATEST");
+      const id = (await readFile(latest, "utf8")).trim();
+      const stored = JSON.parse(
+        await readFile(
+          join(project, ".motionpr/captures", TEST_BROWSER, id, "capture.json"),
+          "utf8",
+        ),
+      ) as {
+        accessibility: Audit;
+        settings: { reducedMotion: string };
+        scenarios: { checkpoints: { label: string; scrollMotion: { id: string }[] }[] }[];
+      };
+      expect(found(stored.accessibility)).toEqual(found(audit));
+      expect(stored.settings.reducedMotion).toBe("no-preference");
+      // Whether this browser animates `scroll-behavior: smooth` here at all: Chromium on Windows
+      // follows the system's animation effects and jumps when they are off, as on GitHub's
+      // Windows runners (see containers.integration.test.ts). The full-motion capture shows it.
+      const smoothScrollAnimates = stored.scenarios[0]!.checkpoints.find(
+        (c) => c.label === "jump",
+      )!.scrollMotion.some((r) => r.id === "native:window:vertical");
+      if (process.platform !== "win32") expect(smoothScrollAnimates).toBe(true);
+      // The marquee started before the clicks; the reduced-motion capture adds a checkpoint at
+      // page load to see it. Where the anchor jump glides with full motion, it still glides.
+      const expected = [
+        ...(smoothScrollAnimates ? ["jump smooth-scroll window"] : []),
+        "open large-translation test-id:panel",
+        "page load (reduced-motion audit) autoplay-loop test-id:marquee",
+      ];
+      expect(found(audit)).toEqual(expected);
+      const slide = audit.findings.find((f) => f.rule === "large-translation")!;
+      expect(slide).toMatchObject({ wcag: "2.3.3", distance: 200 });
+      expect(slide.fullMotion?.status).toBe("unchanged");
+      const loop = audit.findings.find((f) => f.rule === "autoplay-loop")!;
+      expect(loop).toMatchObject({ wcag: "2.2.2", fullMotion: null });
+      // The zoom honours reduced motion: it fades instead, and is not named.
+      expect(audit.findings.some((f) => f.element === "test-id:zoom")).toBe(false);
+
+      // run: terminal, step summary and report; never fails the run by default.
+      const run = await cli(["run"], project, { GITHUB_STEP_SUMMARY: summary });
+      expect(run.code, run.stderr).toBe(0);
+      expect(run.stderr).toContain("capturing again with prefers-reduced-motion: reduce");
+      expect(run.stderr).toContain("Reduced motion");
+      expect(run.stderr).toContain("test-id:panel still moves 200px");
+      const markdown = await readFile(summary, "utf8");
+      expect(markdown).toContain(`### Reduced motion · ${expected.length} findings`);
+      expect(markdown).toContain("| `large-translation` | 2.3.3 |");
+      const html = await readFile(
+        join(project, ".motionpr/report", TEST_BROWSER, "index.html"),
+        "utf8",
+      );
+      expect(html).toContain('"accessibility":{"status":"passed"');
+
+      // --no-accessibility skips it; failOn makes findings fail a capture.
+      const skipped = await cli(["capture", "--json", "--no-accessibility"], project);
+      expect(skipped.code, skipped.stderr).toBe(0);
+      expect(JSON.parse(skipped.stdout)).not.toHaveProperty("accessibility");
+      const config = join(project, "motionpr.config.mjs");
+      await writeFile(
+        config,
+        (await readFile(config, "utf8")).replace(
+          "accessibility: { enabled: true }",
+          'accessibility: { enabled: false, failOn: "warning", ignore: { elements: ["test-id:marquee"] } }',
+        ),
+      );
+      const strict = await cli(["capture", "--accessibility"], project);
+      expect(strict.code, strict.stderr).toBe(1);
+      expect(strict.stderr).toContain("Motion that reduced motion should take away");
+      expect(strict.stderr).not.toContain("test-id:marquee");
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 240_000);
+
+  it("audits a config that already captures reduced motion without a second capture", async () => {
+    const project = await pageProject(
+      "motionpr-a11y-reduce-",
+      [{ type: "capture", label: "load" }, ...STEPS.slice(0, 2)],
+      `
+  accessibility: { enabled: true },`,
+    );
+    await writeFile(join(project, "index.html"), A11Y_PAGE);
+    const config = join(project, "motionpr.config.mjs");
+    await writeFile(
+      config,
+      (await readFile(config, "utf8")).replace(
+        "browser: { viewport",
+        'browser: { reducedMotion: "reduce", viewport',
+      ),
+    );
+    try {
+      const r = await cli(["capture", "--json"], project);
+      expect(r.code, r.stderr).toBe(0);
+      const audit = (JSON.parse(r.stdout) as { accessibility: Audit }).accessibility;
+      expect(audit.checked.fullMotionAnimations).toBeNull();
+      expect(found(audit)).toEqual([
+        "load autoplay-loop test-id:marquee",
+        "open large-translation test-id:panel",
+      ]);
+      expect(audit.findings.every((f) => f.fullMotion === null)).toBe(true);
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
 describe(`animated previews and report links (${TEST_BROWSER})`, () => {
   interface Preview {
     file: string;

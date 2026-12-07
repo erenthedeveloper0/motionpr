@@ -5,13 +5,14 @@ description: The JavaScript and TypeScript API of @erenthedeveloper0/motionpr �
 
 # Public API
 
-`@erenthedeveloper0/motionpr` has four entry points:
+`@erenthedeveloper0/motionpr` has five entry points:
 
 | Import                                | Runs in                | Purpose                                                          |
 | ------------------------------------- | ---------------------- | ---------------------------------------------------------------- |
 | `@erenthedeveloper0/motionpr`         | Node.js ≥ 22.12        | Configuration helpers and the engine the CLI uses                |
 | `@erenthedeveloper0/motionpr/gsap`    | the browser (your app) | The GSAP adapter; see [GSAP](../integrations/gsap.md)            |
 | `@erenthedeveloper0/motionpr/animejs` | the browser (your app) | The Anime.js adapter; see [Anime.js](../integrations/animejs.md) |
+| `@erenthedeveloper0/motionpr/motion`  | the browser (your app) | The Motion adapter; see [Motion](../integrations/motion.md)      |
 | `@erenthedeveloper0/motionpr/lenis`   | the browser (your app) | The Lenis adapter; see [Lenis](../integrations/lenis.md)         |
 
 Everything is ESM with bundled type declarations.
@@ -52,6 +53,13 @@ The `motionpr capture` behaviour: starts `webServer`s, runs all scenarios, write
 Returns a `ProjectCapture` (`{ bundle, dir }`). `CaptureProjectOptions`: `browserName`,
 `scenarios`, `viewports`, `headless`, `debug`, `outputDir`, `webServer`, `signal`, `onEvent`,
 `serverLogger`, `onServers`, `shard` and `workers` (as in `CaptureOptions`; since `0.7.0-alpha`).
+
+Since `0.8.0-alpha`: `accessibility` (default: the config's `accessibility.enabled`) runs the
+[reduced-motion audit](../configuration/accessibility.md) after the capture: the same scenarios
+captured again with `prefers-reduced-motion: reduce` and checked with `auditReducedMotion`; the
+result is stored in the capture as `bundle.accessibility` (an `AccessibilityResult`).
+`onAccessibilityPass` is called before that second capture starts; its progress comes through
+`onEvent`, with scenario keys ending in `· reduced motion`.
 
 ### `startProjectServers(loaded, options?)`
 
@@ -119,6 +127,23 @@ const budgets = checkBudgets(bundle, loaded.config.budgets);
 if (budgets?.status === "failed") process.exitCode = 1;
 ```
 
+### `auditReducedMotion(options)`
+
+The rules of the [reduced-motion audit](../configuration/accessibility.md) (since `0.8.0-alpha`):
+checks a capture made with `prefers-reduced-motion: reduce` and returns an `AccessibilityResult`
+(`{ status, failOn, rules, thresholds, checked, failedScenarios, counts, findings }`, each finding
+an `AccessibilityFinding` with its `rule`, `wcag` criterion, element, `distance`, `speed` and
+`fullMotion`). `AuditOptions`: `reduced` (the reduced-motion `CaptureBundle`), `full` (the
+full-motion capture of the same scenarios, or `null`) and `config`
+(`loaded.config.accessibility`). It writes nothing; `captureProject` calls it when the audit is on.
+
+```ts
+const loaded = await loadConfig();
+const { bundle } = await captureProject(loaded, { accessibility: true });
+for (const f of bundle.accessibility?.findings ?? [])
+  console.log(`${f.scenario} › ${f.checkpoint}: ${f.message} (WCAG ${f.wcag})`);
+```
+
 ### `writeReport(options)` and `generateReport(options)`
 
 `writeReport` (`WriteReportOptions`) writes the HTML report with the bundled viewer:
@@ -144,8 +169,9 @@ relative to the output directory, `scenario`, `checkpoint`, `severity`, `time`, 
 `height`, `frames`, `bytes`) and `skippedPreviews` (`SkippedPreview[]`, with a
 `PreviewSkipReason`: `no-frames`, `jpeg-frames` or `limit`). `summary` is the Markdown written to
 `summary.md` before the previews (`summaryPath`); `writeReport` writes the comparison's (or the
-capture's) summary and the budget findings when it is left out, `generateReport` writes no
-`summary.md` then.
+capture's) summary, the budget findings and (since `0.8.0-alpha`) the candidate's reduced-motion
+audit when it is left out, `generateReport` writes no `summary.md` then. The report shows the
+audit from `candidate.bundle.accessibility`.
 
 ### `startWebServers(servers, options)`
 
@@ -256,6 +282,9 @@ Window-relative interval of an `AnimationRecord` (`start`, `windowStart`, `windo
 - `SEVERITY_RULES`: rule names accepted by `comparison.severity`.
 - `BUDGET_RULES`: rule names accepted by `budgets.severity` (`max-duration`, `max-concurrent`,
   `duration`, `easing`, `layout-property`).
+- `ACCESSIBILITY_RULES`: rule names accepted by `accessibility.severity` (`large-translation`,
+  `zoom`, `scroll-linked`, `smooth-scroll`, `autoplay-loop`), and `ACCESSIBILITY_WCAG`: the WCAG
+  success criterion of each (`{ id, name }`). Since `0.8.0-alpha`.
 - `PROTOCOL_VERSION`: the adapter protocol this MotionPR implements (`2`), and
   `SUPPORTED_PROTOCOLS`: the ones its agent accepts from adapters (`[1, 2]`). See
   [Custom adapters](custom-adapters.md#protocol-2).
@@ -267,21 +296,27 @@ Window-relative interval of an `AnimationRecord` (`start`, `windowStart`, `windo
 Configuration: `MotionprConfig` (input), `ResolvedConfig` (with defaults), `ConfigContext`,
 `ConfigFactory`, `ScenarioConfig`, `Step`, `StepType`, `WebServerConfig`, `ViewportConfig`,
 `ComparisonConfig`, `SeverityRule`, `SeverityOverride`, `IgnoreRegion`, `BudgetsConfig`,
-`BudgetRule`, `PreviewsConfig`, `BrowserName`, `BrowserPaths`, `BrowserCapabilities`.
+`BudgetRule`, `AccessibilityConfig`, `AccessibilityRule`, `PreviewsConfig`, `BrowserName`,
+`BrowserPaths`, `BrowserCapabilities`.
 
 Capture data: `CaptureBundle`, `ScenarioResult`, `Checkpoint`, `AnimationRecord`, `FrameSample`,
-`FilmstripFrame`, `ElementIdentity`, `EasingDescriptor`, `Timing`, `PropertyTrack`, `Diagnostic`.
+`FilmstripFrame`, `ElementIdentity`, `EasingDescriptor`, `Timing`, `PropertyTrack`, `Diagnostic`,
+`SpringRecord` (an animation's spring, since `0.8.0-alpha`).
 
 Comparison data: `ComparisonResult`, `ScenarioComparison`, `CheckpointComparison`,
 `AnimationComparison`, `Change`, `ChangeKind`, `Difference`, `Severity`, `Measurement`.
 
 Budgets: `BudgetResult`, `BudgetFinding`, `BudgetSeverity` (`critical`, `warning`, `info`).
 
+Reduced-motion audit: `AccessibilityResult`, `AccessibilityFinding`, `AccessibilitySeverity`
+(`critical`, `warning`, `info`).
+
 Animated previews: `ReportPreview`, `SkippedPreview`, `PreviewSkipReason`.
 
 Report: `ReportData`. Errors: `MotionprErrorCode`.
 
 Adapters: `MotionprAdapter`, `AdapterAnimation`, `AdapterClaim` (what `claims()` returns),
+`AdapterSpring` (the spring an animation or a claim declares, since `0.8.0-alpha`),
 `ScrollState` (what `scrollStates()` reports); see [Custom adapters](custom-adapters.md). The
 conformance suite: `AdapterCheckOptions`, `AdapterCheckReport`, `AdapterCheckResult`,
 `AdapterCheckStatus`, `AdapterCheckSubject`, `AdapterCheckId`.
@@ -316,15 +351,15 @@ process.exitCode = exitCodeFor(result);
 
 ## Motion record types (schema v2)
 
-| Export                                                                            | Description                                                                      |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `TimelineRecord`                                                                  | A GSAP/Anime.js timeline in a checkpoint: duration, iterations, labels, children |
-| `ScrollMotionRecord`, `ScrollSample`                                              | How a scroller (Lenis or native) moved, sample by sample                         |
-| `ScrollLink`                                                                      | Where a scroll-linked animation runs in the scroll (since 0.4)                   |
-| `MotionCorrelation`                                                               | An animation that ran while a scroller moved (`scroll-linked` or `overlap`)      |
-| `Provenance`                                                                      | `declared` / `observed` / `inferred` / `unavailable`, per recorded field         |
-| `AdapterStatus`                                                                   | Adapter health recorded per scenario                                             |
-| `ScrollComparison`, `ScrollMetrics`, `TimelineComparison`                         | Comparison results for scroll and timelines                                      |
-| `AdapterTimeline`, `AdapterScrollTrack`, `AdapterCapability`, `AdapterDiagnostic` | Adapter contract types for custom adapters                                       |
-| `AdapterScrollLink`                                                               | Resolved scroll positions a custom adapter reports (since 0.4)                   |
-| `SUPPORTED_ENGINE_RANGES`                                                         | Tested version ranges of the first-party adapters (`gsap`, `animejs`, `lenis`)   |
+| Export                                                                            | Description                                                                              |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `TimelineRecord`                                                                  | A GSAP/Anime.js timeline in a checkpoint: duration, iterations, labels, children         |
+| `ScrollMotionRecord`, `ScrollSample`                                              | How a scroller (Lenis or native) moved, sample by sample                                 |
+| `ScrollLink`                                                                      | Where a scroll-linked animation runs in the scroll (since 0.4)                           |
+| `MotionCorrelation`                                                               | An animation that ran while a scroller moved (`scroll-linked` or `overlap`)              |
+| `Provenance`                                                                      | `declared` / `observed` / `inferred` / `unavailable`, per recorded field                 |
+| `AdapterStatus`                                                                   | Adapter health recorded per scenario                                                     |
+| `ScrollComparison`, `ScrollMetrics`, `TimelineComparison`                         | Comparison results for scroll and timelines                                              |
+| `AdapterTimeline`, `AdapterScrollTrack`, `AdapterCapability`, `AdapterDiagnostic` | Adapter contract types for custom adapters                                               |
+| `AdapterScrollLink`                                                               | Resolved scroll positions a custom adapter reports (since 0.4)                           |
+| `SUPPORTED_ENGINE_RANGES`                                                         | Tested version ranges of the first-party adapters (`gsap`, `animejs`, `motion`, `lenis`) |

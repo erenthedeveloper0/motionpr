@@ -7,13 +7,14 @@ export interface ConfigTemplateOptions {
   devCommand: string | null;
   framework: string;
   exampleScenario: boolean;
-  /** Animation engines found in package.json (`gsap`, `animejs`, `lenis`). */
+  /** Animation engines found in package.json (`gsap`, `animejs`, `motion`, `lenis`). */
   engines?: readonly string[];
 }
 
 const ENGINE_SETUP: Record<string, string> = {
   gsap: `GSAP: import { motionprGsap } from "${MOTIONPR_PACKAGE}/gsap"; motionprGsap.register(gsap);`,
   animejs: `Anime.js: import { createAnimeInstrumentation } from "${MOTIONPR_PACKAGE}/animejs"; use its wrapAnimate/wrapTimeline;`,
+  motion: `Motion: import { createMotionInstrumentation } from "${MOTIONPR_PACKAGE}/motion"; call it before Motion's first animation;`,
   lenis: `Lenis: import { motionprLenis } from "${MOTIONPR_PACKAGE}/lenis"; motionprLenis.attach(lenis);`,
 };
 
@@ -22,6 +23,7 @@ function adaptersBlock(engines: readonly string[]): string {
     return `  // Animation engines (each is a no-op outside MotionPR captures):
   //   GSAP:     motionprGsap.register(gsap)                 (${MOTIONPR_PACKAGE}/gsap)
   //   Anime.js: createAnimeInstrumentation().wrapAnimate(…) (${MOTIONPR_PACKAGE}/animejs)
+  //   Motion:   createMotionInstrumentation({ version })    (${MOTIONPR_PACKAGE}/motion)
   //   Lenis:    motionprLenis.attach(lenis)                 (${MOTIONPR_PACKAGE}/lenis)
   // then list them so MotionPR reports when one does not register in the page:
   // adapters: [{ name: "gsap", required: true }],`;
@@ -108,6 +110,10 @@ ${scenarios}
 
   // Motion budgets: rules every capture is checked against, even without a baseline.
   // budgets: { maxDuration: 600, durations: [160, 240, 400], easings: ["cubic-bezier(0.2, 0, 0, 1)", "linear"] },
+
+  // Reduced motion: capture every scenario again with prefers-reduced-motion: reduce and report
+  // the motion it should take away (large translations, zoom, parallax, smooth scrolling, loops).
+  // accessibility: { enabled: true, maxDistance: 48, failOn: "never" },
 
   // Elements with changing content (clocks, carousels) can be excluded:
   // ignore: { selectors: [".live-clock"] },

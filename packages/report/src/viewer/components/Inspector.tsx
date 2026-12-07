@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import gsap from "gsap";
-import type { AnimationRecord, BudgetFinding, Change, ChangeKind } from "@motionpr/core";
+import type {
+  AccessibilityFinding,
+  AnimationRecord,
+  BudgetFinding,
+  Change,
+  ChangeKind,
+} from "@motionpr/core";
 import { ms, num, percent, signed } from "../format.ts";
 import { usePrefersReducedMotion } from "../hooks.ts";
 import {
+  accessibilityFindings,
   boxAt,
   budgetFindings,
   varyingChannels,
@@ -25,6 +32,10 @@ const ROWS: {
   get: Getter;
   fmt?: (v: number) => string;
   numeric?: boolean;
+  /** Formats the candidate − baseline difference (default: milliseconds). */
+  delta?: (d: number) => string;
+  /** Shown only when either side declares a spring (Motion and other spring engines). */
+  spring?: true;
 }[] = [
   {
     label: "Duration",
@@ -70,6 +81,41 @@ const ROWS: {
     kinds: [],
     get: (r) =>
       r.timing.effectiveEasing.scope === "segment" ? "per keyframe segment" : "whole iteration",
+  },
+  {
+    label: "Spring overshoot",
+    kinds: ["easing"],
+    get: (r) => r.spring?.overshoot ?? null,
+    fmt: (v) => (v ? `${percent(v, 1)} of the distance` : "none"),
+    numeric: true,
+    delta: (d) => signed(d * 100, 1, " pt"),
+    spring: true,
+  },
+  {
+    label: "Spring settles",
+    kinds: ["duration"],
+    get: (r) => (r.spring ? (r.spring.settleTime ?? "not within 20 s") : null),
+    fmt: (v) => ms(v),
+    numeric: true,
+    spring: true,
+  },
+  {
+    label: "Damping ratio",
+    kinds: [],
+    get: (r) => r.spring?.dampingRatio ?? null,
+    fmt: (v) => num(v, 3),
+    numeric: true,
+    delta: (d) => signed(d, 3),
+    spring: true,
+  },
+  {
+    label: "Initial velocity",
+    kinds: ["easing"],
+    get: (r) => r.spring?.initialVelocity ?? null,
+    fmt: (v) => `${num(v, 2)}× distance/s`,
+    numeric: true,
+    delta: (d) => signed(d, 2, "×"),
+    spring: true,
   },
   { label: "Source", kinds: [], get: (r) => `${r.source} · ${r.type}` },
   { label: "Timeline", kinds: [], get: (r) => r.timeline },
@@ -122,62 +168,66 @@ function TimingTable({ track, comparison }: { track: TrackView; comparison: bool
         </tr>
       </thead>
       <tbody>
-        {ROWS.map((row) => {
-          const b = track.baseline ? row.get(track.baseline) : undefined;
-          const c = track.candidate ? row.get(track.candidate) : undefined;
-          const isChanged = row.kinds.some((k) => changed.has(k));
-          const delta =
-            row.numeric && typeof b === "number" && typeof c === "number" ? c - b : null;
-          return (
-            <tr
-              key={row.label}
-              className={cx("border-t border-white/[0.04]", isChanged && "bg-sev-warning/[0.05]")}
-            >
-              <th scope="row" className="py-1.5 pr-2 text-left align-top font-normal text-g-400">
-                <span className="flex items-center gap-1.5">
-                  {isChanged && (
-                    <span className="size-1 rounded-full bg-sev-warning" aria-label="changed" />
-                  )}
-                  {row.label}
-                </span>
-              </th>
-              {sides.map((side) => (
-                <td
-                  key={side}
-                  className={cx(
-                    "py-1.5 pr-2 align-top font-mono text-[11.5px] break-words",
-                    isChanged && side === "candidate" ? "text-paper" : "text-g-200",
-                  )}
-                  title={String((side === "baseline" ? b : c) ?? "")}
-                >
-                  <Cell
-                    value={side === "baseline" ? b : c}
-                    fmt={row.fmt}
-                    missing={
-                      (side === "baseline" ? track.baseline : track.candidate)
-                        ? "Not captured for this animation"
-                        : `Animation not present in the ${side}`
-                    }
-                  />
-                </td>
-              ))}
-              {comparison && (
-                <td
-                  className={cx(
-                    "py-1.5 text-right font-mono text-[11.5px]",
-                    delta ? "text-sev-warning" : "text-g-500",
-                  )}
-                >
-                  {delta === null
-                    ? ""
-                    : row.label === "Playback rate"
-                      ? signed(delta, 2, "×")
-                      : signed(delta, 1, "ms")}
-                </td>
-              )}
-            </tr>
-          );
-        })}
+        {ROWS.filter((row) => !row.spring || track.baseline?.spring || track.candidate?.spring).map(
+          (row) => {
+            const b = track.baseline ? row.get(track.baseline) : undefined;
+            const c = track.candidate ? row.get(track.candidate) : undefined;
+            const isChanged = row.kinds.some((k) => changed.has(k));
+            const delta =
+              row.numeric && typeof b === "number" && typeof c === "number" ? c - b : null;
+            return (
+              <tr
+                key={row.label}
+                className={cx("border-t border-white/[0.04]", isChanged && "bg-sev-warning/[0.05]")}
+              >
+                <th scope="row" className="py-1.5 pr-2 text-left align-top font-normal text-g-400">
+                  <span className="flex items-center gap-1.5">
+                    {isChanged && (
+                      <span className="size-1 rounded-full bg-sev-warning" aria-label="changed" />
+                    )}
+                    {row.label}
+                  </span>
+                </th>
+                {sides.map((side) => (
+                  <td
+                    key={side}
+                    className={cx(
+                      "py-1.5 pr-2 align-top font-mono text-[11.5px] break-words",
+                      isChanged && side === "candidate" ? "text-paper" : "text-g-200",
+                    )}
+                    title={String((side === "baseline" ? b : c) ?? "")}
+                  >
+                    <Cell
+                      value={side === "baseline" ? b : c}
+                      fmt={row.fmt}
+                      missing={
+                        (side === "baseline" ? track.baseline : track.candidate)
+                          ? "Not captured for this animation"
+                          : `Animation not present in the ${side}`
+                      }
+                    />
+                  </td>
+                ))}
+                {comparison && (
+                  <td
+                    className={cx(
+                      "py-1.5 text-right font-mono text-[11.5px]",
+                      delta ? "text-sev-warning" : "text-g-500",
+                    )}
+                  >
+                    {delta === null
+                      ? ""
+                      : row.delta
+                        ? row.delta(delta)
+                        : row.label === "Playback rate"
+                          ? signed(delta, 2, "×")
+                          : signed(delta, 1, "ms")}
+                  </td>
+                )}
+              </tr>
+            );
+          },
+        )}
       </tbody>
     </table>
   );
@@ -435,6 +485,7 @@ function TrackInspector({ track, checkpoint }: { track: TrackView; checkpoint: C
     state.channel && channels.includes(state.channel) ? state.channel : (channels[0] ?? null);
   const ref = track.candidate ?? track.baseline!;
   const budgets = budgetFindings(model.data, checkpoint.id, track);
+  const reduced = accessibilityFindings(model.data, checkpoint.id, track);
   return (
     <>
       <div className="border-b px-4 py-3">
@@ -567,6 +618,11 @@ function TrackInspector({ track, checkpoint }: { track: TrackView; checkpoint: C
           <BudgetList findings={budgets} />
         </Section>
       )}
+      {reduced.length > 0 && (
+        <Section title={`Reduced motion (${reduced.length})`}>
+          <BudgetList findings={reduced} testId="accessibility-findings" />
+        </Section>
+      )}
       {track.completeness !== "complete" && (
         <Section title="Capture completeness">
           <Completeness track={track} />
@@ -591,6 +647,7 @@ function CheckpointOverview({ checkpoint }: { checkpoint: CheckpointView }) {
     (t) => t.status !== "unchanged" && t.status !== "captured",
   );
   const budgets = budgetFindings(model.data, checkpoint.id);
+  const reduced = accessibilityFindings(model.data, checkpoint.id);
   return (
     <>
       <div className="border-b px-4 py-3">
@@ -682,6 +739,11 @@ function CheckpointOverview({ checkpoint }: { checkpoint: CheckpointView }) {
           <BudgetList findings={budgets} checkpoint={checkpoint} />
         </Section>
       )}
+      {reduced.length > 0 && (
+        <Section title={`Reduced motion (${reduced.length})`}>
+          <BudgetList findings={reduced} checkpoint={checkpoint} testId="accessibility-findings" />
+        </Section>
+      )}
       {diags.length > 0 && (
         <Section title={`Diagnostics (${diags.length})`}>
           <Diagnostics items={diags} />
@@ -691,18 +753,23 @@ function CheckpointOverview({ checkpoint }: { checkpoint: CheckpointView }) {
   );
 }
 
-/** Budget findings, with a way to the track a finding is about. */
+/**
+ * Budget or reduced-motion findings, with a way to the track a finding is about (a reduced-motion
+ * finding leads to the same animation in the full-motion capture).
+ */
 function BudgetList({
   findings,
   checkpoint,
+  testId = "budget-findings",
 }: {
-  findings: BudgetFinding[];
+  findings: (BudgetFinding | AccessibilityFinding)[];
   checkpoint?: CheckpointView;
+  testId?: string;
 }) {
   const { dispatch } = useViewer();
   const seek = useSeek();
   return (
-    <ul className="space-y-1.5" data-testid="budget-findings">
+    <ul className="space-y-1.5" data-testid={testId}>
       {findings.map((f, i) => {
         const track =
           checkpoint && f.animations.length === 1
@@ -713,6 +780,7 @@ function BudgetList({
             <span className="flex items-center gap-2 font-mono text-2xs text-g-400 uppercase">
               <SeverityMark severity={f.severity} />
               {f.rule}
+              {"wcag" in f && <span className="normal-case">· WCAG {f.wcag}</span>}
               <span className="ml-auto normal-case">
                 {f.value} · {f.allowed}
               </span>

@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { budgetsMarkdown, comparisonMarkdown, captureMarkdown } from "@motionpr/core/markdown";
+import {
+  accessibilityMarkdown,
+  budgetsMarkdown,
+  comparisonMarkdown,
+  captureMarkdown,
+} from "@motionpr/core/markdown";
 import { engineLabel, relativeDate, shortId } from "../format.ts";
 import { useViewer } from "../state.tsx";
 import { Icon } from "./icons.tsx";
@@ -48,7 +53,9 @@ function ExportMenu({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("pointerdown", onDown);
   }, [onClose]);
   const d = model.data;
-  const budgetSection = d.budgets ? `\n${budgetsMarkdown(d.budgets)}` : "";
+  const budgetSection =
+    (d.budgets ? `\n${budgetsMarkdown(d.budgets)}` : "") +
+    (d.candidate.accessibility ? `\n${accessibilityMarkdown(d.candidate.accessibility)}` : "");
   const items: { label: string; hint: string; run: () => void | Promise<void> }[] = [
     ...(d.comparison
       ? [
@@ -144,6 +151,7 @@ export function TopBar({
 }) {
   const { model, state, dispatch } = useViewer();
   const d = model.data;
+  const audit = d.candidate.accessibility;
   const summary = d.comparison?.summary;
   const failed = summary?.status === "failed";
   return (
@@ -238,6 +246,25 @@ export function TopBar({
           {d.budgets.findings.length > 0 && (
             <span className="font-mono text-2xs">{d.budgets.findings.length}</span>
           )}
+        </span>
+      )}
+      {audit && (
+        <span
+          className={cx(
+            "hidden h-7 shrink-0 items-center gap-2 rounded-full px-3 text-xs whitespace-nowrap md:flex",
+            audit.status === "failed"
+              ? "bg-sev-critical/12 text-sev-critical"
+              : audit.findings.length
+                ? "bg-sev-warning/12 text-sev-warning"
+                : "bg-ok/10 text-ok",
+          )}
+          data-testid="accessibility"
+          title={`Captured again with prefers-reduced-motion: reduce: ${audit.findings.length} finding${audit.findings.length === 1 ? "" : "s"} of motion it should take away, fails on ${audit.failOn}. Each checkpoint lists its own.`}
+        >
+          Reduced motion
+          <span className="font-mono text-2xs">
+            {audit.findings.length ? audit.findings.length : "ok"}
+          </span>
         </span>
       )}
       {d.notes.length > 0 && (

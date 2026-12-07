@@ -9,7 +9,7 @@
     "start": "node serve.mjs"
   },
   "devDependencies": {
-    "@erenthedeveloper0/motionpr": "^0.7.0-alpha"
+    "@erenthedeveloper0/motionpr": "^0.8.0-alpha"
   },
   "engines": {
     "node": ">=22.12.0"
