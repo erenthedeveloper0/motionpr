@@ -110,9 +110,11 @@ For every Lenis `scroll` event in a checkpoint window, on MotionPR's monotonic c
 Plus per record: axis (`isHorizontal`), wrapper element identity, `prefersReducedMotion`, the
 event count, and the Lenis options that shape the motion (`lerp`, `duration`, `easing` as
 `"custom"`, `smoothWheel`, `syncTouch`, `infinite`, `orientation`, `wheelMultiplier`,
-`autoRaf`, …; scalars only, never functions). Lenis's own `time` is kept as metadata only,
-because with an external RAF it is on the caller's clock. Live Lenis objects are never stored.
-No raw input events (wheel/touch payloads) are recorded.
+`autoRaf`, …; scalars only, never functions). Since `0.8.0-alpha` every sample also carries
+Lenis's own clock as `engineTime`: the time of the `raf()` call that computed the position. With
+an external RAF it is on the caller's clock (GSAP's ticker, for example), so only the differences
+between samples are used. Live Lenis objects are never stored. No raw input events (wheel/touch
+payloads) are recorded.
 
 A record is emitted when the scroller moved in the window. Instant positioning (`scroll`,
 `scrollIntoView` steps) is a state change and produces no scroll motion; `scrollTo` and
@@ -134,7 +136,14 @@ and its first new one, and when the page misses frames just as a scroll begins (
 machine), Lenis's first step covers them too: easing curves are compared from the first progress
 both captures observed, so the same scroll's easing reads the same however late its first frame
 came. (A stall of 100 ms or more also hides the scroll's fastest steps, and its peak velocity and
-settle time can then differ.) A scroll has settled once it stays within half a pixel of where it
+settle time can then differ.) A scroll's velocities and easing curve are timed on Lenis's clock
+(since `0.8.0-alpha`): a busy page can run Lenis's frames late and then catch up, so a step can
+reach the page a fraction of a millisecond after the previous one or bring two frames' movement
+in one. Each position belongs to the frame time Lenis computed it for, and on that clock the same
+scroll has the same peak velocity and curve; the settle time still counts on the window clock,
+from the interaction. When Lenis's clock does not advance with the positions (Lenis following a
+native scroll), and for captures from before `0.8.0-alpha`, the window clock is used throughout.
+A scroll has settled once it stays within half a pixel of where it
 stopped: Lenis 1.3.28 and later snap to the target within 0.05 px instead of
 half a pixel, and the scroll's last half pixel (about 23 frames at `lerp: 0.1`) is not counted.
 The metrics and their thresholds:
@@ -167,7 +176,7 @@ filter to show only Lenis.
   (Replaying by setting scroll positions would re-run scroll handlers and ScrollTrigger
   callbacks in your app.)
 - Lenis velocity is reported in Lenis's units (px per frame); comparisons use velocities derived
-  from positions over time (px per ms).
+  from positions over Lenis's frame times (px per ms).
 - `scrollTo` steps drive the **first** attached Lenis instance. Lenis instances on scroll
   containers (`wrapper` option) are recorded with their wrapper identity
   (`lenis:test-id:panel:vertical`), once: the container is not recorded again as native

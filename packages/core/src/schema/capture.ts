@@ -315,6 +315,13 @@ export type TimelineRecord = z.infer<typeof timelineRecordSchema>;
 /** One observation of a scroller. Values are CSS pixels; time is window-relative ms. */
 export const scrollSampleSchema = z.object({
   time: z.number(),
+  /**
+   * The engine's own clock (ms) for the frame it computed this position for (Lenis: the time
+   * passed to `lenis.raf()`), since `0.8.0-alpha`. Its origin is the engine's: only differences
+   * are used, to time a movement's velocities and easing curve by the frames its positions belong
+   * to (see the comparison's `scrollMetrics`). Absent for native scrolling and older captures.
+   */
+  engineTime: z.number().optional(),
   /** Position the browser reports (`scrollTop`/`scrollLeft`). */
   actualScroll: z.number(),
   /** Position the smooth-scroll engine is rendering. Equals `actualScroll` for native scrolling. */

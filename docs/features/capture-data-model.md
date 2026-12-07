@@ -176,7 +176,10 @@ How one scroller moved: an id (`lenis:window:vertical`), the `source` (`lenis` o
 axis, the wrapper element (null for the document), the engine options that shape the motion
 (`lerp`, `duration`, …; scalars only), and samples of `actualScroll`, `animatedScroll`,
 `targetScroll`, `progress`, `velocity`, `direction`, `isScrolling` and `isStopped` on the window
-clock. It is never replayed; see [Lenis](../integrations/lenis.md).
+clock. Since `0.8.0-alpha` a Lenis sample also carries `engineTime`, Lenis's own clock for the
+frame it computed the position for, which the scroll's velocities and easing curve are timed on.
+It is never replayed; see
+[Lenis](../integrations/lenis.md).
 
 Native scrolling has one record for the document (`native:window:vertical`, `sessionId:
 "document"`) and, since `0.4.0-alpha`, one per scroll container that moved

@@ -191,6 +191,15 @@ describe("adapter protocol 2: timelines, scroll tracks, diagnostics", () => {
     expect(
       levels(scrollTrackProblems({ ...track, samples: [{ ...sample, t: 30 }, sample] })),
     ).toEqual(["violation samples"]);
+    // The engine's clock is optional (since 0.8.0-alpha); when given, it is a finite number.
+    const engine = [
+      { ...sample, engineTime: 1000 },
+      { ...sample, t: 26, engineTime: 1016.7 },
+    ];
+    expect(scrollTrackProblems({ ...track, samples: engine })).toEqual([]);
+    expect(
+      levels(scrollTrackProblems({ ...track, samples: [{ ...sample, engineTime: "16" }] })),
+    ).toEqual(["invalid samples[0].engineTime"]);
   });
 
   it("checks diagnostics", () => {

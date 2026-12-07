@@ -16,8 +16,9 @@ Motion adapter). The reduced-motion audit captures every scenario a second time 
 away (large translations, zoom, scroll-linked motion, smooth scrolling and loops that play on
 their own), with the element, how far and how fast it moves and the WCAG success criterion; it
 reports in a section of its own and fails a run only when `accessibility.failOn` says so (roadmap:
-a motion accessibility audit). One fix: a Web Animation of an element that never joins the
-document (a library checking what the browser supports) is no longer recorded as motion.
+a motion accessibility audit). Two fixes: a Web Animation of an element that never joins the
+document (a library checking what the browser supports) is no longer recorded as motion, and a
+Lenis scroll's peak velocity and easing no longer depend on when a busy page ran Lenis's frames.
 Capture schema, comparison schema and adapter protocol stay at 2, with optional additions only;
 0.7 captures and baselines read unchanged, 0.7 reads 0.8 captures, and the audit is not part of
 the config hash.
@@ -94,6 +95,18 @@ the config hash.
   and could appear as _Added_ or _Removed_ between runs. Animations whose element was detached when
   they started and still is when the checkpoint is collected are now left out; an element
   animated first and attached right after is recorded as before.
+- **Two captures of one Lenis scroll could differ in peak velocity by half, or in easing.** Lenis
+  computes each position for its frame's time, and a page that is busy as a scroll begins runs
+  Lenis's frames late and then catches up: a step can reach the page a fraction of a millisecond
+  after the previous one, or bring two frames' movement in one. The movement was timed on the
+  page's clock, so on a loaded machine the `astro-lenis` example compared with itself as _Peak
+  scroll velocity 10.78 → 5.37 px/ms (-50%)_, a warning (the 0.8.0-alpha release check;
+  0.7.0-alpha measures the same way), and against a capture whose frames ran on time its easing
+  read as changed by 12% at 4% of the movement. The Lenis adapter now records Lenis's own clock
+  with every sample (`engineTime`, optional in the capture schema and the adapter protocol), and a
+  scroll's velocities and easing curve are timed on it when it advances with every new position;
+  otherwise, and for captures from before 0.8.0-alpha, on the window clock as before. The settle
+  time still counts on the window clock, from the interaction.
 
 ### Upgrading
 

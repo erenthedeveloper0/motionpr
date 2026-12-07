@@ -230,8 +230,13 @@ export interface AdapterScrollTrack {
   wrapper: Element | null;
   config: Record<string, MetaValue>;
   prefersReducedMotion: boolean;
-  /** Samples observed since the window opened, oldest first. `t` is performance.now(). */
-  samples: (ScrollState & { t: number })[];
+  /**
+   * Samples observed since the window opened, oldest first. `t` is performance.now().
+   * `engineTime` (since `0.8.0-alpha`, optional) is the engine's own clock, in ms, for the frame
+   * it computed the position for (Lenis: the time passed to `lenis.raf()`). Its origin is the
+   * engine's: only differences between samples are used.
+   */
+  samples: (ScrollState & { t: number; engineTime?: number })[];
   /** Engine events observed in the window (samples may be capped). */
   events: number;
   notes?: string[];
@@ -454,8 +459,8 @@ export interface RawScrollTrack {
   wrapper: RawElementIdentity | null;
   config: Record<string, MetaValue>;
   prefersReducedMotion: boolean;
-  /** Window-relative samples. */
-  samples: (ScrollState & { time: number })[];
+  /** Window-relative samples, with the engine's clock when the adapter reported it. */
+  samples: (ScrollState & { time: number; engineTime?: number })[];
   events: number;
   notes: string[];
   meta: Record<string, MetaValue>;

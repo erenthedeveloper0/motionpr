@@ -359,6 +359,9 @@ export function normalizeScroll(raws: readonly RawScrollTrack[]): ScrollMotionRe
       config: raw.config,
       samples: raw.samples.map((sample) => ({
         time: sample.time,
+        ...(typeof sample.engineTime === "number" && Number.isFinite(sample.engineTime)
+          ? { engineTime: round3(sample.engineTime) }
+          : {}),
         actualScroll: round3(sample.actualScroll),
         animatedScroll: round3(sample.animatedScroll),
         targetScroll: round3(sample.targetScroll),

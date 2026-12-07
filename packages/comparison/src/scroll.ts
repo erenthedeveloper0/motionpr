@@ -48,10 +48,44 @@ interface Movement {
   /** Rest sample's time (the interaction, when one started the scroll) and settled time. */
   t0: number;
   t1: number;
-  /** Where the progress curve begins and its length (ms). */
+  /** Where the progress curve begins and its length (ms), on the movement's clock. */
   curveStart: number;
   span: number;
+  /** The rest sample, then the moving ones on the movement's clock (see onEngineClock). */
   moving: ScrollSample[];
+  /** Every sample, on the movement's clock from the first new position on. */
+  timed: readonly ScrollSample[];
+}
+
+/**
+ * The samples with a movement's timing on the engine's clock, when every sample from the first new
+ * position on carries the engine's time and it advances with every new position: each time is
+ * then the first new position's plus how much later the engine computed it. Otherwise the samples
+ * as recorded, on the window's clock.
+ *
+ * An engine that runs in the page computes each position for a frame time (Lenis: the time passed
+ * to `lenis.raf()`), and the page sees it when the callback runs. Frames the page could not run on
+ * time, because its main thread was busy just as a scroll began, run back to back with their own
+ * frame times: in Chromium, three Lenis steps of a frame each arrived within 1.8 ms of each other.
+ * On the window's clock that read as two frames' movement in one frame, and two captures of one
+ * build had peak velocities of 10.78 and 5.37 px/ms (the astro-lenis example, under load); against
+ * a capture whose frames ran on time, the easing curve deviated by 12% at 4% of the movement. On
+ * the engine's clock each step spans its frame. A position the engine did not compute in a frame
+ * (Lenis following a native scroll) leaves its time where it was, and the window's clock is used.
+ * The duration still counts on the window's clock, from the interaction to the settled position.
+ */
+function onEngineClock(s: readonly ScrollSample[], from: number): readonly ScrollSample[] {
+  const anchor = s[from];
+  if (anchor?.engineTime === undefined) return s;
+  for (let i = from + 1; i < s.length; i++) {
+    const e = s[i]!.engineTime;
+    if (e === undefined) return s;
+    const dt = e - s[i - 1]!.engineTime!;
+    const moved = Math.abs(s[i]!.animatedScroll - s[i - 1]!.animatedScroll) > MOVE_EPSILON;
+    if (moved ? !(dt > 0) : !(dt >= 0)) return s;
+  }
+  const { time, engineTime } = anchor;
+  return s.map((p, i) => (i < from ? p : { ...p, time: time + (p.engineTime! - engineTime) }));
 }
 
 function movement(s: readonly ScrollSample[]): Movement | null {
@@ -79,8 +113,9 @@ function movement(s: readonly ScrollSample[]): Movement | null {
   // frame, so the curves begin a frame (the median interval while moving) before the first new
   // position. The duration still counts from the origin, so a scroll that starts later takes
   // longer.
-  const frame = frameInterval(s, first + 1, last);
-  const curveStart = frame === null ? t0 : s[first + 1]!.time - frame;
+  const timed = onEngineClock(s, first + 1);
+  const frame = frameInterval(timed, first + 1, last);
+  const curveStart = frame === null ? t0 : timed[first + 1]!.time - frame;
   return {
     first,
     lastMoved,
@@ -90,8 +125,9 @@ function movement(s: readonly ScrollSample[]): Movement | null {
     t0,
     t1,
     curveStart,
-    span: t1 - curveStart,
-    moving: s.slice(first, last + 1),
+    span: timed[last]!.time - curveStart,
+    moving: timed.slice(first, last + 1),
+    timed,
   };
 }
 
@@ -231,12 +267,12 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
   };
   const m = movement(s);
   if (!m) return empty;
-  const { first, lastMoved, last, start, end, t0, t1, curveStart, span, moving } = m;
+  const { first, lastMoved, last, start, end, t0, t1, curveStart, span, moving, timed } = m;
   const duration = Math.max(0, t1 - t0);
-  // Velocities come from samples observed while moving. The rest sample before the first move is
-  // re-stamped to the window origin, so how long the first move took is unknown: in headless
-  // WebKit (30 fps) a whole frame's jump can sit 1 ms after it, which read as a peak twice the
-  // real one and made the same build's peak velocity differ by 90% between runs.
+  // Velocities come from samples observed while moving, on the movement's clock. The rest sample
+  // before the first move is re-stamped to the window origin, so how long the first move took is
+  // unknown: in headless WebKit (30 fps) a whole frame's jump can sit 1 ms after it, which read as
+  // a peak twice the real one and made the same build's peak velocity differ by 90% between runs.
   const v = velocities(moving.slice(1));
   let peak = 0;
   let peakAt: number | null = null;
@@ -269,7 +305,7 @@ export function scrollMetrics(record: ScrollMotionRecord, config: ComparisonConf
   }
   // Still moving when the window closed: judged on every step, the sub-pixel ones included.
   const lastV =
-    (lastMoved === last ? v : velocities(s.slice(first + 1, lastMoved + 1))).at(-1)?.v ?? 0;
+    (lastMoved === last ? v : velocities(timed.slice(first + 1, lastMoved + 1))).at(-1)?.v ?? 0;
   const final = s.at(-1)!;
   const unsettled =
     lastMoved === s.length - 1 &&

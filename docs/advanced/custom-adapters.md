@@ -195,6 +195,16 @@ are ignored (`motionpr adapter check` names them), and a `spring` that is not an
 ignored with the rest of the record kept. A claim (`AdapterClaim`) can carry `spring` too, for a
 native animation the engine created with the spring traced into its easing.
 
+### Scroll tracks
+
+`collectScroll()` returns one `AdapterScrollTrack` per scroller your engine moves: its state
+(`ScrollState`) at every position it rendered, each with `t` on the `performance.now()` clock.
+A scroll engine that computes positions for a frame time can add it to each sample as
+`engineTime` (since `0.8.0-alpha`; milliseconds on the engine's own clock, the Lenis adapter's is
+the time passed to `lenis.raf()`). Only differences between samples are used: the movement's
+velocities and easing curve are timed on it when it advances with every new position, so a busy
+page that delivers the engine's frames late reads as the same scroll.
+
 ## Rules that keep captures trustworthy
 
 - Report times on the `performance.now()` clock.

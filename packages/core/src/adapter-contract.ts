@@ -598,6 +598,15 @@ export function scrollTrackProblems(entry: unknown): ContractProblem[] {
               },
             ]
           : []),
+        ...(isObject(s) && s["engineTime"] !== undefined && !isFinite(s["engineTime"])
+          ? [
+              {
+                level: "invalid" as const,
+                field: `samples[${i}].engineTime`,
+                message: `engineTime must be a finite number (the engine's clock, ms) when given; got ${describeValue(s["engineTime"])}.`,
+              },
+            ]
+          : []),
       ];
       if (problems.length && bad++ < 3) p.list.push(...problems);
     });
