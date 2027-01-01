@@ -8,6 +8,7 @@ import {
 import {
   compareScrollRecords,
   compareTimelineRecords,
+  measureScroll,
   scrollMetrics,
   unevenDelivery,
 } from "../src/index.ts";
@@ -217,6 +218,29 @@ describe("compareScrollRecords", () => {
     expect(delayed!.changes.map((x) => [x.kind, x.severity])).toEqual([
       ["scroll-duration", "warning"],
     ]);
+  });
+
+  it("gives the audit the peak speed the comparison has", () => {
+    // Chromium, a Lenis wheel scroll: two samples 0.03 ms apart with a frame's movement between
+    // them read as 237 px/ms in the report, and 1 ms apart in WebKit as 78 px/ms.
+    const queued = lenisRun(1260, [
+      { engine: 0, seen: 16.67 },
+      { engine: 16.667, seen: 17.7 },
+      { engine: 33.333, seen: 35.07 },
+    ]);
+    const old = {
+      ...queued,
+      samples: queued.samples.map(({ engineTime: _e, ...rest }) => rest),
+    };
+    for (const r of [queued, old, lenisRun(800, [{ engine: 0, seen: 300 }])]) {
+      const { peakVelocity } = scrollMetrics(r, config);
+      expect(peakVelocity).toBeGreaterThan(3);
+      expect(Math.abs(measureScroll(r)!.speed - peakVelocity * 1000)).toBeLessThanOrEqual(1);
+    }
+    // A jump has a distance, and no speed.
+    const jump = { ...queued, samples: [sample(0, 0, 800), sample(16.7, 800, 800)] };
+    expect(measureScroll(jump)).toMatchObject({ distance: 800, speed: 0 });
+    expect(scrollMetrics(jump, config).peakVelocity).toBe(0);
   });
 
   it("times a Lenis movement on the window's clock when the engine's does not move with the positions", () => {

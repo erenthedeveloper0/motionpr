@@ -6,7 +6,7 @@ import {
   type ScrollMotionRecord,
 } from "@motionpr/core";
 import { AGENT_SOURCE, checkAdapter } from "@motionpr/capture";
-import { compareCaptures, scrollMetrics } from "@motionpr/comparison";
+import { compareCaptures, measureScroll, scrollMetrics } from "@motionpr/comparison";
 import { startHarness, type Harness } from "./harness.ts";
 
 let h: Harness;
@@ -69,6 +69,8 @@ describe("Lenis adapter: recording (real Lenis 1.3)", () => {
     expect(m.end).toBeCloseTo(800, 0);
     expect(m.unsettled).toBe(false);
     expect(m.duration!).toBeGreaterThan(300);
+    // The reduced-motion audit measures the same peak speed (px/s there).
+    expect(Math.abs(measureScroll(r)!.speed - m.peakVelocity * 1000)).toBeLessThanOrEqual(1);
     // Native scrolling of the same document is not recorded twice.
     expect(cp.scrollMotion.filter((s) => s.wrapper === null)).toHaveLength(1);
     expect(cp.window.trigger?.event).toBe("wheel");

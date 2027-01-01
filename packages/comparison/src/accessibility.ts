@@ -12,6 +12,7 @@ import {
   accessibilityCounts,
   accessibilityStatus,
   scenarioPatterns,
+  scrollVelocities,
   type AccessibilityFinding,
   type AccessibilityResult,
   type AccessibilityRule,
@@ -240,15 +241,13 @@ export function measureScroll(record: ScrollMotionRecord): {
   if (first === -1) return null;
   const start = s[first]!.animatedScroll;
   let distance = 0;
-  let speed = 0;
   let positions = 0;
   for (let i = first + 1; i <= last; i++) {
     distance = Math.max(distance, Math.abs(s[i]!.animatedScroll - start));
-    const dt = s[i]!.time - s[i - 1]!.time;
-    const step = Math.abs(s[i]!.animatedScroll - s[i - 1]!.animatedScroll);
-    if (step > 0.5) positions++;
-    if (dt >= 1) speed = Math.max(speed, (step / dt) * 1000);
+    if (Math.abs(s[i]!.animatedScroll - s[i - 1]!.animatedScroll) > 0.5) positions++;
   }
+  let speed = 0;
+  for (const { v } of scrollVelocities(s)) speed = Math.max(speed, Math.abs(v) * 1000);
   const duration = s[last]!.time - s[first]!.time;
   // Lenis smooths when what it renders trails where it is heading, or says so itself. Native
   // scrolling is smooth when the page asked for it (`scroll-behavior: smooth`) and the position

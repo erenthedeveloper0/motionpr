@@ -22,6 +22,7 @@ import type {
   TimelineComparison,
   TimelineRecord,
 } from "@motionpr/core";
+import { scrollVelocities as velocitiesOf } from "@motionpr/core/scroll";
 import { animationInterval, frameAt, interpolateSamples } from "@motionpr/core/timeline";
 
 export type Side = "baseline" | "candidate";
@@ -809,18 +810,9 @@ export function scrollAt(
   );
 }
 
-/** Velocity in px/ms derived from rendered positions (engine velocity units vary). */
+/** Velocities (px/ms) of a scroll, as the metrics derive them. */
 export function scrollVelocities(r: ScrollMotionRecord | null): { t: number; v: number }[] {
-  if (!r) return [];
-  const out: { t: number; v: number }[] = [];
-  for (let i = 1; i < r.samples.length; i++) {
-    const a = r.samples[i - 1]!;
-    const b = r.samples[i]!;
-    const dt = b.time - a.time;
-    if (dt > 0)
-      out.push({ t: (a.time + b.time) / 2, v: (b.animatedScroll - a.animatedScroll) / dt });
-  }
-  return out;
+  return r ? velocitiesOf(r.samples) : [];
 }
 
 /**

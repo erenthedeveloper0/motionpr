@@ -58,6 +58,7 @@ export {
 // Values, easing, identity, timeline
 export * from "./timeline.ts";
 export * from "./spring.ts";
+export { MOVE_EPSILON, onEngineClock, scrollVelocities, velocities } from "./scroll.ts";
 export * from "./values.ts";
 export * from "./easing/index.ts";
 export * from "./identity.ts";

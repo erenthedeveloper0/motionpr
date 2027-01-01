@@ -19,6 +19,7 @@ import {
   pixelPath,
   progressAt,
   resolveLink,
+  scrollVelocities,
   stepTime,
   frameTimes,
   varyingChannels,
@@ -27,8 +28,13 @@ import { engineForDifference, matchesFilters } from "../src/viewer/components/Na
 import { enginesIn } from "../src/viewer/components/Scroll.tsx";
 import { fuzzyScore } from "../src/viewer/components/Overlays.tsx";
 import { anim, bundle, checkpoint, element, scenario } from "../../comparison/tests/helpers.ts";
-import { compareCaptures } from "@motionpr/comparison";
-import { comparisonConfigSchema, type PixelMotionRecord, type ReportData } from "@motionpr/core";
+import { compareCaptures, scrollMetrics } from "@motionpr/comparison";
+import {
+  comparisonConfigSchema,
+  type PixelMotionRecord,
+  type ReportData,
+  type ScrollMotionRecord,
+} from "@motionpr/core";
 
 const TEMPLATE = `<!doctype html><html><body><script type="module">const x = "${REPORT_DATA_PLACEHOLDER}".length;</script><script id="motionpr-report-data" type="application/json">${REPORT_DATA_PLACEHOLDER}</script></body></html>`;
 
@@ -456,6 +462,49 @@ describe("canvases and videos in the viewer", () => {
 });
 
 describe("viewer helpers", () => {
+  it("draws the scroll speeds the metrics were measured from", () => {
+    // Lenis in Chromium: the second frame ran late and reached the page 0.06 ms after the first.
+    const at = (time: number, position: number, engineTime?: number) => ({
+      time,
+      animatedScroll: position,
+      actualScroll: position,
+      targetScroll: 400,
+      progress: position / 400,
+      velocity: 0,
+      direction: 1,
+      isScrolling: "smooth",
+      isStopped: false,
+      limit: 400,
+      ...(engineTime === undefined ? {} : { engineTime }),
+    });
+    const record = (samples: ReturnType<typeof at>[]): ScrollMotionRecord => ({
+      id: "lenis:window:vertical",
+      source: "lenis",
+      sessionId: "main",
+      axis: "vertical",
+      wrapper: null,
+      config: {},
+      samples,
+      events: samples.length,
+      prefersReducedMotion: false,
+      completeness: { status: "complete", reasons: [] },
+      meta: {},
+    });
+    const positions = [0, 60, 115, 165, 210, 250, 285, 315, 340, 360, 375, 387, 395, 400];
+    const seen = (i: number) => (i === 2 ? 16.76 : i * 16.7);
+    const config = comparisonConfigSchema.parse({});
+    for (const r of [
+      record(positions.map((p, i) => at(seen(i), p))),
+      record(positions.map((p, i) => at(seen(i), p, 5000 + i * 16.7))),
+    ]) {
+      const drawn = Math.max(...scrollVelocities(r).map((p) => Math.abs(p.v)));
+      expect(drawn).toBeCloseTo(scrollMetrics(r, config).peakVelocity, 2);
+      expect(drawn).toBeLessThan(6);
+    }
+    expect(scrollVelocities(null)).toEqual([]);
+    expect(scrollVelocities(record([at(0, 0), at(16.7, 400)]))).toEqual([]);
+  });
+
   it("filters differences by category, severity and text", () => {
     const d = {
       id: "1",

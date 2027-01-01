@@ -3,6 +3,11 @@
 // the playground and labs run the same code as the CLI (the rest of core needs Node).
 export * from "../../../../../packages/core/src/easing/index.ts";
 export {
+  MOVE_EPSILON,
+  onEngineClock,
+  velocities,
+} from "../../../../../packages/core/src/scroll.ts";
+export {
   colorDistance,
   decomposeTransform,
   parseCssColor,
