@@ -255,6 +255,8 @@ describe(`motion inside videos (${TEST_BROWSER})`, () => {
     });
     // The square goes 200 of the film's 320 px, shown at 2.5 times its size, in one second.
     for (const id of ["film", "fast"]) {
+      const said = bundle.scenarios.find((s) => s.id === id)!.diagnostics.map((d) => d.message);
+      expect(at(bundle, id).pixelMotion, `${id}: ${said.join("; ")}`).toHaveLength(1);
       const m = pixelMetrics(only(at(bundle, id)), true);
       expect(Math.abs(m.distance - 500), `${id}: ${m.distance}px`).toBeLessThan(15);
       expect(Math.abs(m.duration! - 1000), `${id}: ${m.duration}ms`).toBeLessThan(90);

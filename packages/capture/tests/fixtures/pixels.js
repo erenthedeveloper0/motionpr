@@ -172,6 +172,10 @@ if (by === "video") {
   film.playsInline = true;
   film.playbackRate = film.defaultPlaybackRate = Number(option("rate", 1));
   host.append(film);
+  // A film the browser gives up on says so in the capture's diagnostics.
+  film.addEventListener("error", () =>
+    reportError(new Error(`film: ${film.error.code} ${film.error.message}`)),
+  );
   // With `late`, the film is fetched when it is to play, and takes that many milliseconds.
   if (!query.has("late")) {
     film.src = "film.webm";

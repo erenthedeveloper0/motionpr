@@ -23,7 +23,8 @@ export interface StaticServer {
 
 /**
  * Minimal static file server for tests (directory traversal safe). `?delay=<ms>` on any request
- * holds the response that long (a slow image).
+ * holds the response that long (a slow image). Answers byte ranges, as servers of videos do:
+ * WebKit on Linux seeks to change a video's speed, and asks for the rest of the file then.
  */
 export async function serveDirectory(root: string): Promise<StaticServer> {
   const base = resolve(root);
@@ -39,12 +40,30 @@ export async function serveDirectory(root: string): Promise<StaticServer> {
     }
     try {
       if ((await stat(file)).isDirectory()) file = join(file, "index.html");
-      await stat(file);
-      res.writeHead(200, {
+      const { size } = await stat(file);
+      const headers = {
         "content-type": TYPES[extname(file)] ?? "application/octet-stream",
         "cache-control": "no-store",
+        "accept-ranges": "bytes",
+      };
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+      if (!range) {
+        res.writeHead(200, { ...headers, "content-length": size });
+        createReadStream(file).pipe(res);
+        return;
+      }
+      const start = Number(range[1]);
+      const end = Math.min(range[2] ? Number(range[2]) : size - 1, size - 1);
+      if (start > end) {
+        res.writeHead(416, { "content-range": `bytes */${size}` }).end();
+        return;
+      }
+      res.writeHead(206, {
+        ...headers,
+        "content-length": end - start + 1,
+        "content-range": `bytes ${start}-${end}/${size}`,
       });
-      createReadStream(file).pipe(res);
+      createReadStream(file, { start, end }).pipe(res);
     } catch {
       res.writeHead(404, { "content-type": "text/plain" }).end("not found");
     }
