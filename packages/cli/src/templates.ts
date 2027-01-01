@@ -7,7 +7,7 @@ export interface ConfigTemplateOptions {
   devCommand: string | null;
   framework: string;
   exampleScenario: boolean;
-  /** Animation engines found in package.json (`gsap`, `animejs`, `motion`, `lenis`). */
+  /** Animation engines found in package.json (`gsap`, `animejs`, `motion`, `lottie`, `lenis`). */
   engines?: readonly string[];
 }
 
@@ -15,6 +15,7 @@ const ENGINE_SETUP: Record<string, string> = {
   gsap: `GSAP: import { motionprGsap } from "${MOTIONPR_PACKAGE}/gsap"; motionprGsap.register(gsap);`,
   animejs: `Anime.js: import { createAnimeInstrumentation } from "${MOTIONPR_PACKAGE}/animejs"; use its wrapAnimate/wrapTimeline;`,
   motion: `Motion: import { createMotionInstrumentation } from "${MOTIONPR_PACKAGE}/motion"; call it before Motion's first animation;`,
+  lottie: `Lottie: import { motionprLottie } from "${MOTIONPR_PACKAGE}/lottie"; motionprLottie.register(lottie);`,
   lenis: `Lenis: import { motionprLenis } from "${MOTIONPR_PACKAGE}/lenis"; motionprLenis.attach(lenis);`,
 };
 
@@ -24,6 +25,7 @@ function adaptersBlock(engines: readonly string[]): string {
   //   GSAP:     motionprGsap.register(gsap)                 (${MOTIONPR_PACKAGE}/gsap)
   //   Anime.js: createAnimeInstrumentation().wrapAnimate(…) (${MOTIONPR_PACKAGE}/animejs)
   //   Motion:   createMotionInstrumentation({ version })    (${MOTIONPR_PACKAGE}/motion)
+  //   Lottie:   motionprLottie.register(lottie)             (${MOTIONPR_PACKAGE}/lottie)
   //   Lenis:    motionprLenis.attach(lenis)                 (${MOTIONPR_PACKAGE}/lenis)
   // then list them so MotionPR reports when one does not register in the page:
   // adapters: [{ name: "gsap", required: true }],`;

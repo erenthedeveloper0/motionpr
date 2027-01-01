@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lottie fixture</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #fff;
+        font: 14px sans-serif;
+      }
+      .stage {
+        width: 400px;
+        height: 120px;
+        margin: 8px;
+        background: rgb(240, 240, 240);
+      }
+      .stage canvas,
+      .stage svg {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="buttons"></div>
+    <div class="stage" data-testid="stage"></div>
+    <div class="stage" data-testid="second"></div>
+    <script src="adapter.js"></script>
+    <script src="lottie.js"></script>
+    <script src="scene.js"></script>
+    <script>
+      const query = new URLSearchParams(location.search);
+      const candidate = query.get("variant") === "candidate";
+      const { motionprLottie } = MotionprLottie;
+      window.calls = { enterFrame: 0, complete: 0, loopComplete: 0, segmentStart: 0 };
+      if (!query.has("attach")) window.handle = motionprLottie.register(lottie);
+
+      const load = (testId, data = {}, options = {}) => {
+        const animation = lottie.loadAnimation({
+          container: document.querySelector(`[data-testid=${testId}]`),
+          renderer: query.get("renderer") ?? "svg",
+          loop: false,
+          autoplay: false,
+          animationData: scene(data),
+          ...options,
+        });
+        for (const event of Object.keys(window.calls))
+          animation.addEventListener(event, () => window.calls[event]++);
+        return animation;
+      };
+      const stage = load("stage", candidate ? { frames: 45 } : {}, {
+        name: query.get("name") ?? "",
+      });
+      window.stage = stage;
+      if (query.has("attach")) window.handle = motionprLottie.attach(stage, { name: "tick" });
+
+      const actions = {
+        play: () => stage.goToAndPlay(0, true),
+        fast: () => {
+          stage.setSpeed(candidate ? 1 : 2);
+          stage.goToAndPlay(0, true);
+        },
+        back: () => {
+          stage.setDirection(-1);
+          stage.play();
+        },
+        twice: () => {
+          stage.setLoop(2);
+          stage.goToAndPlay(0, true);
+        },
+        endless: () => {
+          stage.setLoop(true);
+          stage.goToAndPlay(0, true);
+        },
+        middle: () => stage.goToAndPlay(15, true),
+        marker: () => stage.goToAndPlay("out"),
+        queue: () =>
+          stage.playSegments(
+            [
+              [0, 10],
+              [10, 30],
+            ],
+            true,
+          ),
+        interrupt: () => {
+          stage.goToAndPlay(0, true);
+          setTimeout(() => stage.pause(), 400);
+        },
+        late: () => load("second", { frames: 15 }, { autoplay: true }),
+        destroy: () => {
+          stage.goToAndPlay(0, true);
+          setTimeout(() => stage.destroy(), 300);
+        },
+        scrub: () => {
+          let frame = 0;
+          const step = () => {
+            stage.goToAndStop(++frame, true);
+            if (frame < 12) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        },
+      };
+      for (const [id, run] of Object.entries(actions)) {
+        const button = document.createElement("button");
+        button.dataset.testid = id;
+        button.textContent = id;
+        button.addEventListener("click", run);
+        document.querySelector("#buttons").append(button);
+      }
+    </script>
+  </body>
+</html>

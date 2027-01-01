@@ -39,6 +39,7 @@ export type EngineKey =
   | "gsap"
   | "animejs"
   | "motion"
+  | "lottie"
   | "lenis"
   | "native-scroll"
   | "canvas"
@@ -51,6 +52,7 @@ export const ENGINE_LABEL: Record<EngineKey, string> = {
   gsap: "GSAP",
   animejs: "Anime.js",
   motion: "Motion",
+  lottie: "Lottie",
   lenis: "Lenis",
   "native-scroll": "Native scroll",
   canvas: "Canvas",
@@ -62,6 +64,7 @@ export function engineOf(r: Pick<AnimationRecord, "source" | "driver" | "type">)
   if (r.source === "gsap") return "gsap";
   if (r.source === "animejs") return "animejs";
   if (r.source === "motion") return "motion";
+  if (r.source === "lottie") return "lottie";
   if (r.source === "native") return r.driver === "css" ? "css" : "waapi";
   return "custom";
 }
@@ -74,7 +77,13 @@ export function scrollEngineOf(r: Pick<ScrollMotionRecord, "source">): EngineKey
 export function differenceEngine(d: Difference): EngineKey | null {
   if (d.pixelKey) return d.pixelKey.startsWith("video:") ? "video" : "canvas";
   if (d.scrollKey) return d.source === "lenis" ? "lenis" : "native-scroll";
-  if (d.source === "gsap" || d.source === "animejs" || d.source === "motion") return d.source;
+  if (
+    d.source === "gsap" ||
+    d.source === "animejs" ||
+    d.source === "motion" ||
+    d.source === "lottie"
+  )
+    return d.source;
   if (d.source === "native") return null; // css vs waapi is decided by the record
   return d.source ? "custom" : null;
 }
@@ -234,6 +243,7 @@ export function kindLabel(r: AnimationRecord): string {
       : "fromBox" in r.meta
         ? "Motion · layout"
         : "Motion";
+  if (r.source === "lottie") return "Lottie";
   if (r.source !== "native" && r.source !== "gsap" && r.type === "web-animation")
     return `${r.source} · WAAPI`;
   return TYPE_LABEL[r.type] ?? r.type;

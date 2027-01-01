@@ -36,6 +36,7 @@ export function enginesIn(checkpoint: CheckpointView | null): EngineKey[] {
     "gsap",
     "animejs",
     "motion",
+    "lottie",
     "lenis",
     "native-scroll",
     "canvas",

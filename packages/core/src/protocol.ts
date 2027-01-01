@@ -17,6 +17,7 @@ export const SUPPORTED_ENGINE_RANGES = {
   animejs: ">=4.0.0 <5.0.0",
   lenis: ">=1.1.0 <2.0.0",
   motion: ">=15.0.0 <16.0.0",
+  lottie: ">=5.10.2 <6.0.0",
 } as const;
 
 /**

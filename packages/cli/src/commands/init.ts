@@ -46,6 +46,9 @@ const FRAMEWORKS: { dep: string; name: string; port: number; script?: string }[]
   { dep: "vite", name: "Vite", port: 5173 },
 ];
 
+/** Engines whose npm package has another name than their adapter. */
+const ENGINE_PACKAGES: Record<string, string> = { lottie: "lottie-web" };
+
 export async function detectProject(cwd: string): Promise<ProjectInfo> {
   let pkg: Pkg = {};
   try {
@@ -80,7 +83,9 @@ export async function detectProject(cwd: string): Promise<ProjectInfo> {
     devCommand: script ? `${run} ${script}` : null,
     packageManager,
     typescript: (await pathExists(join(cwd, "tsconfig.json"))) || Boolean(deps.typescript),
-    engines: ["gsap", "animejs", "motion", "lenis"].filter((e) => Boolean(deps[e])),
+    engines: ["gsap", "animejs", "motion", "lottie", "lenis"].filter((e) =>
+      Boolean(deps[ENGINE_PACKAGES[e] ?? e]),
+    ),
     hasMotionprDependency: Boolean(deps[MOTIONPR_PACKAGE]),
   };
 }

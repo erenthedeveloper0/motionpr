@@ -1,7 +1,7 @@
 {
   "name": "@erenthedeveloper0/motionpr",
   "version": "0.8.0-alpha",
-  "description": "Animation regression testing and motion inspection for CSS, WAAPI, GSAP, Anime.js, Motion and Lenis. Your code changed. See how your interface moves.",
+  "description": "Animation regression testing and motion inspection for CSS, WAAPI, GSAP, Anime.js, Motion, Lottie and Lenis. Your code changed. See how your interface moves.",
   "keywords": [
     "animation",
     "anime.js",
@@ -12,6 +12,7 @@
     "framer-motion",
     "gsap",
     "lenis",
+    "lottie",
     "motion",
     "playwright",
     "regression-testing",
@@ -59,6 +60,10 @@
     "./motion": {
       "types": "./dist/motion.d.ts",
       "default": "./dist/motion.js"
+    },
+    "./lottie": {
+      "types": "./dist/lottie.d.ts",
+      "default": "./dist/lottie.js"
     },
     "./package.json": "./package.json"
   },
@@ -109,6 +114,7 @@
     "@motionpr/core": "workspace:*",
     "@motionpr/gsap": "workspace:*",
     "@motionpr/lenis": "workspace:*",
+    "@motionpr/lottie": "workspace:*",
     "@motionpr/motion": "workspace:*",
     "@motionpr/report": "workspace:*",
     "@types/node": "catalog:",

@@ -106,6 +106,8 @@ try {
     "dist/lenis.d.ts",
     "dist/motion.js",
     "dist/motion.d.ts",
+    "dist/lottie.js",
+    "dist/lottie.d.ts",
     "dist/viewer/index.html",
     "dist/demo-app/index.html",
     "README.md",
@@ -163,12 +165,14 @@ try {
     check(!deps.includes(engine), `${engine} is not a dependency`);
     check(pkg.peerDependenciesMeta?.[engine]?.optional === true, `${engine} is an optional peer`);
   }
-  // The Motion adapter never imports Motion (it listens on Motion's inspector hook), so Motion is
-  // no peer either: npm would refuse projects whose Motion is outside the tested range.
-  check(
-    !deps.includes("motion") && !(pkg.peerDependencies && "motion" in pkg.peerDependencies),
-    "motion is neither a dependency nor a peer",
-  );
+  // The Motion and Lottie adapters never import the library they observe (they are handed the
+  // player, or listen on Motion's inspector hook), so it is no peer either: npm would refuse
+  // projects whose version is outside the tested range.
+  for (const engine of ["motion", "lottie-web"])
+    check(
+      !deps.includes(engine) && !(pkg.peerDependencies && engine in pkg.peerDependencies),
+      `${engine} is neither a dependency nor a peer`,
+    );
   const allDeps = { ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.devDependencies };
   check(
     !Object.values(allDeps).some(
@@ -216,6 +220,7 @@ try {
     ],
     ["lenis", ["motionprLenis", "readState", "SUPPORTED_LENIS_RANGE"]],
     ["motion", ["createMotionInstrumentation", "SUPPORTED_MOTION_RANGE"]],
+    ["lottie", ["motionprLottie", "SUPPORTED_LOTTIE_RANGE"]],
   ]) {
     const file = join(pkgDir, `dist/${entry}.js`);
     const source = readFileSync(file, "utf8");
@@ -274,10 +279,11 @@ try {
       const a = await import("${pkg.name}/animejs");
       const l = await import("${pkg.name}/lenis");
       const mo = await import("${pkg.name}/motion");
+      const lo = await import("${pkg.name}/lottie");
       const p = await import("${pkg.name}/package.json", { with: { type: "json" } });
       console.log(JSON.stringify({
         defineConfig: typeof m.defineConfig, loadConfig: typeof m.loadConfig, compareCaptures: typeof m.compareCaptures,
-        gsap: typeof g.motionprGsap?.register, animejs: typeof a.createAnimeInstrumentation, lenis: typeof l.motionprLenis?.attach, motion: typeof mo.createMotionInstrumentation,
+        gsap: typeof g.motionprGsap?.register, animejs: typeof a.createAnimeInstrumentation, lenis: typeof l.motionprLenis?.attach, motion: typeof mo.createMotionInstrumentation, lottie: typeof lo.motionprLottie?.register,
         version: m.MOTIONPR_VERSION, pkg: p.default.version,
       }));`;
     const api = JSON.parse(
@@ -293,8 +299,9 @@ try {
       api.gsap === "function" &&
         api.animejs === "function" &&
         api.lenis === "function" &&
-        api.motion === "function",
-      "the gsap, animejs, lenis and motion entry points resolve through the exports map",
+        api.motion === "function" &&
+        api.lottie === "function",
+      "the gsap, animejs, lenis, motion and lottie entry points resolve through the exports map",
     );
     check(
       api.version === pkg.version && api.pkg === pkg.version,
@@ -308,7 +315,10 @@ import { motionprGsap, SUPPORTED_GSAP_RANGE } from "${pkg.name}/gsap";
 import { createAnimeInstrumentation } from "${pkg.name}/animejs";
 import { motionprLenis } from "${pkg.name}/lenis";
 import { createMotionInstrumentation, type MotionInstrumentation } from "${pkg.name}/motion";
+import { motionprLottie, type LottieHandle, type LottiePlayerLike } from "${pkg.name}/lottie";
 const motion: MotionInstrumentation = createMotionInstrumentation({ version: "15.0.1" });
+declare const player: LottiePlayerLike;
+export const lottie = (): LottieHandle => motionprLottie.register(player);
 const config: MotionprConfig = defineConfig({ baseURL: "http://localhost:3000", scenarios: [{ id: "home", steps: [{ type: "capture", label: "loaded" }] }] });
 export { config, motionprGsap, SUPPORTED_GSAP_RANGE, createAnimeInstrumentation, motionprLenis, motion };
 `,

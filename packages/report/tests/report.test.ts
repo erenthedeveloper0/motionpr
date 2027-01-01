@@ -270,6 +270,12 @@ describe("Motion and the reduced-motion audit in the viewer", () => {
     ]);
   });
 
+  it("labels Lottie playbacks as Lottie, not as a custom adapter", () => {
+    const record = { ...anim({ key: "test-id:stage" }), source: "lottie", type: "custom" as const };
+    expect([engineOf(record), kindLabel(record)]).toEqual(["lottie", "Lottie"]);
+    expect(ENGINE_LABEL.lottie).toBe("Lottie");
+  });
+
   it("finds a checkpoint's reduced-motion findings in the candidate", () => {
     const record = anim({ key: "test-id:drawer" });
     const candidate = bundle([scenario("menu", [checkpoint("open", [record])])]);
