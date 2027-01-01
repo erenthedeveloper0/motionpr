@@ -9,20 +9,26 @@ import {
   assertReportData,
   boxAt,
   buildModel,
+  differenceEngine,
   engineOf,
+  findDifferenceTarget,
   kindLabel,
   frameAt,
+  pixelAt,
+  pixelMeasure,
+  pixelPath,
   progressAt,
   resolveLink,
   stepTime,
   frameTimes,
   varyingChannels,
 } from "../src/viewer/model.ts";
-import { matchesFilters } from "../src/viewer/components/Navigator.tsx";
+import { engineForDifference, matchesFilters } from "../src/viewer/components/Navigator.tsx";
+import { enginesIn } from "../src/viewer/components/Scroll.tsx";
 import { fuzzyScore } from "../src/viewer/components/Overlays.tsx";
-import { anim, bundle, checkpoint, scenario } from "../../comparison/tests/helpers.ts";
+import { anim, bundle, checkpoint, element, scenario } from "../../comparison/tests/helpers.ts";
 import { compareCaptures } from "@motionpr/comparison";
-import { comparisonConfigSchema, type ReportData } from "@motionpr/core";
+import { comparisonConfigSchema, type PixelMotionRecord, type ReportData } from "@motionpr/core";
 
 const TEMPLATE = `<!doctype html><html><body><script type="module">const x = "${REPORT_DATA_PLACEHOLDER}".length;</script><script id="motionpr-report-data" type="application/json">${REPORT_DATA_PLACEHOLDER}</script></body></html>`;
 
@@ -317,6 +323,129 @@ describe("Motion and the reduced-motion audit in the viewer", () => {
     expect(accessibilityFindings(data, cp.id)).toEqual([finding]);
     expect(accessibilityFindings(data, cp.id, cp.tracks[0])).toEqual([finding]);
     expect(accessibilityFindings(data, "menu@default/closed")).toEqual([]);
+  });
+});
+
+describe("canvases and videos in the viewer", () => {
+  const picture = (
+    key: string,
+    distance: number,
+    over: Partial<PixelMotionRecord> = {},
+  ): PixelMotionRecord => ({
+    id: `canvas:${key}`,
+    kind: "canvas",
+    context: "webgl2",
+    element: element(key, { tag: "canvas" }),
+    size: { width: 800, height: 450 },
+    grid: { width: 128, height: 72, scale: 6.25 },
+    clock: "window",
+    samples: Array.from({ length: 21 }, (_, i) => ({
+      time: i * 20,
+      x: (distance * i) / 20,
+      y: 0,
+      travel: (distance * i) / 20,
+      coverage: 0.1,
+      change: 0.01,
+    })),
+    region: { x: 0, y: 0, width: 400, height: 100 },
+    running: false,
+    endless: false,
+    completeness: { status: "complete", reasons: [] },
+    meta: {},
+    ...over,
+  });
+  const data = async (
+    before: PixelMotionRecord[] | null,
+    after: PixelMotionRecord[],
+  ): Promise<ReportData> => {
+    const side = (pixelMotion: PixelMotionRecord[]) => {
+      const made = bundle([scenario("hero", [checkpoint("open", [], { pixelMotion })])]);
+      return { ...made, settings: { ...made.settings, pixelMotion: true } };
+    };
+    const candidate = side(after);
+    const baseline = before && side(before);
+    const config = comparisonConfigSchema.parse({ visual: { enabled: false } });
+    return {
+      kind: "motionpr-report",
+      schemaVersion: 1,
+      motionprVersion: "0",
+      generatedAt: "",
+      project: "p",
+      mode: baseline ? "comparison" : "capture",
+      baseline,
+      candidate,
+      comparison:
+        baseline &&
+        (await compareCaptures({
+          baseline: { dir, bundle: baseline },
+          candidate: { dir, bundle: candidate },
+          config,
+        })),
+      notes: [],
+    };
+  };
+
+  it("shows each picture once, with what its comparison found", async () => {
+    const m = buildModel(
+      await data(
+        [picture("test-id:hero", 300), picture("test-id:gone", 300)],
+        [
+          picture("test-id:hero", 420),
+          picture("test-id:new", 300, { kind: "video", context: null, id: "video:test-id:new" }),
+        ],
+      ),
+    );
+    const cp = m.scenarios[0]!.checkpoints[0]!;
+    expect(
+      cp.pixels.map((p) => [p.key, p.label, p.detail, p.engine, p.status, p.severity]),
+    ).toEqual([
+      ["pixels:canvas:test-id:hero", "hero", "webgl2 canvas", "canvas", "changed", "warning"],
+      ["pixels:canvas:test-id:gone", "gone", "webgl2 canvas", "canvas", "removed", "critical"],
+      ["pixels:video:test-id:new", "new", "video", "video", "added", "warning"],
+    ]);
+    expect(cp.pixels[0]).toMatchObject({
+      baseline: { samples: expect.any(Array) },
+      candidate: { samples: expect.any(Array) },
+      comparison: { key: "canvas:test-id:hero" },
+    });
+    expect(enginesIn(cp)).toEqual(["canvas", "video"]);
+    expect([ENGINE_LABEL.canvas, ENGINE_LABEL.video]).toEqual(["Canvas", "Video"]);
+  });
+
+  it("leads from a difference to the picture it is about", async () => {
+    const m = buildModel(
+      await data([picture("test-id:hero", 300)], [picture("test-id:hero", 420)]),
+    );
+    const d = m.differences.find((x) => x.pixelKey)!;
+    const target = findDifferenceTarget(m, d)!;
+    expect(target).toMatchObject({ track: null, scroll: null });
+    expect(target.pixels!.key).toBe("pixels:canvas:test-id:hero");
+    expect(engineForDifference(m, d)).toBe("canvas");
+    expect(differenceEngine({ ...d, pixelKey: "video:test-id:film" })).toBe("video");
+    // Its checkpoint may be gone from a report that was cut down.
+    expect(findDifferenceTarget(m, { ...d, checkpoint: "none" })!.pixels).toBeNull();
+  });
+
+  it("shows a single capture, and captures made before pictures were recorded", async () => {
+    const m = buildModel(await data(null, [picture("test-id:hero", 300)]));
+    expect(m.scenarios[0]!.checkpoints[0]!.pixels).toMatchObject([
+      { status: "captured", baseline: null, comparison: null },
+    ]);
+    const old = await data(null, []);
+    delete old.candidate.scenarios[0]!.checkpoints[0]!.pixelMotion;
+    expect(buildModel(old).scenarios[0]!.checkpoints[0]!.pixels).toEqual([]);
+  });
+
+  it("reads how far a picture has come at a time, and how much it changed when it went nowhere", () => {
+    const moving = picture("test-id:hero", 300);
+    expect(pixelMeasure(moving)).toBe("travel");
+    expect(pixelAt(moving, "travel", 210)).toBeCloseTo(157.5);
+    expect(pixelAt(moving, "travel", 9999)).toBe(300);
+    expect(pixelAt({ ...moving, samples: [] }, "travel", 0)).toBeUndefined();
+    const fading = picture("test-id:hero", 0);
+    expect(pixelMeasure(fading)).toBe("change");
+    expect(pixelPath(fading, "change").at(-1)!.y).toBeCloseTo(0.21);
+    expect(pixelPath(null, "travel")).toEqual([]);
   });
 });
 

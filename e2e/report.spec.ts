@@ -5,10 +5,12 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   accessibilityConfigSchema,
   budgetsConfigSchema,
+  comparisonConfigSchema,
   serializeJsonForHtml,
+  type PixelMotionRecord,
   type ReportData,
 } from "@motionpr/core";
-import { auditReducedMotion, checkBudgets } from "@motionpr/comparison";
+import { auditReducedMotion, checkBudgets, comparePixelRecords } from "@motionpr/comparison";
 
 const REPORT = pathToFileURL(resolve(".tmp/e2e/report/index.html")).href;
 
@@ -200,6 +202,106 @@ test("difference explorer jumps to scroll records", async ({ page }) => {
   await page.getByRole("tab", { name: /Differences/ }).click();
   await page.getByRole("button", { name: /Lenis scroll: Scroll setting lerp/ }).click();
   await expect(page.getByText("Scroll position over time")).toBeVisible();
+});
+
+test("inspects what moved inside a canvas, from the timeline and from a difference", async ({
+  page,
+}) => {
+  // The demo draws nothing by hand: its menu gets a canvas whose picture now moves further.
+  const html = await readFile(resolve(".tmp/e2e/report/index.html"), "utf8");
+  const script =
+    /(<script id="motionpr-report-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
+  const data = JSON.parse(script.exec(html)![2]!) as ReportData;
+  const picture = (distance: number): PixelMotionRecord => ({
+    id: "canvas:test-id:globe",
+    kind: "canvas",
+    context: "webgl2",
+    element: {
+      key: "test-id:globe",
+      method: "test-id",
+      confidence: "high",
+      selector: '[data-testid="globe"]',
+      tag: "canvas",
+      warnings: [],
+    },
+    size: { width: 640, height: 360 },
+    grid: { width: 128, height: 72, scale: 5 },
+    clock: "window",
+    samples: Array.from({ length: 21 }, (_, i) => ({
+      time: i * 15,
+      x: (distance * i) / 20,
+      y: 0,
+      travel: (distance * i) / 20,
+      coverage: 0.1,
+      change: 0.01,
+    })),
+    region: { x: 40, y: 60, width: 60 + distance, height: 60 },
+    running: false,
+    endless: false,
+    completeness: { status: "complete", reasons: [] },
+    meta: {},
+  });
+  const result = data.comparison!.scenarios.find((s) => /Navigation menu/.test(s.name))!;
+  const compared = result.checkpoints[0]!;
+  const sides = [data.baseline!, data.candidate].map((b) =>
+    b.scenarios
+      .find((s) => s.key === result.key)!
+      .checkpoints.find((c) => c.label === compared.label)!,
+  );
+  sides[0]!.pixelMotion = [picture(200)];
+  sides[1]!.pixelMotion = [picture(320)];
+  compared.pixels = comparePixelRecords(
+    sides[0]!.pixelMotion,
+    sides[1]!.pixelMotion,
+    comparisonConfigSchema.parse({}),
+  );
+  const title = "Canvas globe: Picture moves 200px → 320px (+120px)";
+  data.comparison!.differences.push({
+    ...data.comparison!.differences[0]!,
+    id: "picture",
+    severity: "warning",
+    category: "property",
+    scenarioKey: result.key,
+    checkpoint: compared.label,
+    animationKey: null,
+    pixelKey: "canvas:test-id:globe",
+    source: "canvas",
+    title,
+    detail: title,
+    measurement: "estimated",
+  });
+  await writeFile(
+    resolve(".tmp/e2e/report/pixels.html"),
+    html.replace(script, (_, open: string, _data: string, close: string) =>
+      [open, serializeJsonForHtml(data), close].join(""),
+    ),
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(resolve(".tmp/e2e/report/pixels.html")).href);
+  await page.getByRole("button", { name: /Navigation menu opens and closes/ }).click();
+
+  await page.locator("[data-track='pixels:canvas:test-id:globe']").click();
+  const inspector = page.getByRole("tabpanel");
+  await expect(inspector.getByRole("heading", { name: "globe" })).toBeVisible();
+  await expect(inspector.getByText("Picture moves 200px → 320px (+120px)")).toBeVisible();
+  await expect(inspector.getByText("Distance moved over time")).toBeVisible();
+  await expect(inspector.getByRole("img", { name: /^Path of the moving region/ })).toBeVisible();
+  const row = inspector.getByRole("row").filter({ hasText: "moved" }).first();
+  await expect(row).toContainText("200 px at 0°");
+  await expect(row).toContainText("320 px at 0°");
+
+  const filter = page.getByRole("group", { name: "Filter by engine" });
+  await filter.getByRole("button", { name: "Canvas" }).click();
+  await expect(page.locator("[data-track]")).toHaveCount(1);
+  await filter.getByRole("button", { name: "Canvas" }).click();
+  await page.keyboard.press("Escape");
+  await expect(inspector.getByRole("heading", { name: "globe" })).toBeHidden();
+
+  await page.getByRole("tab", { name: /Differences/ }).click();
+  await page.getByRole("button", { name: /Canvas globe: Picture moves/ }).click();
+  await expect(page.getByText("Distance moved over time")).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test("shows motion budget findings in the top bar and the inspector", async ({ page }) => {

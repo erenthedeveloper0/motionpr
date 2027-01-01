@@ -55,6 +55,12 @@ export const changeKindSchema = z.enum([
   "timeline-labels",
   "timeline-children",
   "timeline-playback-rate",
+  // Movement inside canvases and videos (see PixelComparison)
+  "pixel-distance",
+  "pixel-direction",
+  "pixel-duration",
+  "pixel-curve",
+  "pixel-velocity",
 ]);
 export type ChangeKind = z.infer<typeof changeKindSchema>;
 
@@ -184,6 +190,50 @@ export const scrollComparisonSchema = z.object({
 });
 export type ScrollComparison = z.infer<typeof scrollComparisonSchema>;
 
+/**
+ * Metrics derived from one canvas's or video's samples. Distances in CSS px, times in ms, all of
+ * them estimated from the pixels.
+ */
+export const pixelMetricsSchema = z.object({
+  samples: z.number().int(),
+  /** `travel`: it moved; `change`: its colours or brightness changed in place (a fade). */
+  measure: z.enum(["travel", "change"]),
+  /** Straight line from where the moving region was to where it came to rest. */
+  distance: z.number(),
+  /** Direction of that line in degrees: 0 to the right, 90 down. Null without one (a rotation). */
+  angle: z.number().nullable(),
+  /** Length of the path, rotation and zoom included. */
+  travel: z.number(),
+  /** Window time of the first change, and time from it until the picture rested. */
+  movementStart: z.number().nullable(),
+  duration: z.number().nullable(),
+  /** Highest and mean speed, px per ms; for `change`, brightness (0..1) per second. */
+  peakSpeed: z.number(),
+  meanSpeed: z.number(),
+  /** Largest share of the picture that moved at once, 0..1. */
+  coverage: z.number(),
+  /** It moved all the time: only its mean speed can be compared. */
+  endless: z.boolean(),
+  /** Progress (0..1 of the path) at 33 evenly spaced points of the movement. */
+  curve: z.array(z.number()).nullable(),
+  /** Speed normalized to its peak at the same points. */
+  velocityCurve: z.array(z.number()).nullable(),
+});
+export type PixelMetrics = z.infer<typeof pixelMetricsSchema>;
+
+export const pixelComparisonSchema = z.object({
+  key: z.string(),
+  kind: z.enum(["canvas", "video"]),
+  status: z.enum(["unchanged", "changed", "added", "removed"]),
+  baseline: pixelMetricsSchema.nullable(),
+  candidate: pixelMetricsSchema.nullable(),
+  /** Deviation between the progress curves (0..1 of the path). */
+  curve: z.object({ maxDeviation: z.number(), maxDeviationAt: z.number() }).nullable(),
+  changes: z.array(changeSchema),
+  severity: severitySchema.nullable(),
+});
+export type PixelComparison = z.infer<typeof pixelComparisonSchema>;
+
 export const timelineComparisonSchema = z.object({
   key: z.string(),
   source: z.string(),
@@ -207,6 +257,8 @@ export const checkpointComparisonSchema = z.object({
   latency: z.object({ baseline: z.number(), candidate: z.number(), delta: z.number() }).nullable(),
   scroll: z.array(scrollComparisonSchema),
   timelines: z.array(timelineComparisonSchema),
+  /** Canvases and videos that moved (`capture.pixelMotion`), since `0.9.0-alpha`. */
+  pixels: z.array(pixelComparisonSchema).optional(),
   severity: severitySchema.nullable(),
 });
 export type CheckpointComparison = z.infer<typeof checkpointComparisonSchema>;
@@ -247,6 +299,8 @@ export const differenceSchema = z.object({
   animationKey: z.string().nullable(),
   /** Scroll record key for scroll differences. */
   scrollKey: z.string().nullable().default(null),
+  /** Key of the canvas or video, for differences in what moved inside it. */
+  pixelKey: z.string().optional(),
   /** Engine that produced the compared records (`native`, `gsap`, `animejs`, `lenis`). */
   source: z.string().nullable().default(null),
   title: z.string(),

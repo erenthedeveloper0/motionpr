@@ -50,6 +50,7 @@ import {
   type ContractProblem,
 } from "@motionpr/core/adapter-contract";
 import { identifyElement } from "./identity.ts";
+import { createPixelRecorder, type PixelTrack } from "./pixels.ts";
 import { closestComposed, createShadowRegistry, shadowRootOf } from "./shadow.ts";
 import { RECENT_FRAMES, earliestCaused, frameAtOrBefore } from "./triggers.ts";
 
@@ -165,6 +166,7 @@ export function installAgent(win: Window & typeof globalThis): void {
     ignoreProperties: [],
     maxWindowMs: 5000,
     scrollContainers: true,
+    pixelMotion: false,
   };
 
   const tracked = new Map<Animation, Tracked>();
@@ -197,8 +199,19 @@ export function installAgent(win: Window & typeof globalThis): void {
    * `animationstart`) do not leave them, so each one is polled and listened to directly.
    */
   const shadow = createShadowRegistry(win, watchShadowRoot);
+  /** Movement inside canvases and videos (off unless configured). */
+  const pixels = createPixelRecorder({
+    win,
+    now,
+    roots: () => shadow.roots(),
+    isIgnored: isIgnoredTarget,
+    identify: (el) => identifyElement(el, null, config),
+    isPaused: () => replaying,
+  });
 
-  const now = () => perf.now();
+  function now(): number {
+    return perf.now();
+  }
 
   function scrollingElement(): Element {
     return doc.scrollingElement ?? doc.documentElement;
@@ -1019,6 +1032,18 @@ export function installAgent(win: Window & typeof globalThis): void {
     return first;
   }
 
+  /** When the first picture began to change that had been still until then. */
+  function pixelMovementStart(tracks: readonly PixelTrack[]): number | null {
+    let first: number | null = null;
+    for (const { frames, running } of tracks) {
+      if (running || frames.length < 2) continue;
+      // It began within the frame before the first changed picture.
+      const t = Math.max(frames[0]!.until, frames[1]!.time - FRAME_MS);
+      if (first === null || t < first) first = t;
+    }
+    return first;
+  }
+
   function lastMovementTime(track: RawScrollTrack): number | null {
     for (let i = track.samples.length - 1; i > 0; i--) {
       if (moved(track.samples[i]!, track.samples[i - 1]!)) return track.samples[i]!.time;
@@ -1174,9 +1199,22 @@ export function installAgent(win: Window & typeof globalThis): void {
     const animationStart = starts.length ? Math.min(...starts) : null;
     // Scroll movement is motion too: a scroll that triggers a reveal half-way starts the window.
     const firstScrollMove = scrollMovementStart(scrollTracks);
+    const observed = pixels.collect(trigger?.time ?? windowOpenedAt, config.maxWindowMs);
+    if (observed.leftOut)
+      notes.push({
+        level: "warning",
+        code: "PIXEL_SURFACES_LIMITED",
+        message: `${observed.leftOut} more canvas or video element(s) were visible than MotionPR records at the same time; their movement is not in this checkpoint.`,
+      });
+    // Pixels start the window only when nothing else does: an animation's start is exact, and
+    // the start offsets of the others are measured from it.
+    const firstPixelMove =
+      animationStart === null && firstScrollMove === null
+        ? pixelMovementStart(observed.tracks)
+        : null;
     const motionStart =
       animationStart === null
-        ? firstScrollMove
+        ? (firstScrollMove ?? firstPixelMove)
         : firstScrollMove === null
           ? animationStart
           : Math.min(animationStart, firstScrollMove);
@@ -1267,6 +1305,14 @@ export function installAgent(win: Window & typeof globalThis): void {
       animations: records,
       timelines,
       scrollTracks,
+      pixelTracks: observed.tracks.map((track) => ({
+        ...track,
+        frames: track.frames.map((f) => ({
+          ...f,
+          time: round3(Math.max(0, f.time - origin.time)),
+          until: round3(Math.max(0, f.until - origin.time)),
+        })),
+      })),
       end: round3(end),
       capped,
       scroll: { x: win.scrollX, y: win.scrollY },
@@ -1646,6 +1692,10 @@ export function installAgent(win: Window & typeof globalThis): void {
       finiteCount++;
       running.push("native scrolling");
     }
+    const moving = pixels.moving(triggers[0]?.time ?? windowOpenedAt, config.maxWindowMs);
+    finiteCount += moving.finite.length;
+    infinite += moving.endless;
+    running.push(...moving.finite);
     return { finite: finiteCount, infinite, running };
   }
 
@@ -1694,6 +1744,7 @@ export function installAgent(win: Window & typeof globalThis): void {
     containers = new Map();
     scannedAt = new WeakMap();
     scanContainers();
+    pixels.openWindow();
     for (const adapter of adapters) {
       try {
         adapter.beginWindow?.();
@@ -2044,6 +2095,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       adapters.map((a) => ({ name: a.name, ...(text(a.version) ? { version: a.version } : {}) })),
     configure(partial) {
       Object.assign(config, partial);
+      if (config.pixelMotion) pixels.enable();
     },
     beginStep(index, type) {
       const interaction = type !== "none" && type !== "navigation";

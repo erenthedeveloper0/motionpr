@@ -372,6 +372,57 @@ export const scrollMotionRecordSchema = z.object({
 });
 export type ScrollMotionRecord = z.infer<typeof scrollMotionRecordSchema>;
 
+/** Where the picture of a canvas or video had moved to at one frame (CSS px). */
+export const pixelSampleSchema = z.object({
+  /** Window-relative ms. */
+  time: z.number(),
+  /** The video's own time of this picture (ms), when every sample has one. */
+  mediaTime: z.number().optional(),
+  /** Displacement of the moving region since the first sample. */
+  x: z.number(),
+  y: z.number(),
+  /** Distance moved so far, in whatever direction; rotation and zoom count too. */
+  travel: z.number(),
+  /** Share (0..1) of the picture that moved since the previous sample. */
+  coverage: z.number(),
+  /** Mean brightness change since the previous sample, 0..1 (fades have change but no travel). */
+  change: z.number(),
+});
+export type PixelSample = z.infer<typeof pixelSampleSchema>;
+
+/**
+ * What moved inside one `<canvas>` or `<video>` (`capture.pixelMotion`), since `0.9.0-alpha`:
+ * estimated from the pixels by optical flow, observed live and never replayed.
+ */
+export const pixelMotionRecordSchema = z.object({
+  /** Stable key: `canvas:<element key>` or `video:<element key>`. */
+  id: z.string(),
+  kind: z.enum(["canvas", "video"]),
+  /** `2d`, `webgl`, `webgl2`, `webgpu`, `bitmaprenderer`, `offscreen`; null for videos. */
+  context: z.string().nullable(),
+  element: elementIdentitySchema,
+  /** Size of the picture on the page (CSS px). */
+  size: z.object({ width: z.number(), height: z.number() }),
+  /** Size of the copies the flow was measured on, and CSS px per pixel of them. */
+  grid: z.object({
+    width: z.number().int(),
+    height: z.number().int(),
+    scale: z.number(),
+  }),
+  /** What the samples can be timed by: the video's own clock, or only the window's. */
+  clock: z.enum(["window", "media"]),
+  samples: z.array(pixelSampleSchema),
+  /** Bounds of what changed, within the picture (CSS px); null when nothing was recorded. */
+  region: boxSchema.nullable(),
+  /** It was already moving when the interaction began. */
+  running: z.boolean(),
+  /** It moved for as long as the window could last. */
+  endless: z.boolean(),
+  completeness: completenessSchema,
+  meta: metaSchema,
+});
+export type PixelMotionRecord = z.infer<typeof pixelMotionRecordSchema>;
+
 /**
  * Animations that ran while a scroller moved. A correlation is an observation (overlapping time),
  * not a claim that the scroll caused the animation; `scroll-linked` is reserved for animations
@@ -418,6 +469,11 @@ export const checkpointSchema = z.object({
   /** Scrollers observed during the window (Lenis, native). */
   scrollMotion: z.array(scrollMotionRecordSchema).default([]),
   correlations: z.array(motionCorrelationSchema).default([]),
+  /**
+   * Canvases and videos whose picture moved (`capture.pixelMotion`), since `0.9.0-alpha`. Absent
+   * when it was not recorded.
+   */
+  pixelMotion: z.array(pixelMotionRecordSchema).optional(),
   frames: z.array(filmstripFrameSchema),
   /** Interval between filmstrip frames in ms (0 when no frames were captured). */
   frameInterval: z.number(),
@@ -565,6 +621,11 @@ export const captureSettingsSchema = z.object({
    * rest without its host, so a shadow-root record missing from them is not evidence.
    */
   shadowRoots: z.boolean().default(false),
+  /**
+   * Whether movement inside canvases and videos was recorded (`capture.pixelMotion`). Captures
+   * made before `0.9.0-alpha` did not record it and read as `false`.
+   */
+  pixelMotion: z.boolean().default(false),
 });
 
 export const captureBundleSchema = z.object({

@@ -57,6 +57,7 @@ export function emptyBundle(id = "20261113-120000-abcd"): CaptureBundle {
       maskInputs: true,
       scrollContainers: true,
       shadowRoots: true,
+      pixelMotion: false,
     },
     configHash: "abc",
     scenarios: [],

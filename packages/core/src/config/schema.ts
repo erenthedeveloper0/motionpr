@@ -312,6 +312,12 @@ export const SEVERITY_RULES = [
   "scroll-curve",
   "scroll-velocity",
   "scroll-overshoot",
+  "pixel-added",
+  "pixel-removed",
+  "pixel-path",
+  "pixel-duration",
+  "pixel-curve",
+  "pixel-velocity",
   "spring",
 ] as const;
 export type SeverityRule = (typeof SEVERITY_RULES)[number];
@@ -396,6 +402,32 @@ export const comparisonConfigSchema = z.object({
       overshootTolerancePx: z.number().min(0).default(4),
       /** Velocity (px/ms) below which a scroller counts as settled. */
       settleVelocity: z.number().min(0).default(0.02),
+    })
+    .prefault({}),
+  /** Movement inside canvases and videos (`capture.pixelMotion`), estimated from pixels. */
+  pixels: z
+    .object({
+      /**
+       * Differences (px) in how far the picture moved that are ignored; at least one pixel of
+       * the copies the movement was measured on (an 800 px canvas: about 6 px).
+       */
+      distanceTolerancePx: z.number().min(0).default(4),
+      /** Relative distance changes ignored (0.05 = ±5%), and from which one is a warning. */
+      distanceTolerance: z.number().min(0).default(0.05),
+      warnDistance: z.number().min(0).default(0.15),
+      /** Direction changes (degrees) ignored, and from which one is a warning. */
+      angleTolerance: z.number().min(0).max(180).default(6),
+      warnAngle: z.number().min(0).max(180).default(20),
+      /** Duration differences up to this many ms are ignored. */
+      durationToleranceMs: z.number().min(0).default(60),
+      /** A duration change is a warning when it exceeds both thresholds. */
+      warnDurationRelative: z.number().min(0).default(0.2),
+      warnDurationMs: z.number().min(0).default(100),
+      /** Deviation (0..1) between the progress curves ignored as noise, and when it is a warning. */
+      curveTolerance: z.number().min(0).max(1).default(0.06),
+      warnCurveDeviation: z.number().min(0).max(1).default(0.15),
+      /** Relative change of the peak speed ignored (0.3 = ±30%); twice that is a warning. */
+      velocityTolerance: z.number().min(0).default(0.3),
     })
     .prefault({}),
   /** Treat changes on elements matched only by DOM path as `uncertain`. */
@@ -639,6 +671,13 @@ export const configSchema = z.object({
        * document, and wait for them to settle. `false` records the document scroller only.
        */
       scrollContainers: z.boolean().default(true),
+      /**
+       * Record what moves inside `<canvas>` and `<video>` elements (WebGL, 2D canvas, video),
+       * where no engine reports an animation: how far, in which direction and how fast, estimated
+       * from the pixels. Steps then wait until the picture rests. Off by default: it costs a few
+       * milliseconds a frame. See docs/features/pixel-motion.md.
+       */
+      pixelMotion: z.boolean().default(false),
     })
     .prefault({}),
   comparison: comparisonConfigSchema.prefault({}),

@@ -239,7 +239,13 @@ async function check(
     });
     const result = bundle.scenarios[0]!;
     const still = result.checkpoints
-      .filter((c) => moved.includes(c.label) && !c.animations.length && !c.scrollMotion.length)
+      .filter(
+        (c) =>
+          moved.includes(c.label) &&
+          !c.animations.length &&
+          !c.scrollMotion.length &&
+          !c.pixelMotion?.some((p) => p.samples.length > 0),
+      )
       .map((c) => c.label);
     return {
       status: result.status === "passed" ? "passed" : "failed",

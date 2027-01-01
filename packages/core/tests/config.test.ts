@@ -186,6 +186,13 @@ describe("resolveConfig", () => {
 });
 
 describe("configHash", () => {
+  it("is what it was before pixel motion existed, until that is turned on", () => {
+    // Computed by 0.8.0-alpha for the same config: accepted baselines store it.
+    expect(configHash(resolveConfig(minimal))).toBe("bec305047b188878");
+    const on = resolveConfig({ ...minimal, capture: { pixelMotion: true } });
+    expect(configHash(on)).not.toBe(configHash(resolveConfig(minimal)));
+  });
+
   it("is stable across key order and excludes fill values", () => {
     const a = resolveConfig({
       ...minimal,

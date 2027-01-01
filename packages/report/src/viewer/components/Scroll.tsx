@@ -23,12 +23,13 @@ const M = { l: 38, r: 8, t: 10, b: 20 };
 // Engine filter
 // ---------------------------------------------------------------------------------------------
 
-/** Engines present in a checkpoint (animation tracks and scroll records). */
+/** Engines present in a checkpoint (animation tracks, scroll records, canvases and videos). */
 export function enginesIn(checkpoint: CheckpointView | null): EngineKey[] {
   if (!checkpoint) return [];
   const set = new Set<EngineKey>();
   for (const t of checkpoint.tracks) set.add(t.engine);
   for (const s of checkpoint.scroll) set.add(s.engine);
+  for (const p of checkpoint.pixels) set.add(p.engine);
   const order: EngineKey[] = [
     "css",
     "waapi",
@@ -37,6 +38,8 @@ export function enginesIn(checkpoint: CheckpointView | null): EngineKey[] {
     "motion",
     "lenis",
     "native-scroll",
+    "canvas",
+    "video",
     "custom",
   ];
   return order.filter((e) => set.has(e));
@@ -242,14 +245,14 @@ export function TimelineLaneRow({
 // Inspector
 // ---------------------------------------------------------------------------------------------
 
-interface Series {
+export interface Series {
   color: string;
   dashed?: boolean;
   points: { t: number; y: number }[];
   name: string;
 }
 
-function LineChart({
+export function LineChart({
   series,
   domain,
   t,

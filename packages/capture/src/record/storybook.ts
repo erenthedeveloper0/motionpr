@@ -215,7 +215,11 @@ export async function storybookScenarios(options: StorybookOptions): Promise<Sto
     for (const { story, scenario } of planned) {
       const result = results.get(scenario.id);
       const moving = (result?.checkpoints ?? []).reduce(
-        (n, c) => n + c.animations.length + c.scrollMotion.length,
+        (n, c) =>
+          n +
+          c.animations.length +
+          c.scrollMotion.length +
+          (c.pixelMotion ?? []).filter((p) => p.samples.length > 0).length,
         0,
       );
       const status =

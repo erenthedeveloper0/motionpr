@@ -57,11 +57,12 @@ type Until = (checkpoints: number) => Promise<void>;
 async function record(
   path: string,
   drive: (page: Page, until: Until) => Promise<void>,
+  over: Partial<MotionprConfig> = {},
 ): Promise<Recorded> {
   const events: RecorderEvent[] = [];
   const recording = await recordScenario({
     url: server.url + path,
-    config: config(),
+    config: config(undefined, over),
     browser,
     onEvent: (e) => events.push(e),
     drive: (page) =>
@@ -73,7 +74,8 @@ async function record(
   });
   const moved: Record<string, number> = {};
   for (const e of events)
-    if (e.type === "capture") moved[e.label] = e.motion.animations + e.motion.scroll;
+    if (e.type === "capture")
+      moved[e.label] = e.motion.animations + e.motion.scroll + e.motion.pixels;
   return { ...recording, events, moved };
 }
 
@@ -245,6 +247,36 @@ describe(`recordScenario (${TEST_BROWSER})`, () => {
       { type: "capture", label: "load-record-next-html" },
     ]);
     expect(await replay(r.scenario)).toEqual({ "load-record-next-html": 1 });
+  });
+
+  it("takes what moves in a canvas for motion when pixel motion is recorded, and only then", async () => {
+    const capture = { samples: 3, frames: { enabled: false }, pixelMotion: true };
+    const on = await record(
+      "/pixels.html?scene=slide",
+      async (page, until) => {
+        await page.locator("html[data-ready]").waitFor({ state: "attached" });
+        await page.getByTestId("go").click();
+        await until(1);
+      },
+      { capture },
+    );
+    expect(on.scenario.steps).toEqual([
+      { type: "click", selector: '[data-testid="go"]' },
+      { type: "waitForAnimations" },
+      { type: "capture", label: "go" },
+    ]);
+    expect(on.moved).toEqual({ go: 1 });
+    const event = on.events.find((e) => e.type === "capture");
+    expect(event).toMatchObject({
+      motion: { animations: 0, scroll: 0, pixels: 1, elements: ["test-id:scene"] },
+    });
+    const off = await record("/pixels.html?scene=slide", async (page) => {
+      await page.locator("html[data-ready]").waitFor({ state: "attached" });
+      await page.getByTestId("go").click();
+    });
+    // Without it nothing moved: the recording ends with a capture of the page as it is.
+    expect(off.moved).toEqual({});
+    expect(types(off.scenario.steps)).toEqual(["click", "capture"]);
   });
 
   it("says what it has no step for: drags, options, clicks with a modifier, frames", async () => {

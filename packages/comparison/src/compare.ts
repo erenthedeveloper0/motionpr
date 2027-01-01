@@ -32,6 +32,7 @@ import {
 import { compareMatchedAnimation } from "./diff-animation.ts";
 import { matchAnimations } from "./match.ts";
 import { applyOverride, capSeverity, finalizeChanges, timingSeverity } from "./severity.ts";
+import { comparePixelRecords } from "./pixels.ts";
 import { compareScrollRecords } from "./scroll.ts";
 import { scrollLinkChanges, scrollLinkedChange } from "./scroll-linked.ts";
 import { compareStagger } from "./stagger.ts";
@@ -73,6 +74,11 @@ export const ENGINE_DEPENDENT_CHANGES: ReadonlySet<ChangeKind> = new Set<ChangeK
   "scroll-overshoot",
   "scroll-lag",
   "scroll-progress",
+  "pixel-distance",
+  "pixel-direction",
+  "pixel-duration",
+  "pixel-curve",
+  "pixel-velocity",
 ]);
 
 const CROSS_BROWSER_NOTE = "captured with different browser engines";
@@ -124,6 +130,11 @@ const CATEGORY: Record<Change["kind"], DifferenceCategory> = {
   "timeline-labels": "timing",
   "timeline-children": "structure",
   "timeline-playback-rate": "timing",
+  "pixel-distance": "property",
+  "pixel-direction": "property",
+  "pixel-duration": "timing",
+  "pixel-curve": "easing",
+  "pixel-velocity": "timing",
 };
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -208,6 +219,8 @@ async function compareCheckpoint(
     scrollContainers: { baseline: boolean; candidate: boolean };
     /** Whether each capture looked inside shadow roots (`settings.shadowRoots`). */
     shadowRoots: { baseline: boolean; candidate: boolean };
+    /** Whether each capture recorded canvases and videos (`settings.pixelMotion`). */
+    pixelMotion: { baseline: boolean; candidate: boolean };
   },
 ): Promise<CheckpointComparison> {
   const { config } = ctx.options;
@@ -508,6 +521,67 @@ async function compareCheckpoint(
     }
   }
 
+  const pixels = comparePixelRecords(b.pixelMotion ?? [], c.pixelMotion ?? [], config);
+  for (const p of pixels) {
+    const shown = `${p.kind === "video" ? "Video" : "Canvas"} ${withoutMethod(p.key.slice(p.key.indexOf(":") + 1))}`;
+    const at = {
+      scenarioKey,
+      checkpoint: b.label,
+      animationKey: null,
+      pixelKey: p.key,
+      source: p.kind,
+    };
+    if (p.status === "removed" || p.status === "added") {
+      const gone = p.status === "removed";
+      const rule = gone ? "pixel-removed" : "pixel-added";
+      const other = gone ? "candidate" : "baseline";
+      const record = (gone ? b : c).pixelMotion?.find((r) => r.id === p.key);
+      const note = !ctx.pixelMotion[other]
+        ? ` The ${other} was captured without capture.pixelMotion (or before MotionPR 0.9.0-alpha), so this is uncertain; capture it again to compare this picture.`
+        : record?.completeness.status === "metadata-only"
+          ? " Its picture could not be read, so this is uncertain."
+          : record?.element.confidence === "low" && config.uncertainOnLowConfidence
+            ? " The element is identified by its position in the page, so it may have moved there rather than changed."
+            : "";
+      const severity =
+        note && !config.severity[rule]
+          ? "uncertain"
+          : applyOverride(rule, gone ? "critical" : "warning", config);
+      p.severity = severity;
+      if (!severity) continue;
+      const m = p.baseline ?? p.candidate;
+      const what =
+        m?.measure === "travel"
+          ? `moving ${Math.round(m.travel)}px${m.duration === null ? "" : ` in ${Math.round(m.duration)}ms`}`
+          : "changing";
+      ctx.diffs.add({
+        ...at,
+        severity,
+        category: p.status,
+        title: gone
+          ? `${shown}: nothing moves in its picture any more`
+          : `${shown}: its picture now moves`,
+        detail: `${gone ? "The baseline" : "The candidate"} recorded this picture ${what}; the ${other} did not.${note}`,
+        measurement: "estimated",
+      });
+      continue;
+    }
+    if (ctx.crossBrowser && p.changes.length) p.severity = crossEngineChanges(p.changes, config);
+    for (const ch of p.changes)
+      ctx.diffs.add({
+        ...at,
+        severity: ch.severity,
+        category: CATEGORY[ch.kind],
+        title: `${shown}: ${ch.message}`,
+        detail: ch.message,
+        measurement: ch.measurement,
+        before: ch.before,
+        after: ch.after,
+        ...(ch.delta !== undefined ? { delta: ch.delta } : {}),
+        ...(ch.unit ? { unit: ch.unit } : {}),
+      });
+  }
+
   const timelines = compareTimelineRecords(b.timelines, c.timelines, config);
   for (const tl of timelines) {
     const engine = SOURCE_LABEL[tl.source] ?? tl.source;
@@ -598,6 +672,7 @@ async function compareCheckpoint(
     ...stagger.map((s) => s.severity),
     ...scroll.map((s) => s.severity),
     ...timelines.map((t) => t.severity),
+    ...pixels.map((p) => p.severity),
     visualSeverity,
   ];
   const severity = maxSeverity(severities);
@@ -605,6 +680,7 @@ async function compareCheckpoint(
     animations.some((a) => a.status !== "unchanged") ||
     scroll.some((s) => s.status !== "unchanged") ||
     timelines.some((t) => t.status !== "unchanged") ||
+    pixels.some((p) => p.status !== "unchanged") ||
     stagger.length > 0 ||
     visual.status === "changed";
   return {
@@ -619,6 +695,7 @@ async function compareCheckpoint(
     latency,
     scroll,
     timelines,
+    ...(b.pixelMotion || c.pixelMotion ? { pixels } : {}),
     severity,
   };
 }
@@ -788,6 +865,7 @@ export async function compareCaptures(options: CompareOptions): Promise<Comparis
         candidate: c.settings.scrollContainers,
       },
       shadowRoots: { baseline: b.settings.shadowRoots, candidate: c.settings.shadowRoots },
+      pixelMotion: { baseline: b.settings.pixelMotion, candidate: c.settings.pixelMotion },
     });
     const severity = maxSeverity(checkpoints.map((cp) => cp.severity));
     const changed = checkpoints.some((cp) => cp.status !== "unchanged");
@@ -906,6 +984,8 @@ async function compareScenarioCheckpoints(
     crossBrowser: boolean;
     scrollContainers: { baseline: boolean; candidate: boolean };
     shadowRoots: { baseline: boolean; candidate: boolean };
+    /** Whether each capture watched canvases and videos (`settings.pixelMotion`). */
+    pixelMotion: { baseline: boolean; candidate: boolean };
     structural: (
       key: string,
       rule: "checkpoint-added" | "checkpoint-removed",

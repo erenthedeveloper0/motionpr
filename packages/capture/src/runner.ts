@@ -50,6 +50,7 @@ import {
   normalizeTimelines,
   timelineIds,
 } from "./normalize.ts";
+import { normalizePixels, pixelDiagnostics } from "./pixels.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -448,6 +449,7 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
       maskInputs: config.privacy.maskInputs,
       scrollContainers: config.capture.scrollContainers,
       shadowRoots: true,
+      pixelMotion: config.capture.pixelMotion,
     },
     configHash: configHash(config),
     ...withSelection(
@@ -561,6 +563,7 @@ export async function newAgentContext(
       ignoreProperties: config.ignore.properties,
       maxWindowMs: config.capture.maxWindow,
       scrollContainers: config.capture.scrollContainers,
+      pixelMotion: config.capture.pixelMotion,
     };
     await context.addInitScript({
       content: `window.__MOTIONPR_AGENT__ && window.__MOTIONPR_AGENT__.configure(${JSON.stringify(agentConfig)});`,
@@ -1369,6 +1372,9 @@ async function captureCheckpoint(
   const timelines = normalizeTimelines(collected.timelines, ids, animations);
   const scrollMotion = normalizeScroll(collected.scrollTracks);
   const correlations = correlateMotion(animations, scrollMotion);
+  const pixelMotion = normalizePixels(collected.pixelTracks);
+  for (const d of pixelDiagnostics(pixelMotion)) checkpointDiag(d);
+  const pixelEnd = Math.max(0, ...pixelMotion.map((r) => r.samples.at(-1)?.time ?? 0));
   const duplicates = possibleDuplicates(animations);
   if (duplicates.length) {
     checkpointDiag({
@@ -1402,13 +1408,15 @@ async function captureCheckpoint(
       origin: collected.origin.kind,
       ...(collected.origin.trigger ? { trigger: collected.origin.trigger } : {}),
       latency: collected.origin.latency,
-      end: collected.end,
+      // The filmstrip follows the animations; the window also covers the pictures that moved.
+      end: Math.max(collected.end, Math.min(pixelEnd, maxWindow)),
       capped: collected.capped,
     },
     animations,
     timelines,
     scrollMotion,
     correlations,
+    ...(config.capture.pixelMotion ? { pixelMotion } : {}),
     frames,
     frameInterval,
     screenshot,

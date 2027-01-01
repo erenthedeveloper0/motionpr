@@ -477,12 +477,45 @@ export interface RawAdapterStatus {
   diagnostics: RawDiagnostic[];
 }
 
+/**
+ * What a `<canvas>` or `<video>` showed in the window: a small greyscale copy of each frame in
+ * which its picture changed (`capture.pixelMotion`). Node derives the movement from them.
+ */
+export interface RawPixelTrack {
+  kind: "canvas" | "video";
+  /** `2d`, `webgl`, `webgl2`, `webgpu`, `bitmaprenderer` or `offscreen`; null for videos. */
+  context: string | null;
+  element: RawElementIdentity;
+  /** Size of the picture on the page, in CSS px. */
+  size: { width: number; height: number };
+  /** Size of the copies, and CSS px per pixel of them. */
+  grid: { width: number; height: number };
+  scale: { x: number; y: number };
+  /**
+   * When each frame was first and last shown (ms from the window's origin), and the video's own
+   * time of it in ms, where the browser tells.
+   */
+  frames: { time: number; until: number; mediaTime?: number }[];
+  /** Luma (0..255) of every frame, row by row, frame after frame, in base64. */
+  data: string;
+  /** It was already moving when the interaction began. */
+  running: boolean;
+  /** It was still moving when the longest window was over. */
+  endless: boolean;
+  /** Why its picture could not be read; null when it could. */
+  blocked: string | null;
+  notes: string[];
+  meta: Record<string, string | number | boolean | null>;
+}
+
 export interface CollectResult {
   origin: WindowOrigin;
   animations: RawAnimation[];
   timelines: RawTimeline[];
   /** Scrollers that moved (or were observed) in the window. */
   scrollTracks: RawScrollTrack[];
+  /** Canvases and videos whose picture changed (`capture.pixelMotion`; empty when off). */
+  pixelTracks: RawPixelTrack[];
   /** End of the motion window in ms from origin (latest finite end, capped). */
   end: number;
   capped: boolean;
@@ -519,6 +552,8 @@ export interface AgentConfig {
   maxWindowMs: number;
   /** Record native scroll containers, not only the document scroller (`capture.scrollContainers`). */
   scrollContainers: boolean;
+  /** Record what moves inside `<canvas>` and `<video>` elements (`capture.pixelMotion`). */
+  pixelMotion: boolean;
 }
 
 /** API installed on `window.__MOTIONPR_AGENT__` while MotionPR is capturing. */

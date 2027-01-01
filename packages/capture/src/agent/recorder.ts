@@ -219,15 +219,18 @@ export function createRecorder(win: Window & typeof globalThis): RecorderApi {
 
   function summarize(result: CollectResult, settled: boolean): RecordedMotion {
     const shown = result.animations.filter((a) => a.meta.finishedOnCreation !== true);
+    // A picture nobody may read says nothing about whether it moved.
+    const pictures = result.pixelTracks.filter((t) => t.blocked === null);
     const names = [
       ...shown.map((a) => a.element.key),
       ...result.scrollTracks.map((t) => (t.wrapper ? `scroll of ${t.wrapper.key}` : "page scroll")),
+      ...pictures.map((t) => t.element.key),
     ];
     return {
       animations: shown.length + action.carried,
       endless: shown.filter((a) => a.timing.iterations === "infinite").length,
       scroll: result.scrollTracks.length,
-      pixels: 0,
+      pixels: pictures.length,
       elements: [...new Set(names)].slice(0, 5).map((n) => n.slice(0, 200)),
       settled,
     };
