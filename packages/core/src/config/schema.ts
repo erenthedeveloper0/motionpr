@@ -153,6 +153,17 @@ export const waitForAnimationsStepSchema = z.object({
   timeout: ms().optional(),
 });
 
+/**
+ * Storybook: waits until the story of the page has rendered and its `play` function has finished.
+ * The step fails when Storybook reports that the story does not exist, threw while rendering, or
+ * that its `play` function threw.
+ */
+export const waitForStoryStepSchema = z.object({
+  type: z.literal("waitForStory"),
+  /** Maximum time for the story and its `play` function, in ms (default 30000). */
+  timeout: ms().optional(),
+});
+
 export const waitStepSchema = z.object({
   type: z.literal("wait"),
   /** Fixed delay in ms. Prefer `waitFor` / `waitForAnimations`; use this only for timers. */
@@ -194,6 +205,7 @@ export const stepSchema = z.discriminatedUnion("type", [
   pressStepSchema,
   waitForStepSchema,
   waitForAnimationsStepSchema,
+  waitForStoryStepSchema,
   waitStepSchema,
   captureStepSchema,
   screenshotStepSchema,

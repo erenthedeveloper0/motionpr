@@ -532,6 +532,11 @@ export interface MotionprAgentApi {
   configure(config: Partial<AgentConfig>): void;
   beginStep(index: number, type: TriggerKind): void;
   openWindow(): void;
+  /**
+   * Notes where the page's scroll containers rest, for a scroll that nothing announces: browsers
+   * scroll before the page hears of the wheel. `beginStep` does it for interactions.
+   */
+  noteScrollPositions(): void;
   pending(): PendingState;
   /** Resolves once no finite animation runs and none started during `quietMs` (or on timeout). */
   waitForSettle(timeoutMs: number, quietMs: number): Promise<SettleResult>;
@@ -559,6 +564,11 @@ export interface MotionprAgentApi {
    * (Lenis) when present; returns which path was taken.
    */
   smoothScrollTo(request: SmoothScrollRequest): { via: "lenis" | "native" };
+  /**
+   * Resolves when Storybook has rendered the page's story and run its `play` function, or says
+   * why it did not (the `waitForStory` step). Never rejects.
+   */
+  waitForStory(timeoutMs: number): Promise<StoryResult>;
   /** Resolves when every scroller has been still for `stableFrames` samples and `minStableMs`. */
   waitForScrollSettled(options: ScrollSettleOptions): Promise<ScrollSettleResult>;
   /** Registered adapters with their health, for the capture's adapter status table. */
@@ -579,6 +589,13 @@ export interface MotionprAgentApi {
    * resolution and the frame interval (measured over a dozen frames).
    */
   capabilities(): Promise<RawCapabilities>;
+}
+
+/** Outcome of {@link MotionprAgentApi.waitForStory}. */
+export interface StoryResult {
+  status: "rendered" | "missing" | "failed" | "timeout" | "no-storybook";
+  /** What Storybook reported, for `failed`: the error's message. */
+  message: string | null;
 }
 
 /** Runtime capabilities measured in the page (stored as `environment.capabilities`). */

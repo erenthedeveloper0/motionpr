@@ -1,0 +1,10 @@
+{
+  "v": 5,
+  "entries": {
+    "panel--docs": { "type": "docs", "id": "panel--docs", "title": "Panel", "name": "Docs" },
+    "panel--still": { "type": "story", "id": "panel--still", "title": "Panel", "name": "Still" },
+    "panel--opens": { "type": "story", "id": "panel--opens", "title": "Panel", "name": "Opens" },
+    "panel--breaks": { "type": "story", "id": "panel--breaks", "title": "Panel", "name": "Breaks" },
+    "panel--gone": { "type": "story", "id": "panel--gone", "title": "Panel", "name": "Gone" }
+  }
+}

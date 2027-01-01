@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A page that interferes</title>
+  </head>
+  <body>
+    <button id="real">Real"]; process.exit(1) //</button>
+    <iframe
+      style="display: block; width: 300px; height: 100px"
+      srcdoc="<button onclick='this.animate([{opacity:0},{opacity:1}],200)'>In a frame</button>"
+    ></iframe>
+    <div role="textbox" contenteditable="true" id="note"></div>
+    <script>
+      window.found = Object.getOwnPropertyNames(window).filter((n) => /motionpr/i.test(n));
+      // Scripted events are the page's own doing, not the user's.
+      document
+        .querySelector("#real")
+        .dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+      document.querySelector("#real").click();
+      dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      // A page that stops events on their way must not hide them from the recorder.
+      for (const type of ["click", "pointerdown", "keydown", "input"])
+        addEventListener(type, (e) => e.stopImmediatePropagation(), true);
+    </script>
+  </body>
+</html>

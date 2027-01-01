@@ -19,6 +19,7 @@ import type {
   ScrollSettleResult,
   ScrollState,
   SmoothScrollRequest,
+  StoryResult,
   CollectResult,
   MotionprAdapter,
   MotionprAgentApi,
@@ -473,9 +474,12 @@ export function installAgent(win: Window & typeof globalThis): void {
   // Helpers
   // ------------------------------------------------------------------------------------------
 
+  /** Parts of the page that belong to a tool, not to the app (see waitForStory). */
+  const toolSelectors: string[] = [];
+
   function isIgnoredTarget(el: Element | null): boolean {
     if (!el) return false;
-    for (const selector of config.ignoreSelectors) {
+    for (const selector of [...config.ignoreSelectors, ...toolSelectors]) {
       try {
         // The element, its ancestors, and the hosts of the shadow roots it is in.
         if (closestComposed(el, selector)) return true;
@@ -1889,6 +1893,59 @@ export function installAgent(win: Window & typeof globalThis): void {
 
   const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
+  /**
+   * Storybook's preview reports a story through its addons channel, whose `last()` keeps the most
+   * recent payload of every event: nothing is missed when the story finished before this call.
+   * `storyRendered` comes after the `play` function, also when that threw, so failures are read
+   * first.
+   */
+  function waitForStory(timeoutMs: number): Promise<StoryResult> {
+    const started = now();
+    // Storybook shows a spinner of its own until the story is there; it is not the story's motion.
+    if (!toolSelectors.includes(".sb-wrapper")) toolSelectors.push(".sb-wrapper");
+    const channel = () =>
+      (
+        win as unknown as {
+          __STORYBOOK_ADDONS_CHANNEL__?: { last?(event: string): unknown[] | undefined };
+        }
+      ).__STORYBOOK_ADDONS_CHANNEL__;
+    const messageOf = (payload: unknown): string => {
+      const e = payload as { message?: unknown; title?: unknown; description?: unknown } | null;
+      const said = e && typeof e === "object" ? (e.message ?? e.title ?? e.description) : payload;
+      return String(said ?? "unknown error")
+        .split("\n")[0]!
+        .slice(0, 300);
+    };
+    const read = (): StoryResult | null => {
+      const c = channel();
+      if (typeof c?.last !== "function") return null;
+      for (const event of [
+        "playFunctionThrewException",
+        "unhandledErrorsWhilePlaying",
+        "storyThrewException",
+        "storyErrored",
+        "configError",
+      ]) {
+        const payload = c.last(event);
+        if (!payload) continue;
+        const first = Array.isArray(payload[0]) ? (payload[0] as unknown[])[0] : payload[0];
+        return { status: "failed", message: messageOf(first) };
+      }
+      if (c.last("storyMissing")) return { status: "missing", message: null };
+      return c.last("storyRendered") ? { status: "rendered", message: null } : null;
+    };
+    return new Promise((resolve) => {
+      const check = () => {
+        const result = read();
+        if (result) return resolve(result);
+        if (now() - started >= timeoutMs)
+          return resolve({ status: channel() ? "timeout" : "no-storybook", message: null });
+        win.requestAnimationFrame(check);
+      };
+      check();
+    });
+  }
+
   /** Capabilities an adapter declared, as strings (anything else is the conformance suite's). */
   function capabilityList(adapter: MotionprAdapter): string[] {
     const declared: unknown = adapter.capabilities;
@@ -2004,6 +2061,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       if (type !== "none" && type !== "navigation") triggers.push(trigger);
     },
     openWindow,
+    noteScrollPositions: scanContainers,
     pending,
     collect,
     beginReplay,
@@ -2043,6 +2101,7 @@ export function installAgent(win: Window & typeof globalThis): void {
     scrollPosition: () => ({ x: win.scrollX, y: win.scrollY }),
     smoothScrollTo,
     waitForScrollSettled,
+    waitForStory,
     adapterStatus,
     stats: () => ({
       tracked: tracked.size,

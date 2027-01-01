@@ -41,3 +41,29 @@ export {
   type WebServerHandle,
   type WebServerLogger,
 } from "./web-server.ts";
+export {
+  pageOf,
+  recordScenario,
+  type RecordScenarioOptions,
+  type Recording,
+} from "./record/record.ts";
+export {
+  configSource,
+  scenarioSource,
+  scenariosSource,
+  type ScenarioSource,
+  type SourceFormat,
+} from "./record/source.ts";
+export {
+  StepBuilder,
+  slug,
+  type RecordedSecret,
+  type RecorderEvent,
+  type RecordingNote,
+} from "./record/steps.ts";
+export {
+  storybookScenarios,
+  type StorybookOptions,
+  type StorybookScenarios,
+  type StorybookStory,
+} from "./record/storybook.ts";

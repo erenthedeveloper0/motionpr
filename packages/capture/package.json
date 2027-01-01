@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@motionpr/core": "workspace:*",
-    "playwright-core": "catalog:"
+    "playwright-core": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
