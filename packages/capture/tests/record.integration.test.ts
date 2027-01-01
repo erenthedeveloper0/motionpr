@@ -103,9 +103,10 @@ describe(`recordScenario (${TEST_BROWSER})`, () => {
       await until(1);
       await page.keyboard.press("Escape");
       await until(2);
-      await page.mouse.move(60, 260);
+      // The corner of each card: how far down its button reaches depends on the system's fonts.
+      await page.mouse.move(150, 290);
       await until(3);
-      await page.mouse.move(220, 260);
+      await page.mouse.move(310, 290);
       await until(4);
       await page.keyboard.press("ControlOrMeta+k");
       await until(5);
