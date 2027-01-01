@@ -105,7 +105,8 @@ export default defineConfig({
 (`capture.settleTime`, at most `capture.waitForAnimationsTimeout`) and writes `waitForAnimations`
 and a `capture` named after what you did. An action that moved nothing is only a step. Actions in
 quick succession share the last one's checkpoint, as they share its motion. Motion on page load
-gets a checkpoint too.
+gets a checkpoint too. With [`capture.pixelMotion`](../features/pixel-motion.md) in the config, what
+moves inside a canvas or a video counts as motion here as well.
 
 **Motion that begins later**, such as a toast after a request, gets a `waitFor` step on the
 element that appeared. When nothing appeared that a step could wait for, the scenario waits as

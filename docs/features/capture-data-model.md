@@ -1,6 +1,6 @@
 ---
 title: Capture data model
-description: Captures, scenarios, checkpoints and the three kinds of motion record, with a real example.
+description: Captures, scenarios, checkpoints and the kinds of motion record, with a real example.
 ---
 
 # Capture data model
@@ -19,6 +19,7 @@ CaptureBundle                    schemaVersion 2, motionprVersion, environment, 
       ├─ animations[]            AnimationRecord     time → value
       ├─ timelines[]             TimelineRecord      GSAP / Anime.js sequencing
       ├─ scrollMotion[]          ScrollMotionRecord  time → position
+      ├─ pixelMotion[]           PixelMotionRecord   time → path of a picture (since 0.9.0-alpha, when on)
       ├─ correlations[]          scroll ↔ animation  scroll-linked | overlap
       ├─ frames[]                filmstrip: { time, asset }
       └─ screenshot              settled state, used for visual comparison
@@ -130,7 +131,7 @@ One element animated over time. This is the record of the menu from
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                       | `<element key>::<type>::<name>`: the matching key ([identification](animation-identification.md))                                                                                                           |
 | `type`                     | `css-transition`, `css-animation`, `web-animation`, `gsap`, `animejs`, `custom`                                                                                                                             |
-| `source` / `driver`        | Who observed it (`native`, `gsap`, `animejs`, `motion`, …) and what renders it (`css`, `waapi`, `javascript`)                                                                                               |
+| `source` / `driver`        | Who observed it (`native`, `gsap`, `animejs`, `motion`, `lottie`, …) and what renders it (`css`, `waapi`, `javascript`)                                                                                     |
 | `startTime`                | Local time zero relative to the window origin, in ms (frame-quantized)                                                                                                                                      |
 | `timing.easing.samples`    | The eased output at 65 evenly spaced inputs: the curve itself, for any easing an engine can evaluate                                                                                                        |
 | `samples[]`                | Computed values, decomposed transform and border box at `capture.samples` times during replay                                                                                                               |
@@ -194,6 +195,58 @@ before this, and with `capture.scrollContainers: false`). Containers inside shad
 named after their element key (`native:test-id:inbox >> test-id:list:vertical`), and
 `settings.shadowRoots` says whether the capture looked inside shadow roots (since `0.5.0-alpha`;
 `false` in older captures, see [Shadow DOM](../integrations/shadow-dom.md)).
+
+## PixelMotionRecord
+
+How the picture of one `<canvas>` or `<video>` moved, since `0.9.0-alpha` and only with
+[`capture.pixelMotion`](pixel-motion.md). Checkpoints have no `pixelMotion` while the option is off,
+and `settings.pixelMotion` says which it was. This is the canvas of the browser tests, in which a
+square goes 300 px to the right (two of its 50 samples):
+
+```json
+{
+  "id": "canvas:test-id:scene",
+  "kind": "canvas",
+  "context": "2d",
+  "size": { "width": 800, "height": 450 },
+  "grid": { "width": 128, "height": 72, "scale": 6.25 },
+  "clock": "window",
+  "samples": [
+    {
+      "time": 333.27,
+      "x": 111.14,
+      "y": 0.01,
+      "travel": 111.17,
+      "coverage": 0.0977,
+      "change": 0.003
+    },
+    {
+      "time": 349.97,
+      "x": 122.16,
+      "y": 0.01,
+      "travel": 122.19,
+      "coverage": 0.1172,
+      "change": 0.0032
+    }
+  ],
+  "region": { "x": 0, "y": 112.5, "width": 525, "height": 187.5 },
+  "running": false,
+  "endless": false,
+  "completeness": { "status": "complete", "reasons": [] }
+}
+```
+
+| Field                | Meaning                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `samples[].x`, `y`   | Where the picture had moved to since the movement began (CSS px)                                                                                                        |
+| `samples[].travel`   | Length of the way so far, turning and growing included                                                                                                                  |
+| `samples[].coverage` | Share of the picture that moved in this frame; `change` is the mean change of its brightness (0 to 1)                                                                   |
+| `clock`              | `media` for a video timed on its own clock (samples then carry `mediaTime`), otherwise `window`                                                                         |
+| `grid`               | Size of the copies the movement was measured on, and how many CSS px one of their pixels covers                                                                         |
+| `region`             | Bounds of what changed within the picture                                                                                                                               |
+| `running`, `endless` | It was already moving when the interaction began; it moved for as long as the window lasted                                                                             |
+| `context`            | `2d`, `webgl`, `webgl2`, `webgpu`, `bitmaprenderer` or `offscreen`; `null` for videos, whose `meta` has `duration`, `loop` and `playbackRate`                           |
+| `completeness`       | `metadata-only` when the picture could not be read (another origin), `partial` when its bitmap changed size or the movement was so long that every other frame was kept |
 
 ## Correlations
 

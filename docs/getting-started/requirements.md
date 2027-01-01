@@ -21,12 +21,13 @@ telemetry.
 The adapters are optional. A project with only CSS transitions, CSS animations or Web
 Animations installs nothing extra.
 
-| Engine   | Supported range | Verified with | Entry point                           |
-| -------- | --------------- | ------------- | ------------------------------------- |
-| GSAP     | `>=3.12 <4`     | 3.15.1        | `@erenthedeveloper0/motionpr/gsap`    |
-| Anime.js | `>=4 <5`        | 4.5.0         | `@erenthedeveloper0/motionpr/animejs` |
-| Motion   | `>=15 <16`      | 15.0.1        | `@erenthedeveloper0/motionpr/motion`  |
-| Lenis    | `>=1.1 <2`      | 1.3.30        | `@erenthedeveloper0/motionpr/lenis`   |
+| Engine                | Supported range | Verified with | Entry point                           |
+| --------------------- | --------------- | ------------- | ------------------------------------- |
+| GSAP                  | `>=3.12 <4`     | 3.15.1        | `@erenthedeveloper0/motionpr/gsap`    |
+| Anime.js              | `>=4 <5`        | 4.5.0         | `@erenthedeveloper0/motionpr/animejs` |
+| Motion                | `>=15 <16`      | 15.0.1        | `@erenthedeveloper0/motionpr/motion`  |
+| Lottie (`lottie-web`) | `>=5.10.2 <6`   | 5.13.0        | `@erenthedeveloper0/motionpr/lottie`  |
+| Lenis                 | `>=1.1 <2`      | 1.3.30        | `@erenthedeveloper0/motionpr/lenis`   |
 
 "Verified" means covered by automated tests against a real browser in this repository. Versions
 inside the range but other than the verified one are expected to work; versions outside it are

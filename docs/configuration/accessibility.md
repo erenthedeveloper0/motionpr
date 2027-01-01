@@ -163,7 +163,7 @@ in Chromium it took 14.5 s next to the 25 s of the capture itself
 The audit finds motion; whether a page conforms to WCAG needs a person. Motion that is essential
 to what it shows is allowed under 2.3.3, and 2.2.2 is met by a control that pauses, stops or hides
 the motion, which the audit does not look for. Use `ignore.elements` or `severity` for motion you
-have reviewed. Canvas, WebGL and video are not recorded (see
+have reviewed. Canvas, WebGL and video are not audited (see
 [Limitations](../advanced/limitations.md)).
 
 ## In CI

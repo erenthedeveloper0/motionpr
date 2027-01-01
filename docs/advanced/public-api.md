@@ -13,6 +13,7 @@ description: The JavaScript and TypeScript API of @erenthedeveloper0/motionpr â€
 | `@erenthedeveloper0/motionpr/gsap`    | the browser (your app) | The GSAP adapter; see [GSAP](../integrations/gsap.md)            |
 | `@erenthedeveloper0/motionpr/animejs` | the browser (your app) | The Anime.js adapter; see [Anime.js](../integrations/animejs.md) |
 | `@erenthedeveloper0/motionpr/motion`  | the browser (your app) | The Motion adapter; see [Motion](../integrations/motion.md)      |
+| `@erenthedeveloper0/motionpr/lottie`  | the browser (your app) | The Lottie adapter; see [Lottie](../integrations/lottie.md)      |
 | `@erenthedeveloper0/motionpr/lenis`   | the browser (your app) | The Lenis adapter; see [Lenis](../integrations/lenis.md)         |
 
 Everything is ESM with bundled type declarations.
@@ -394,17 +395,17 @@ process.exitCode = exitCodeFor(result);
 
 ## Motion record types (schema v2)
 
-| Export                                                                            | Description                                                                              |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `TimelineRecord`                                                                  | A GSAP/Anime.js timeline in a checkpoint: duration, iterations, labels, children         |
-| `ScrollMotionRecord`, `ScrollSample`                                              | How a scroller (Lenis or native) moved, sample by sample                                 |
-| `PixelMotionRecord`, `PixelSample`                                                | How the picture of a canvas or video moved, sample by sample                             |
-| `ScrollLink`                                                                      | Where a scroll-linked animation runs in the scroll (since 0.4)                           |
-| `MotionCorrelation`                                                               | An animation that ran while a scroller moved (`scroll-linked` or `overlap`)              |
-| `Provenance`                                                                      | `declared` / `observed` / `inferred` / `unavailable`, per recorded field                 |
-| `AdapterStatus`                                                                   | Adapter health recorded per scenario                                                     |
-| `ScrollComparison`, `ScrollMetrics`, `TimelineComparison`                         | Comparison results for scroll and timelines                                              |
-| `PixelComparison`, `PixelMetrics`                                                 | Comparison results for canvases and videos                                               |
-| `AdapterTimeline`, `AdapterScrollTrack`, `AdapterCapability`, `AdapterDiagnostic` | Adapter contract types for custom adapters                                               |
-| `AdapterScrollLink`                                                               | Resolved scroll positions a custom adapter reports (since 0.4)                           |
-| `SUPPORTED_ENGINE_RANGES`                                                         | Tested version ranges of the first-party adapters (`gsap`, `animejs`, `motion`, `lenis`) |
+| Export                                                                            | Description                                                                                                |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `TimelineRecord`                                                                  | A GSAP/Anime.js timeline in a checkpoint: duration, iterations, labels, children                           |
+| `ScrollMotionRecord`, `ScrollSample`                                              | How a scroller (Lenis or native) moved, sample by sample                                                   |
+| `PixelMotionRecord`, `PixelSample`                                                | How the picture of a canvas or video moved, sample by sample ([Pixel motion](../features/pixel-motion.md)) |
+| `ScrollLink`                                                                      | Where a scroll-linked animation runs in the scroll (since 0.4)                                             |
+| `MotionCorrelation`                                                               | An animation that ran while a scroller moved (`scroll-linked` or `overlap`)                                |
+| `Provenance`                                                                      | `declared` / `observed` / `inferred` / `unavailable`, per recorded field                                   |
+| `AdapterStatus`                                                                   | Adapter health recorded per scenario                                                                       |
+| `ScrollComparison`, `ScrollMetrics`, `TimelineComparison`                         | Comparison results for scroll and timelines                                                                |
+| `PixelComparison`, `PixelMetrics`                                                 | Comparison results for canvases and videos                                                                 |
+| `AdapterTimeline`, `AdapterScrollTrack`, `AdapterCapability`, `AdapterDiagnostic` | Adapter contract types for custom adapters                                                                 |
+| `AdapterScrollLink`                                                               | Resolved scroll positions a custom adapter reports (since 0.4)                                             |
+| `SUPPORTED_ENGINE_RANGES`                                                         | Tested version ranges of the first-party adapters (`gsap`, `animejs`, `motion`, `lottie`, `lenis`)         |

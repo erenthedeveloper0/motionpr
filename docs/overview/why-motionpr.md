@@ -41,14 +41,15 @@ change how every screen feels without changing a single assertion in your test s
 
 MotionPR earns its place in projects where motion is designed: product sites, creative
 development, design systems with motion tokens, component libraries, and apps that use GSAP,
-Anime.js, Motion or Lenis heavily. It adds a browser run per scenario and engine, so a handful of well-chosen
+Anime.js, Motion, Lottie or Lenis heavily. It adds a browser run per scenario and engine, so a handful of well-chosen
 interactions (the menu, the dialog, the hero intro, the main scroll) usually covers what matters.
 
 ## When it is not
 
 - Your animations are incidental and nobody would review a change to them.
-- Motion is drawn on a `<canvas>` or in WebGL by your own loop. MotionPR only sees animations the
-  browser or a supported engine exposes (see [Limitations](../advanced/limitations.md)), unless you
-  write an [adapter](../advanced/custom-adapters.md).
+- Everything that moves is drawn on a `<canvas>` or in WebGL by your own loop, and you need exact
+  timings of single objects. MotionPR measures how such a picture moves as a whole
+  ([Pixel motion](../features/pixel-motion.md)); for more, write an
+  [adapter](../advanced/custom-adapters.md).
 - You need Safari itself, or a browser other than Playwright's Chromium, Firefox and WebKit
   builds. WebKit is the engine behind Safari, not Safari (see [WebKit](../browsers/webkit.md)).

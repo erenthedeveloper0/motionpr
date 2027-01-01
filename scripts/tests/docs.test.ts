@@ -71,6 +71,7 @@ describe("docs", () => {
     ["gsap", "docs/integrations/gsap.md"],
     ["animejs", "docs/integrations/animejs.md"],
     ["motion", "docs/integrations/motion.md"],
+    ["lottie", "docs/integrations/lottie.md"],
     ["lenis", "docs/integrations/lenis.md"],
   ])("documents every export of @erenthedeveloper0/motionpr/%s", (entry, doc) => {
     const names = exportedNames(read(`packages/cli/src/${entry}.ts`)).filter(
@@ -147,6 +148,7 @@ describe("docs", () => {
     for (const cmd of [
       "init",
       "install",
+      "record",
       "capture",
       "merge",
       "compare",
@@ -168,8 +170,10 @@ describe("docs", () => {
       "output.keep",
       "browser.viewports",
       "capture.settleTime",
+      "capture.pixelMotion",
       "comparison.failOn",
       "comparison.scroll",
+      "comparison.pixels",
       "privacy.maskInputs",
       "identity.attribute",
       "ignore.selectors",
@@ -252,6 +256,7 @@ describe("versions", () => {
       "adapters/gsap",
       "adapters/animejs",
       "adapters/motion",
+      "adapters/lottie",
       "adapters/lenis",
     ])
       expect(

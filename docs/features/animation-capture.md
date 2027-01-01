@@ -90,8 +90,10 @@ closes on the next click.
 
 ## What a capture cannot see
 
-- Motion drawn by your own `requestAnimationFrame` loop with inline styles, on `<canvas>` or in
-  WebGL, unless you write an [adapter](../advanced/custom-adapters.md).
+- Motion drawn by your own `requestAnimationFrame` loop with inline styles, unless you write an
+  [adapter](../advanced/custom-adapters.md).
+- What canvases, WebGL and videos show, unless you turn on [pixel motion](pixel-motion.md) (since
+  `0.9.0-alpha`).
 - Values written by scroll-linked tweens (GSAP ScrollTrigger) where the scroll did not go: they
   are sampled only within the progress the page showed, and repeating ones not at all
   ([GSAP: ScrollTrigger](../integrations/gsap.md#scrolltrigger)).

@@ -46,13 +46,16 @@ such as `^0.5.0` never matches a prerelease, so nobody receives an alpha by acci
 | `motionpr` CLI and the Node API       | Node.js             | Uses `playwright-core`, `zod`, `commander`, `pixelmatch`, `pngjs`, …     |
 | `@erenthedeveloper0/motionpr/gsap`    | your app (browser)  | Dependency-free module; does nothing unless MotionPR is capturing        |
 | `@erenthedeveloper0/motionpr/animejs` | your app (browser)  | Same                                                                     |
+| `@erenthedeveloper0/motionpr/motion`  | your app (browser)  | Same                                                                     |
+| `@erenthedeveloper0/motionpr/lottie`  | your app (browser)  | Same                                                                     |
 | `@erenthedeveloper0/motionpr/lenis`   | your app (browser)  | Same                                                                     |
 | Report viewer template                | copied into reports | One HTML file with the viewer and its fonts; reports load nothing remote |
 | Demo app                              | `motionpr demo`     | The bundled Halcyon demo site in two variants                            |
 | Browser builds                        | `motionpr install`  | Downloaded separately into Playwright's cache; never part of the package |
 
-GSAP, Anime.js and Lenis are optional peer dependencies; Motion is not a dependency at all (its
-adapter listens on the hook Motion reports to, and imports nothing from it). MotionPR never
+GSAP, Anime.js and Lenis are optional peer dependencies; Motion and lottie-web are no dependency at
+all (their adapters listen on the hook Motion reports to and on the player you hand them, and import
+nothing from either). MotionPR never
 bundles them: the adapters work with the copy your app already uses.
 
 ## Try it without a project

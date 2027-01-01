@@ -28,7 +28,8 @@ body:
     attributes:
       label: Engines involved
       multiple: true
-      options: [Native CSS, Web Animations API, GSAP, Anime.js, Motion, Lenis, Other or none]
+      options:
+        [Native CSS, Web Animations API, GSAP, Anime.js, Motion, Lottie, Lenis, Other or none]
   - type: textarea
     id: repro
     attributes:

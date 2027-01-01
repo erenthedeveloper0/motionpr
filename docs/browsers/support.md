@@ -45,14 +45,18 @@ Everything below is covered by automated tests that run in each engine against a
 | GSAP ScrollTrigger positions                                  | Verified | Verified | Verified |
 | Anime.js v4 adapter (timelines, staggers, WAAPI, eases)       | Verified | Verified | Verified |
 | Motion adapter (springs, WAAPI, components, layout)           | Verified | Verified | Verified |
+| Lottie adapter (speed, loops, segments, SVG and canvas)       | Verified | Verified | Verified |
 | Lenis adapter (scroll motion, velocity, reduced motion)       | Verified | Verified | Verified |
 | Native scroll containers                                      | Verified | Verified | Verified |
 | Motion inside shadow roots                                    | Verified | Verified | Verified |
+| Pixel motion: 2D and WebGL canvases, videos                   | Verified | Verified | Verified |
+| Pixel motion: canvases drawn by a worker                      | Verified | No       | Verified |
 | GSAP with Lenis in one page                                   | Verified | Verified | Verified |
 | The demo app's 11 intended changes found, nothing else        | Verified | Verified | Verified |
 | CLI: capture, compare, run, baseline, report, doctor          | Verified | Verified | Verified |
 | `run --against`, motion budgets, shards and `merge`, previews | Verified | Verified | Verified |
 | Reduced-motion audit                                          | Verified | Verified | Verified |
+| Scenario recorder, Storybook import                           | Verified | Verified | Verified |
 | CSS scroll-driven animations                                  | Metadata | Metadata | Metadata |
 
 The test counts per engine are in the [support matrix](../advanced/support-matrix.md).

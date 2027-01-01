@@ -65,6 +65,29 @@ ScrollTrigger `start` or `end` ([GSAP: ScrollTrigger](../integrations/gsap.md#sc
 Scroll-linked progress at the same scroll position, graded with `curveTolerance` and
 `warnCurveDeviation`, is then compared only for captures without those positions.
 
+### `comparison.pixels`
+
+Since `0.9.0-alpha`. Movement inside canvases and videos, recorded with `capture.pixelMotion`, is
+measured from the pictures ([Pixel motion](../features/pixel-motion.md)). The defaults are what two
+captures of one build stay within.
+
+| Key                                      | Default | Description                                                                       |
+| ---------------------------------------- | ------- | --------------------------------------------------------------------------------- |
+| `comparison.pixels.distanceTolerancePx`  | `4`     | Distance differences up to this are ignored, or one pixel of the copies if larger |
+| `comparison.pixels.distanceTolerance`    | `0.05`  | Relative distance differences up to this are ignored                              |
+| `comparison.pixels.warnDistance`         | `0.15`  | Relative distance change from which it is a warning                               |
+| `comparison.pixels.angleTolerance`       | `6`     | Direction differences up to this many degrees are ignored                         |
+| `comparison.pixels.warnAngle`            | `20`    | Direction change (degrees) from which it is a warning                             |
+| `comparison.pixels.durationToleranceMs`  | `60`    | Duration differences up to this are ignored                                       |
+| `comparison.pixels.warnDurationRelative` | `0.2`   | Duration change is a warning above this ratio…                                    |
+| `comparison.pixels.warnDurationMs`       | `100`   | …and above this many ms                                                           |
+| `comparison.pixels.curveTolerance`       | `0.06`  | Progress-curve deviation treated as noise                                         |
+| `comparison.pixels.warnCurveDeviation`   | `0.15`  | Curve deviation at or above this is a warning                                     |
+| `comparison.pixels.velocityTolerance`    | `0.3`   | Relative peak-speed change ignored (warning above 2×)                             |
+
+Pictures in which something turns, grows or comes back have no straight path; for them the distance
+tolerance is 2.5 times as wide, and the speed tolerance twice.
+
 ## Overrides
 
 `comparison.severity` maps a rule name to `critical`, `warning`, `info`, `uncertain` or `off`.
