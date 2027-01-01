@@ -145,6 +145,26 @@ full-motion capture; the result is written into the full-motion `capture.json` a
 `accessibility`, and the reduced-motion capture is removed. A config that captures reduced
 motion already is audited from its own capture, without a second one.
 
+## Pixel motion
+
+With `capture.pixelMotion` (since `0.9.0-alpha`; [Pixel motion](../features/pixel-motion.md)) the
+agent draws a greyscale copy of each visible canvas and video, at most 128 px on its longer side,
+for every frame in which it changed (`packages/capture/src/agent/pixels.ts`). It does so in a resize
+observer, which browsers call after all frame callbacks and before painting, the last moment at
+which a WebGL canvas has its picture. With the checkpoint the copies go to Node, where
+`packages/capture/src/flow.ts` computes the optical flow between them and adds it up to a path;
+the copies are then dropped. `packages/comparison/src/pixels.ts` compares the paths with tolerances
+that two captures of one build stay within.
+
+## The scenario recorder
+
+`motionpr record` (since `0.9.0-alpha`; [`record`](../cli/record.md)) opens a browser with the agent
+and a second script (`packages/capture/src/agent/recorder.ts`) that listens to trusted input events
+and sends messages through a Playwright binding. Node validates them, because a page sends them,
+and `packages/capture/src/record/steps.ts` turns them into steps: a pure function of the messages.
+Checkpoints come from asking the agent whether something moved and whether it has settled. Values of
+password, card and one-time-code fields are left out in the page, before any message is sent.
+
 ## Runs against another commit
 
 `motionpr run --against <ref>` (since `0.7.0-alpha`; `packages/cli/src/against.ts`)
