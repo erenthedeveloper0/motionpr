@@ -6,11 +6,13 @@ description: Teach MotionPR about another animation engine with adapter protocol
 # Custom adapters
 
 MotionPR sees CSS animations, CSS transitions and Web Animations natively, and GSAP, Anime.js,
-Motion and Lenis through its first-party adapters. For any other engine (a custom tween library, a
-canvas renderer) you can write an adapter. The first-party adapters in `packages/adapters/` are
+Motion, Lottie and Lenis through its first-party adapters. For any other engine (a custom tween
+library, a canvas renderer) you can write an adapter; without one,
+[pixel motion](../features/pixel-motion.md) measures what a canvas shows. The first-party adapters in `packages/adapters/` are
 the reference implementations: `gsap` for replayable tweens and timelines, `animejs` for
 instrumenting an engine at creation time, `motion` for an engine that exposes an inspector hook
-and drives Web Animations itself (claims and springs), `lenis` for scroll motion.
+and drives Web Animations itself (claims and springs), `lottie` for a player observed through its
+own events, `lenis` for scroll motion.
 
 ## Protocol 2
 

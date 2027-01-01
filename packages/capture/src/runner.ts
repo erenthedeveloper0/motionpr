@@ -50,6 +50,7 @@ import {
   normalizeTimelines,
   timelineIds,
 } from "./normalize.ts";
+import { normalizePixels, pixelDiagnostics } from "./pixels.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -57,8 +58,12 @@ const ADAPTER_HINTS: Record<string, string> = {
   gsap: "Call motionprGsap.register(gsap) in your app (see docs/integrations/gsap.md).",
   animejs: `Wrap Anime.js with createAnimeInstrumentation() from ${MOTIONPR_PACKAGE}/animejs (see docs/integrations/animejs.md).`,
   motion: `Call createMotionInstrumentation() from ${MOTIONPR_PACKAGE}/motion before Motion's first animation (see docs/integrations/motion.md).`,
+  lottie: `Call motionprLottie.register(lottie) from ${MOTIONPR_PACKAGE}/lottie (see docs/integrations/lottie.md).`,
   lenis: "Call motionprLenis.attach(lenis) after creating Lenis (see docs/integrations/lenis.md).",
 };
+
+/** Longest a `waitForStory` step waits by default: a story's `play` function can be long. */
+const STORY_TIMEOUT = 30_000;
 
 const RECORD_HINT =
   "The adapter broke the adapter protocol. `npx motionpr adapter check <page>` checks an adapter against every rule (docs/cli/adapter.md).";
@@ -227,6 +232,8 @@ export function describeStep(step: ResolvedStep): string {
       return `wait for ${step.selector} (${step.state ?? "visible"})`;
     case "waitForAnimations":
       return "wait for animations";
+    case "waitForStory":
+      return "wait for the story";
     case "wait":
       return `wait ${step.duration} ms`;
     case "capture":
@@ -443,6 +450,7 @@ export async function runCapture(options: CaptureOptions): Promise<CaptureOutcom
       maskInputs: config.privacy.maskInputs,
       scrollContainers: config.capture.scrollContainers,
       shadowRoots: true,
+      pixelMotion: config.capture.pixelMotion,
     },
     configHash: configHash(config),
     ...withSelection(
@@ -524,6 +532,53 @@ export function runtimeDiagnostics(
 
 type Agent = NonNullable<Window["__MOTIONPR_AGENT__"]>;
 
+/**
+ * A browser context as captures use it: the configured environment, the agent before any page
+ * script, and the adapters' scripts. `beforeAgent` runs first (the recorder's binding).
+ */
+export async function newAgentContext(
+  browser: Browser,
+  config: ResolvedConfig,
+  viewport: Viewport,
+  rootDir: string,
+  beforeAgent?: (context: BrowserContext) => Promise<void>,
+): Promise<BrowserContext> {
+  const context = await browser.newContext({
+    viewport: { width: viewport.width, height: viewport.height },
+    deviceScaleFactor: viewport.deviceScaleFactor,
+    colorScheme: config.browser.colorScheme,
+    locale: config.browser.locale,
+    timezoneId: config.browser.timezoneId,
+    reducedMotion: config.browser.reducedMotion,
+    serviceWorkers: "block",
+    ...(config.browser.userAgent ? { userAgent: config.browser.userAgent } : {}),
+  });
+  try {
+    await beforeAgent?.(context);
+    await context.addInitScript({ content: AGENT_SOURCE });
+    const agentConfig = {
+      motionprIdAttribute: config.identity.attribute,
+      testIdAttribute: config.identity.testIdAttribute,
+      ignoreSelectors: config.ignore.selectors,
+      ignoreAnimationNames: config.ignore.animations,
+      ignoreProperties: config.ignore.properties,
+      maxWindowMs: config.capture.maxWindow,
+      scrollContainers: config.capture.scrollContainers,
+      pixelMotion: config.capture.pixelMotion,
+    };
+    await context.addInitScript({
+      content: `window.__MOTIONPR_AGENT__ && window.__MOTIONPR_AGENT__.configure(${JSON.stringify(agentConfig)});`,
+    });
+    for (const adapter of config.adapters) {
+      if (adapter.script) await context.addInitScript({ path: resolve(rootDir, adapter.script) });
+    }
+  } catch (error) {
+    await context.close().catch(() => undefined);
+    throw error;
+  }
+  return context;
+}
+
 async function runScenario(
   browser: Browser,
   job: Job,
@@ -572,34 +627,7 @@ async function runScenario(
   }
 
   try {
-    context = await browser.newContext({
-      viewport: { width: viewport.width, height: viewport.height },
-      deviceScaleFactor: viewport.deviceScaleFactor,
-      colorScheme: config.browser.colorScheme,
-      locale: config.browser.locale,
-      timezoneId: config.browser.timezoneId,
-      reducedMotion: config.browser.reducedMotion,
-      serviceWorkers: "block",
-      ...(config.browser.userAgent ? { userAgent: config.browser.userAgent } : {}),
-    });
-    await context.addInitScript({ content: AGENT_SOURCE });
-    const agentConfig = {
-      motionprIdAttribute: config.identity.attribute,
-      testIdAttribute: config.identity.testIdAttribute,
-      ignoreSelectors: config.ignore.selectors,
-      ignoreAnimationNames: config.ignore.animations,
-      ignoreProperties: config.ignore.properties,
-      maxWindowMs: config.capture.maxWindow,
-      scrollContainers: config.capture.scrollContainers,
-    };
-    await context.addInitScript({
-      content: `window.__MOTIONPR_AGENT__ && window.__MOTIONPR_AGENT__.configure(${JSON.stringify(agentConfig)});`,
-    });
-    for (const adapter of config.adapters) {
-      if (adapter.script)
-        await context.addInitScript({ path: resolve(ctx.rootDir, adapter.script) });
-    }
-
+    context = await newAgentContext(browser, config, viewport, ctx.rootDir);
     page = await context.newPage();
     page.setDefaultTimeout(config.capture.actionTimeout);
     page.setDefaultNavigationTimeout(config.capture.navigationTimeout);
@@ -1103,6 +1131,20 @@ async function executeStep(
         "waitForAnimations",
       );
       return;
+    case "waitForStory": {
+      const timeout = step.timeout ?? STORY_TIMEOUT;
+      const story = await agent("waitForStory", timeout);
+      if (story.status === "rendered") return;
+      throw new Error(
+        story.status === "failed"
+          ? `The story threw: ${story.message}`
+          : story.status === "missing"
+            ? "Storybook has no such story. Check the `id` in the scenario's iframe.html path."
+            : story.status === "timeout"
+              ? `The story had not finished rendering after ${timeout} ms.`
+              : `This page is not a Storybook story (waited ${timeout} ms). Open iframe.html?id=<story id>&viewMode=story.`,
+      );
+    }
     case "wait":
       await page.waitForTimeout(step.duration);
       return;
@@ -1331,6 +1373,9 @@ async function captureCheckpoint(
   const timelines = normalizeTimelines(collected.timelines, ids, animations);
   const scrollMotion = normalizeScroll(collected.scrollTracks);
   const correlations = correlateMotion(animations, scrollMotion);
+  const pixelMotion = normalizePixels(collected.pixelTracks);
+  for (const d of pixelDiagnostics(pixelMotion)) checkpointDiag(d);
+  const pixelEnd = Math.max(0, ...pixelMotion.map((r) => r.samples.at(-1)?.time ?? 0));
   const duplicates = possibleDuplicates(animations);
   if (duplicates.length) {
     checkpointDiag({
@@ -1364,13 +1409,15 @@ async function captureCheckpoint(
       origin: collected.origin.kind,
       ...(collected.origin.trigger ? { trigger: collected.origin.trigger } : {}),
       latency: collected.origin.latency,
-      end: collected.end,
+      // The filmstrip follows the animations; the window also covers the pictures that moved.
+      end: Math.max(collected.end, Math.min(pixelEnd, maxWindow)),
       capped: collected.capped,
     },
     animations,
     timelines,
     scrollMotion,
     correlations,
+    ...(config.capture.pixelMotion ? { pixelMotion } : {}),
     frames,
     frameInterval,
     screenshot,

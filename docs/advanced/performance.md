@@ -38,6 +38,10 @@ The agent polls the document for animations once per frame, and every shadow roo
 in Chromium and 1 ms in WebKit in MotionPR's measurements
 ([Shadow DOM](../integrations/shadow-dom.md#cost)).
 
+With [`capture.pixelMotion`](../features/pixel-motion.md) (since `0.9.0-alpha`) the agent reads back a
+small copy of each moving canvas and video per frame: 0.3 ms (Firefox), 1.1 ms (Chromium) and 2.7 ms
+(WebKit) for an 800 × 450 2D canvas on an Apple M5, and 3 to 5 ms for a WebGL canvas in all three.
+
 ## How comparison scales
 
 `pnpm bench` in the repository measures comparison and report-model building on synthetic
@@ -65,7 +69,7 @@ captures smaller.
 
 The adapters do nothing outside a capture: `motionprGsap.register()` returns `false` and wraps
 nothing, `createAnimeInstrumentation()` returns the original functions, and
-`createMotionInstrumentation()` installs no inspector hook, and `motionprLenis.attach()` adds no
-listener. Their cost in production is their download size (about 9 kB gzipped for `/gsap`, 13 kB
-for `/animejs`, 12 kB for `/motion`, 5 kB for `/lenis`). Import them only in builds you capture if
-that matters.
+`createMotionInstrumentation()` installs no inspector hook, and `motionprLottie.register()` and
+`motionprLenis.attach()` add no listener. Their cost in production is their download size (about 9 kB
+gzipped for `/gsap`, 13 kB for `/animejs`, 12 kB for `/motion`, 7 kB for `/lottie`, 5 kB for
+`/lenis`). Import them only in builds you capture if that matters.

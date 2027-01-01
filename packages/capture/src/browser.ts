@@ -130,13 +130,23 @@ export function isMissingDependencies(error: unknown): boolean {
 /** Launches the selected engine. Never falls back to another engine when it cannot start. */
 export async function launchBrowser(
   config: ResolvedConfig,
-  overrides: { headless?: boolean; browserName?: BrowserName } = {},
+  overrides: {
+    headless?: boolean;
+    browserName?: BrowserName;
+    /** False: the caller closes the browser on Ctrl+C, instead of Playwright exiting at once. */
+    handleSignals?: boolean;
+  } = {},
 ): Promise<Browser> {
   const name = overrides.browserName ?? config.browser.name;
   const label = BROWSER_LABELS[name];
   const options = launchOptionsFor(config, name, overrides);
   try {
-    return await TYPES[name].launch(options);
+    return await TYPES[name].launch({
+      ...options,
+      ...(overrides.handleSignals === false
+        ? { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false }
+        : {}),
+    });
   } catch (error) {
     if (isMissingExecutable(error) && !options.executablePath && !options.channel) {
       throw new MotionprError("BROWSER_NOT_INSTALLED", `${label} for MotionPR is not installed.`, {

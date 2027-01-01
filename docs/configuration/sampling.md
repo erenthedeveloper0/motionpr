@@ -25,6 +25,7 @@ description: How many values per animation, how many frames per checkpoint, and 
 | `capture.waitForImages`            | `true`   | Wait for non-lazy images                                             |
 | `capture.concurrency`              | `1`      | Scenarios captured in parallel (separate contexts, one browser)      |
 | `capture.scrollContainers`         | `true`   | Record scroll containers' motion, not only the document's            |
+| `capture.pixelMotion`              | `false`  | Record what moves inside canvases and videos                         |
 
 ## Samples
 
@@ -66,6 +67,16 @@ leave out one container, such as a ticker that scrolls by itself all the time, a
 `ignore.selectors` instead ([Ignore rules](ignore-rules.md)). Captures record the setting
 (`settings.scrollContainers`); a container that only one side could record is `uncertain` in a
 comparison ([Severity](../features/severity.md#scroll-and-timeline-rules)).
+
+## Canvases and videos
+
+Since `0.9.0-alpha`. With `capture.pixelMotion: true`, MotionPR follows what moves inside visible
+`<canvas>` and `<video>` elements, which no engine reports, and compares its path, duration and
+easing. It reads a small copy of each picture per frame, 0.3 to 5 ms in the page's main thread
+depending on the browser and the kind of canvas, so it is off by default. To leave out one picture,
+such as a looping background video, add it to `ignore.selectors`. Captures record the setting
+(`settings.pixelMotion`); a picture that only one side could record is `uncertain` in a comparison.
+See [Pixel motion](../features/pixel-motion.md).
 
 ## Concurrency
 

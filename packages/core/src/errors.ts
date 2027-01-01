@@ -23,6 +23,7 @@ export type MotionprErrorCode =
   | "REPORT_FAILED"
   | "FILE_EXISTS"
   | "ADAPTER_CHECK_FAILED"
+  | "RECORD_FAILED"
   | "GIT_FAILED"
   | "GIT_REF_NOT_FOUND"
   | "INSTALL_FAILED"

@@ -18,6 +18,7 @@ import type {
   LinkTarget,
   ReportModel,
   ScenarioView,
+  PixelTrackView,
   ScrollTrackView,
   TrackView,
 } from "./model.ts";
@@ -186,6 +187,8 @@ interface ViewerContextValue {
   track: TrackView | null;
   /** Selected scroll record (selection shares `trackKey`, prefixed `scroll:`). */
   scroll: ScrollTrackView | null;
+  /** Selected canvas or video (selection shares `trackKey`, prefixed `pixels:`). */
+  pixels: PixelTrackView | null;
   /**
    * The time a report link asked for, applied when its checkpoint is selected (instead of 0).
    */
@@ -249,6 +252,7 @@ export function ViewerProvider({
       null;
     const track = checkpoint?.tracks.find((t) => t.key === state.trackKey) ?? null;
     const scroll = checkpoint?.scroll.find((t) => t.key === state.trackKey) ?? null;
+    const pixels = checkpoint?.pixels.find((t) => t.key === state.trackKey) ?? null;
     return {
       model,
       state,
@@ -258,6 +262,7 @@ export function ViewerProvider({
       checkpoint,
       track,
       scroll,
+      pixels,
       pendingTime,
     };
   }, [model, state]);

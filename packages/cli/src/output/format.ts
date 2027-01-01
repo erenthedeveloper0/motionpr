@@ -110,11 +110,15 @@ export function printCaptureSummary(t: Terminal, bundle: CaptureBundle, dir: str
     (n, s) => n + s.checkpoints.reduce((m, c) => m + c.animations.length, 0),
     0,
   );
+  const pictures = bundle.scenarios.reduce(
+    (n, s) => n + s.checkpoints.reduce((m, c) => m + (c.pixelMotion?.length ?? 0), 0),
+    0,
+  );
   const checkpoints = bundle.scenarios.reduce((n, s) => n + s.checkpoints.length, 0);
   const warnings = bundle.scenarios.flatMap((s) => s.diagnostics).filter((d) => d.level !== "info");
   t.write();
   t.write(
-    `  ${t.c.bold("Captured")}  ${passed}/${bundle.scenarios.length} scenarios · ${checkpoints} checkpoints · ${animations} animations · ${Object.keys(bundle.assets).length} unique frames`,
+    `  ${t.c.bold("Captured")}  ${passed}/${bundle.scenarios.length} scenarios · ${checkpoints} checkpoints · ${animations} animations${pictures ? ` · ${pictures} moving pictures` : ""} · ${Object.keys(bundle.assets).length} unique frames`,
   );
   t.write(`  ${t.c.bold("Capture")}   ${t.tech(dir)} ${t.c.dim(`(${bundle.id})`)}`);
   t.write(

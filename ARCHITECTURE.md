@@ -10,7 +10,7 @@ schema sources.
  │  agent (injected before page scripts)    │   │  runner (@motionpr/capture)           │
  │   ├ native: getAnimations, animate()     │◀──│   scenarios → steps → checkpoints     │
  │   └ adapters: GSAP · Anime.js · Motion   │   │   settle → replay → sample → frames   │
- │      · Lenis                             │   │                                       │
+ │      · Lottie · Lenis                    │   │                                       │
  │      (public APIs; no-ops outside        │──▶│  normalize → capture.json + assets/   │
  │       a capture)                         │   └──────────────────────────────────────┘
  └─────────────────────────────────────────┘                    │
@@ -30,17 +30,17 @@ schema sources.
 
 ## Packages
 
-| Package                                         | Role                                                                                                                                                                                                | Published                               |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `packages/core`                                 | Schemas (capture and comparison v2) and migrations, config schema and resolution, easing and spring math, the adapter protocol, storage, errors, scenario selection and shard merging, report links | bundled                                 |
-| `packages/capture`                              | The Playwright runner (one runner for Chromium, Firefox and WebKit) and the in-page agent                                                                                                           | bundled                                 |
-| `packages/comparison`                           | Matching, animation/stagger/timeline/scroll/spring comparison, severity rules, pixel diff, motion budgets, the reduced-motion audit                                                                 | bundled                                 |
-| `packages/report`                               | The report viewer (React, one HTML file), its generator and the animated previews                                                                                                                   | bundled                                 |
-| `packages/adapters/{gsap,animejs,motion,lenis}` | Browser-side engine adapters                                                                                                                                                                        | bundled as entry points                 |
-| `packages/cli`                                  | The `motionpr` CLI (and the base-commit worktree of `run --against`) and the public entry points                                                                                                    | **`@erenthedeveloper0/motionpr`**       |
-| `apps/docs`                                     | The website: landing page, documentation, interactive demo, playground                                                                                                                              | no                                      |
-| `fixtures/demo-app`                             | The demo app with baseline and candidate variants                                                                                                                                                   | inside the package, for `motionpr demo` |
-| `examples/*`                                    | Runnable example projects (plain HTML, React with GSAP, Astro with Lenis) with baselines from CI                                                                                                    | no                                      |
+| Package                                                | Role                                                                                                                                                                                                              | Published                               |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `packages/core`                                        | Schemas (capture and comparison v2) and migrations, config schema and resolution, easing, spring and scroll-speed math, the adapter protocol, storage, errors, scenario selection and shard merging, report links | bundled                                 |
+| `packages/capture`                                     | The Playwright runner (one runner for Chromium, Firefox and WebKit) and the in-page agent, optical flow for canvases and videos, the scenario recorder                                                            | bundled                                 |
+| `packages/comparison`                                  | Matching, animation/stagger/timeline/scroll/spring/picture comparison, severity rules, pixel diff, motion budgets, the reduced-motion audit                                                                       | bundled                                 |
+| `packages/report`                                      | The report viewer (React, one HTML file), its generator and the animated previews                                                                                                                                 | bundled                                 |
+| `packages/adapters/{gsap,animejs,motion,lottie,lenis}` | Browser-side engine adapters                                                                                                                                                                                      | bundled as entry points                 |
+| `packages/cli`                                         | The `motionpr` CLI (and the base-commit worktree of `run --against`) and the public entry points                                                                                                                  | **`@erenthedeveloper0/motionpr`**       |
+| `apps/docs`                                            | The website: landing page, documentation, interactive demo, playground                                                                                                                                            | no                                      |
+| `fixtures/demo-app`                                    | The demo app with baseline and candidate variants                                                                                                                                                                 | inside the package, for `motionpr demo` |
+| `examples/*`                                           | Runnable example projects (plain HTML, React with GSAP, Astro with Lenis) with baselines from CI                                                                                                                  | no                                      |
 
 ## Invariants
 
@@ -48,7 +48,8 @@ schema sources.
    easing curves, sampled computed styles, recorded scroll positions, pixels.
 2. **Replay is deterministic.** Captures sample at chosen times with callbacks muted and restore
    all state afterwards; the same build gives the same data.
-3. **Scroll is observed, never replayed.** Replaying would re-run the application's handlers.
+3. **Scroll and pictures are observed, never replayed.** Replaying a scroll would re-run the
+   application's handlers, and a canvas cannot be asked for an earlier moment.
 4. **Adapters use public APIs only**, record provenance instead of guessing, and do nothing when
    MotionPR is not capturing. What they report is checked against the adapter protocol: an
    entry that would make a capture unreadable is left out with a diagnostic, never written.
@@ -77,6 +78,16 @@ schema sources.
 - The reduced-motion audit: `packages/comparison/src/accessibility.ts` (the result types are in
   `packages/core/src/accessibility.ts`), run by `auditProject()` in `packages/cli/src/api.ts`
   with the config of `packages/cli/src/reduced-motion.ts`
+- What moves inside canvases and videos: the agent reads them in
+  `packages/capture/src/agent/pixels.ts`, `packages/capture/src/flow.ts` is the optical flow,
+  `packages/capture/src/pixels.ts` makes the records, and `packages/comparison/src/pixels.ts`
+  compares them; the Lottie adapter: `packages/adapters/lottie/src/index.ts`
+- Scroll speeds, for the metrics, the audit and the report's chart alike:
+  `packages/core/src/scroll.ts`
+- The scenario recorder: `packages/capture/src/agent/recorder.ts` in the page (with
+  `recorder-selectors.ts`), `packages/capture/src/record/` in Node: messages to steps
+  (`steps.ts`), the written module (`source.ts`), Storybook (`storybook.ts`); the command is
+  `packages/cli/src/commands/record.ts`
 - Which scenarios a capture covers (`--scenario`, `--viewport`, `--shard`):
   `packages/core/src/selection.ts`; merging shards and partial baselines:
   `packages/core/src/merge.ts`

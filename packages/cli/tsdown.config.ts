@@ -48,4 +48,11 @@ export default defineConfig([
     target: "es2020",
     clean: false,
   },
+  {
+    ...shared,
+    entry: { lottie: "src/lottie.ts" },
+    platform: "browser",
+    target: "es2020",
+    clean: false,
+  },
 ]);

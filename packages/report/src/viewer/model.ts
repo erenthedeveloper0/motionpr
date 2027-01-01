@@ -8,7 +8,10 @@ import type {
   Checkpoint,
   CheckpointComparison,
   Difference,
+  ElementIdentity,
   MotionCorrelation,
+  PixelComparison,
+  PixelMotionRecord,
   ReportData,
   ReportLink,
   ScenarioComparison,
@@ -19,6 +22,7 @@ import type {
   TimelineComparison,
   TimelineRecord,
 } from "@motionpr/core";
+import { scrollVelocities as velocitiesOf } from "@motionpr/core/scroll";
 import { animationInterval, frameAt, interpolateSamples } from "@motionpr/core/timeline";
 
 export type Side = "baseline" | "candidate";
@@ -31,7 +35,17 @@ export type Completeness = AnimationRecord["completeness"]["status"];
  * record's `source` and `driver`, never guessed from property names.
  */
 export type EngineKey =
-  "css" | "waapi" | "gsap" | "animejs" | "motion" | "lenis" | "native-scroll" | "custom";
+  | "css"
+  | "waapi"
+  | "gsap"
+  | "animejs"
+  | "motion"
+  | "lottie"
+  | "lenis"
+  | "native-scroll"
+  | "canvas"
+  | "video"
+  | "custom";
 
 export const ENGINE_LABEL: Record<EngineKey, string> = {
   css: "Native CSS",
@@ -39,8 +53,11 @@ export const ENGINE_LABEL: Record<EngineKey, string> = {
   gsap: "GSAP",
   animejs: "Anime.js",
   motion: "Motion",
+  lottie: "Lottie",
   lenis: "Lenis",
   "native-scroll": "Native scroll",
+  canvas: "Canvas",
+  video: "Video",
   custom: "Custom adapter",
 };
 
@@ -48,6 +65,7 @@ export function engineOf(r: Pick<AnimationRecord, "source" | "driver" | "type">)
   if (r.source === "gsap") return "gsap";
   if (r.source === "animejs") return "animejs";
   if (r.source === "motion") return "motion";
+  if (r.source === "lottie") return "lottie";
   if (r.source === "native") return r.driver === "css" ? "css" : "waapi";
   return "custom";
 }
@@ -58,8 +76,15 @@ export function scrollEngineOf(r: Pick<ScrollMotionRecord, "source">): EngineKey
 
 /** Maps a difference's `source` to an engine (scroll differences carry `scrollKey`). */
 export function differenceEngine(d: Difference): EngineKey | null {
+  if (d.pixelKey) return d.pixelKey.startsWith("video:") ? "video" : "canvas";
   if (d.scrollKey) return d.source === "lenis" ? "lenis" : "native-scroll";
-  if (d.source === "gsap" || d.source === "animejs" || d.source === "motion") return d.source;
+  if (
+    d.source === "gsap" ||
+    d.source === "animejs" ||
+    d.source === "motion" ||
+    d.source === "lottie"
+  )
+    return d.source;
   if (d.source === "native") return null; // css vs waapi is decided by the record
   return d.source ? "custom" : null;
 }
@@ -105,6 +130,23 @@ export interface TimelineView {
 
 export const SCROLL_PREFIX = "scroll:";
 
+/** One canvas or video whose picture moved (`capture.pixelMotion`). */
+export interface PixelTrackView {
+  /** `pixels:<record id>`; shares the selection state with animation tracks. */
+  key: string;
+  id: string;
+  label: string;
+  detail: string;
+  engine: EngineKey;
+  baseline: PixelMotionRecord | null;
+  candidate: PixelMotionRecord | null;
+  comparison: PixelComparison | null;
+  status: TrackStatus;
+  severity: Severity | null;
+}
+
+export const PIXELS_PREFIX = "pixels:";
+
 export interface CheckpointView {
   id: string;
   label: string;
@@ -117,6 +159,7 @@ export interface CheckpointView {
   duration: number;
   tracks: TrackView[];
   scroll: ScrollTrackView[];
+  pixels: PixelTrackView[];
   timelines: TimelineView[];
   /** Animation ids (either side) that ran while a scroller moved, keyed by scroll record id. */
   correlations: MotionCorrelation[];
@@ -201,19 +244,21 @@ export function kindLabel(r: AnimationRecord): string {
       : "fromBox" in r.meta
         ? "Motion · layout"
         : "Motion";
+  if (r.source === "lottie") return "Lottie";
   if (r.source !== "native" && r.source !== "gsap" && r.type === "web-animation")
     return `${r.source} · WAAPI`;
   return TYPE_LABEL[r.type] ?? r.type;
 }
 
-function trackLabel(r: AnimationRecord): { label: string; detail: string } {
-  const e = r.element;
+function elementLabel(e: ElementIdentity): string {
   const explicit = e.method === "motionpr-id" || e.method === "test-id" || e.method === "dom-id";
-  const who = explicit
+  return explicit
     ? e.key.slice(e.key.indexOf(":") + 1)
     : (e.label ?? e.key.replace(/^(aria|path):/, ""));
-  const what = r.name ?? "unnamed";
-  return { label: who, detail: `${what} · ${kindLabel(r)}` };
+}
+
+function trackLabel(r: AnimationRecord): { label: string; detail: string } {
+  return { label: elementLabel(r.element), detail: `${r.name ?? "unnamed"} · ${kindLabel(r)}` };
 }
 
 function startOf(r: AnimationRecord | null): number {
@@ -324,6 +369,54 @@ function scrollViews(
   }));
 }
 
+function pixelLabel(r: PixelMotionRecord): { label: string; detail: string } {
+  return {
+    label: elementLabel(r.element),
+    detail: r.kind === "video" ? "video" : r.context ? `${r.context} canvas` : "canvas",
+  };
+}
+
+function pixelViews(
+  b: Checkpoint | null,
+  c: Checkpoint | null,
+  cmp: CheckpointComparison | null,
+): PixelTrackView[] {
+  const bById = new Map((b?.pixelMotion ?? []).map((r) => [r.id, r]));
+  const cById = new Map((c?.pixelMotion ?? []).map((r) => [r.id, r]));
+  if (cmp) {
+    return (cmp.pixels ?? []).flatMap((pc) => {
+      const baseline = bById.get(pc.key) ?? null;
+      const candidate = cById.get(pc.key) ?? null;
+      const ref = candidate ?? baseline;
+      if (!ref) return [];
+      return [
+        {
+          key: `${PIXELS_PREFIX}${pc.key}`,
+          id: pc.key,
+          ...pixelLabel(ref),
+          engine: ref.kind,
+          baseline,
+          candidate,
+          comparison: pc,
+          status: pc.status,
+          severity: pc.severity,
+        },
+      ];
+    });
+  }
+  return ((c ?? b)?.pixelMotion ?? []).map((r) => ({
+    key: `${PIXELS_PREFIX}${r.id}`,
+    id: r.id,
+    ...pixelLabel(r),
+    engine: r.kind,
+    baseline: c ? null : r,
+    candidate: c ? r : null,
+    comparison: null,
+    status: c ? ("captured" as const) : ("removed" as const),
+    severity: null,
+  }));
+}
+
 function timelineViews(
   b: Checkpoint | null,
   c: Checkpoint | null,
@@ -366,6 +459,7 @@ function timelineViews(
 function motionViews(b: Checkpoint | null, c: Checkpoint | null, cmp: CheckpointComparison | null) {
   return {
     scroll: scrollViews(b, c, cmp),
+    pixels: pixelViews(b, c, cmp),
     timelines: timelineViews(b, c, cmp),
     correlations: [...(c?.correlations ?? []), ...(c ? [] : (b?.correlations ?? []))],
   };
@@ -647,6 +741,7 @@ export function findDifferenceTarget(
   checkpoint: CheckpointView | null;
   track: TrackView | null;
   scroll: ScrollTrackView | null;
+  pixels: PixelTrackView | null;
 } | null {
   const scenario = model.scenarios.find((s) => s.key === d.scenarioKey);
   if (!scenario) return null;
@@ -661,7 +756,44 @@ export function findDifferenceTarget(
     d.scrollKey && checkpoint
       ? (checkpoint.scroll.find((s) => s.id === d.scrollKey) ?? null)
       : null;
-  return { scenario, checkpoint, track, scroll };
+  const pixels =
+    d.pixelKey && checkpoint ? (checkpoint.pixels.find((p) => p.id === d.pixelKey) ?? null) : null;
+  return { scenario, checkpoint, track, scroll, pixels };
+}
+
+/** What a canvas or video record shows: how far it moved, or how much it changed in place. */
+export type PixelMeasure = "travel" | "change";
+
+/** Less than a pixel and a half of the measured copies is not movement (as the comparison has it). */
+export function pixelMeasure(r: PixelMotionRecord): PixelMeasure {
+  return (r.samples.at(-1)?.travel ?? 0) > r.grid.scale * 1.5 ? "travel" : "change";
+}
+
+/** Path so far (CSS px, or brightness change) at every sample, on the window's clock. */
+export function pixelPath(
+  r: PixelMotionRecord | null,
+  measure: PixelMeasure,
+): { t: number; y: number }[] {
+  let change = 0;
+  return (r?.samples ?? []).map((s) => {
+    change += s.change;
+    return { t: s.time, y: measure === "travel" ? s.travel : change };
+  });
+}
+
+/** The path so far at window time `t`, linearly interpolated. */
+export function pixelAt(
+  r: PixelMotionRecord | null,
+  measure: PixelMeasure,
+  t: number,
+): number | undefined {
+  const path = pixelPath(r, measure);
+  if (!path.length) return undefined;
+  return interpolateSamples(
+    path.map((p) => ({ windowTime: p.t })),
+    t,
+    (i) => path[i]!.y,
+  );
 }
 
 /** Scroll position (rendered) of a scroll record at window time `t`, linearly interpolated. */
@@ -678,18 +810,9 @@ export function scrollAt(
   );
 }
 
-/** Velocity in px/ms derived from rendered positions (engine velocity units vary). */
+/** Velocities (px/ms) of a scroll, as the metrics derive them. */
 export function scrollVelocities(r: ScrollMotionRecord | null): { t: number; v: number }[] {
-  if (!r) return [];
-  const out: { t: number; v: number }[] = [];
-  for (let i = 1; i < r.samples.length; i++) {
-    const a = r.samples[i - 1]!;
-    const b = r.samples[i]!;
-    const dt = b.time - a.time;
-    if (dt > 0)
-      out.push({ t: (a.time + b.time) / 2, v: (b.animatedScroll - a.animatedScroll) / dt });
-  }
-  return out;
+  return r ? velocitiesOf(r.samples) : [];
 }
 
 /**

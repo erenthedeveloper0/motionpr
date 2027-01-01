@@ -22,6 +22,7 @@ import {
 import { useSeek, useTime, useViewer } from "../state.tsx";
 import { EasingChart, ValueChart } from "./Charts.tsx";
 import { SectionTitle, SeverityMark, Tag, cx, SEVERITY_TEXT } from "./ui.tsx";
+import { PixelInspector } from "./Pixels.tsx";
 import { ScrollInspector } from "./Scroll.tsx";
 
 type Getter = (r: AnimationRecord) => string | number | null;
@@ -875,10 +876,10 @@ function Diagnostics({ items }: { items: DiagItem[] }) {
 }
 
 export function Inspector() {
-  const { checkpoint, track, scenario, scroll } = useViewer();
+  const { checkpoint, track, scenario, scroll, pixels } = useViewer();
   const reduced = usePrefersReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
-  const key = `${checkpoint?.id}|${track?.key ?? scroll?.key ?? ""}`;
+  const key = `${checkpoint?.id}|${track?.key ?? scroll?.key ?? pixels?.key ?? ""}`;
   useEffect(() => {
     if (reduced || !ref.current) return;
     const tween = gsap.fromTo(
@@ -905,6 +906,8 @@ export function Inspector() {
         <TrackInspector track={track} checkpoint={checkpoint} />
       ) : scroll ? (
         <ScrollInspector view={scroll} checkpoint={checkpoint} />
+      ) : pixels ? (
+        <PixelInspector view={pixels} checkpoint={checkpoint} />
       ) : (
         <CheckpointOverview checkpoint={checkpoint} />
       )}

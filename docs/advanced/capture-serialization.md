@@ -28,6 +28,7 @@ CaptureBundle
       │                                  spring?, …)
       ├─ timelines[]: TimelineRecord   (duration, iterations, labels, children, …)
       ├─ scrollMotion[]: ScrollMotionRecord (axis, wrapper, config, samples[]: ScrollSample, …)
+      ├─ pixelMotion[]?: PixelMotionRecord  (kind, context, size, clock, samples[]: PixelSample, …)
       ├─ correlations[]: { scroll, animation, kind: "scroll-linked" | "overlap", overlapMs }
       └─ frames[], screenshot
 ```
@@ -50,7 +51,7 @@ ComparisonResult
 ├─ scenarios[]: ScenarioComparison
 │  └─ checkpoints[]: CheckpointComparison
 │     ├─ animations[]         AnimationComparison: status, match, changes[], easing analysis
-│     ├─ stagger[], timelines[], scroll[]
+│     ├─ stagger[], timelines[], scroll[], pixels[]?
 │     ├─ visual               pixelmatch result of the settled screenshots
 │     ├─ frameDivergence[]    per-frame pixel ratio
 │     └─ latency
@@ -115,6 +116,14 @@ MotionPR 0.8 adds two optional fields: `spring` on animation records that follow
 `0.7.0-alpha` ignores both when it reads a 0.8 capture. Comparisons of springs use the existing
 change kinds (`easing`, `duration`) with `rule: "spring"`, so `0.7.0-alpha` reads 0.8 comparisons
 too. The capture schema stays at version 2 and the comparison schema at version 2.
+
+MotionPR 0.9 adds optional `pixelMotion` to checkpoints
+([PixelMotionRecord](../features/capture-data-model.md#pixelmotionrecord)) and
+`settings.pixelMotion`, which reads as `false` when it is missing. Comparisons gain optional
+`pixels` per checkpoint and optional `pixelKey` on differences. Checkpoints and comparisons have
+them only when a capture was made with `capture.pixelMotion`, and the config hash does not change
+while the option is off: captures made with it off differ from a 0.8 capture only in
+`settings.pixelMotion: false`. `0.8.0-alpha` ignores the new fields. Both schemas stay at version 2.
 
 ## Springs
 

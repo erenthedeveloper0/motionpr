@@ -13,6 +13,7 @@ description: The JavaScript and TypeScript API of @erenthedeveloper0/motionpr â€
 | `@erenthedeveloper0/motionpr/gsap`    | the browser (your app) | The GSAP adapter; see [GSAP](../integrations/gsap.md)            |
 | `@erenthedeveloper0/motionpr/animejs` | the browser (your app) | The Anime.js adapter; see [Anime.js](../integrations/animejs.md) |
 | `@erenthedeveloper0/motionpr/motion`  | the browser (your app) | The Motion adapter; see [Motion](../integrations/motion.md)      |
+| `@erenthedeveloper0/motionpr/lottie`  | the browser (your app) | The Lottie adapter; see [Lottie](../integrations/lottie.md)      |
 | `@erenthedeveloper0/motionpr/lenis`   | the browser (your app) | The Lenis adapter; see [Lenis](../integrations/lenis.md)         |
 
 Everything is ESM with bundled type declarations.
@@ -190,6 +191,49 @@ with the launch settings that belong to it, and throws `BROWSER_NOT_INSTALLED`,
 starts another engine instead. `isBrowserInstalled` tells whether Playwright's build of an
 engine is downloaded (for headless Chromium, the headless shell counts).
 
+### `recordScenario(options)`
+
+Records a scenario as [`motionpr record`](../cli/record.md) does (since `0.9.0-alpha`): opens
+`url` in a window and resolves to a `Recording` when the window is closed. `drive` uses the page
+instead of a person.
+
+```ts
+import { writeFile } from "node:fs/promises";
+import { recordScenario, scenariosSource } from "@erenthedeveloper0/motionpr";
+
+const { scenario, secrets, notes } = await recordScenario({
+  url: "http://localhost:3000",
+  headless: true,
+  drive: async (page) => {
+    await page.getByRole("button", { name: "Menu" }).click();
+  },
+});
+await writeFile("motion/menu.ts", scenariosSource([{ scenario, secrets }], "ts"));
+```
+
+`RecordScenarioOptions`: `url`, `config` (a `ResolvedConfig`: browser settings, adapters,
+`identity`, `ignore` and `baseURL`), `rootDir`, `id`, `browserName`, `browser`, `headless` (default
+`false`), `viewport`, `signal` and `until` (end the recording when they fire or resolve; what was
+recorded is returned), `onEvent` and `drive`. `Recording`: `scenario`, `secrets`
+(`RecordedSecret[]`: the `step` whose value stayed in the page, and the `env` variable to read),
+`notes` (`RecordingNote[]`: `code`, `message`, `step?`), `browser` and `viewport`. `onEvent`
+receives `RecorderEvent`s (`step`, `capture`, `note`). Throws `RECORD_FAILED` when the page cannot
+be opened.
+
+### `storybookScenarios(options)`
+
+Opens the stories of a [Storybook](../integrations/storybook.md) (since `0.9.0-alpha`) and returns
+`StorybookScenarios`: `url`, `scenarios` and `stories` (`StorybookStory[]`: `id`, `title`,
+`status` (`motion`, `still` or `failed`), `moving`, `error?`). `StorybookOptions`: `url`, `stories`
+(ids or titles, with `*`), `still`, `config`, `rootDir`, `browserName`, `browser`, `headless`,
+`workers` (default 4), `signal`, `onStory`.
+
+### `scenariosSource(list, format)`
+
+The module `motionpr record -o` writes: `list` holds `ScenarioSource`s (`{ scenario, secrets? }`),
+`format` is a `SourceFormat` (`"ts"`, `"js"`, `"cjs"` or `"json"`). Secrets become
+`process.env.â€¦ ?? ""` (empty strings in JSON).
+
 ### `checkAdapter(options)`
 
 The adapter conformance suite behind [`motionpr adapter check`](../cli/adapter.md) (since
@@ -351,15 +395,17 @@ process.exitCode = exitCodeFor(result);
 
 ## Motion record types (schema v2)
 
-| Export                                                                            | Description                                                                              |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `TimelineRecord`                                                                  | A GSAP/Anime.js timeline in a checkpoint: duration, iterations, labels, children         |
-| `ScrollMotionRecord`, `ScrollSample`                                              | How a scroller (Lenis or native) moved, sample by sample                                 |
-| `ScrollLink`                                                                      | Where a scroll-linked animation runs in the scroll (since 0.4)                           |
-| `MotionCorrelation`                                                               | An animation that ran while a scroller moved (`scroll-linked` or `overlap`)              |
-| `Provenance`                                                                      | `declared` / `observed` / `inferred` / `unavailable`, per recorded field                 |
-| `AdapterStatus`                                                                   | Adapter health recorded per scenario                                                     |
-| `ScrollComparison`, `ScrollMetrics`, `TimelineComparison`                         | Comparison results for scroll and timelines                                              |
-| `AdapterTimeline`, `AdapterScrollTrack`, `AdapterCapability`, `AdapterDiagnostic` | Adapter contract types for custom adapters                                               |
-| `AdapterScrollLink`                                                               | Resolved scroll positions a custom adapter reports (since 0.4)                           |
-| `SUPPORTED_ENGINE_RANGES`                                                         | Tested version ranges of the first-party adapters (`gsap`, `animejs`, `motion`, `lenis`) |
+| Export                                                                            | Description                                                                                                |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `TimelineRecord`                                                                  | A GSAP/Anime.js timeline in a checkpoint: duration, iterations, labels, children                           |
+| `ScrollMotionRecord`, `ScrollSample`                                              | How a scroller (Lenis or native) moved, sample by sample                                                   |
+| `PixelMotionRecord`, `PixelSample`                                                | How the picture of a canvas or video moved, sample by sample ([Pixel motion](../features/pixel-motion.md)) |
+| `ScrollLink`                                                                      | Where a scroll-linked animation runs in the scroll (since 0.4)                                             |
+| `MotionCorrelation`                                                               | An animation that ran while a scroller moved (`scroll-linked` or `overlap`)                                |
+| `Provenance`                                                                      | `declared` / `observed` / `inferred` / `unavailable`, per recorded field                                   |
+| `AdapterStatus`                                                                   | Adapter health recorded per scenario                                                                       |
+| `ScrollComparison`, `ScrollMetrics`, `TimelineComparison`                         | Comparison results for scroll and timelines                                                                |
+| `PixelComparison`, `PixelMetrics`                                                 | Comparison results for canvases and videos                                                                 |
+| `AdapterTimeline`, `AdapterScrollTrack`, `AdapterCapability`, `AdapterDiagnostic` | Adapter contract types for custom adapters                                                                 |
+| `AdapterScrollLink`                                                               | Resolved scroll positions a custom adapter reports (since 0.4)                                             |
+| `SUPPORTED_ENGINE_RANGES`                                                         | Tested version ranges of the first-party adapters (`gsap`, `animejs`, `motion`, `lottie`, `lenis`)         |

@@ -222,6 +222,7 @@ export function bundle(
       maskInputs: true,
       scrollContainers: true,
       shadowRoots: true,
+      pixelMotion: false,
     },
     configHash: "h",
     scenarios,

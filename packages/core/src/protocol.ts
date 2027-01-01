@@ -17,6 +17,7 @@ export const SUPPORTED_ENGINE_RANGES = {
   animejs: ">=4.0.0 <5.0.0",
   lenis: ">=1.1.0 <2.0.0",
   motion: ">=15.0.0 <16.0.0",
+  lottie: ">=5.10.2 <6.0.0",
 } as const;
 
 /**
@@ -477,12 +478,45 @@ export interface RawAdapterStatus {
   diagnostics: RawDiagnostic[];
 }
 
+/**
+ * What a `<canvas>` or `<video>` showed in the window: a small greyscale copy of each frame in
+ * which its picture changed (`capture.pixelMotion`). Node derives the movement from them.
+ */
+export interface RawPixelTrack {
+  kind: "canvas" | "video";
+  /** `2d`, `webgl`, `webgl2`, `webgpu`, `bitmaprenderer` or `offscreen`; null for videos. */
+  context: string | null;
+  element: RawElementIdentity;
+  /** Size of the picture on the page, in CSS px. */
+  size: { width: number; height: number };
+  /** Size of the copies, and CSS px per pixel of them. */
+  grid: { width: number; height: number };
+  scale: { x: number; y: number };
+  /**
+   * When each frame was first and last shown (ms from the window's origin), and the video's own
+   * time of it in ms, where the browser tells.
+   */
+  frames: { time: number; until: number; mediaTime?: number }[];
+  /** Luma (0..255) of every frame, row by row, frame after frame, in base64. */
+  data: string;
+  /** It was already moving when the interaction began. */
+  running: boolean;
+  /** It was still moving when the longest window was over. */
+  endless: boolean;
+  /** Why its picture could not be read; null when it could. */
+  blocked: string | null;
+  notes: string[];
+  meta: Record<string, string | number | boolean | null>;
+}
+
 export interface CollectResult {
   origin: WindowOrigin;
   animations: RawAnimation[];
   timelines: RawTimeline[];
   /** Scrollers that moved (or were observed) in the window. */
   scrollTracks: RawScrollTrack[];
+  /** Canvases and videos whose picture changed (`capture.pixelMotion`; empty when off). */
+  pixelTracks: RawPixelTrack[];
   /** End of the motion window in ms from origin (latest finite end, capped). */
   end: number;
   capped: boolean;
@@ -519,6 +553,8 @@ export interface AgentConfig {
   maxWindowMs: number;
   /** Record native scroll containers, not only the document scroller (`capture.scrollContainers`). */
   scrollContainers: boolean;
+  /** Record what moves inside `<canvas>` and `<video>` elements (`capture.pixelMotion`). */
+  pixelMotion: boolean;
 }
 
 /** API installed on `window.__MOTIONPR_AGENT__` while MotionPR is capturing. */
@@ -532,6 +568,11 @@ export interface MotionprAgentApi {
   configure(config: Partial<AgentConfig>): void;
   beginStep(index: number, type: TriggerKind): void;
   openWindow(): void;
+  /**
+   * Notes where the page's scroll containers rest, for a scroll that nothing announces: browsers
+   * scroll before the page hears of the wheel. `beginStep` does it for interactions.
+   */
+  noteScrollPositions(): void;
   pending(): PendingState;
   /** Resolves once no finite animation runs and none started during `quietMs` (or on timeout). */
   waitForSettle(timeoutMs: number, quietMs: number): Promise<SettleResult>;
@@ -559,6 +600,11 @@ export interface MotionprAgentApi {
    * (Lenis) when present; returns which path was taken.
    */
   smoothScrollTo(request: SmoothScrollRequest): { via: "lenis" | "native" };
+  /**
+   * Resolves when Storybook has rendered the page's story and run its `play` function, or says
+   * why it did not (the `waitForStory` step). Never rejects.
+   */
+  waitForStory(timeoutMs: number): Promise<StoryResult>;
   /** Resolves when every scroller has been still for `stableFrames` samples and `minStableMs`. */
   waitForScrollSettled(options: ScrollSettleOptions): Promise<ScrollSettleResult>;
   /** Registered adapters with their health, for the capture's adapter status table. */
@@ -579,6 +625,13 @@ export interface MotionprAgentApi {
    * resolution and the frame interval (measured over a dozen frames).
    */
   capabilities(): Promise<RawCapabilities>;
+}
+
+/** Outcome of {@link MotionprAgentApi.waitForStory}. */
+export interface StoryResult {
+  status: "rendered" | "missing" | "failed" | "timeout" | "no-storybook";
+  /** What Storybook reported, for `failed`: the error's message. */
+  message: string | null;
 }
 
 /** Runtime capabilities measured in the page (stored as `environment.capabilities`). */

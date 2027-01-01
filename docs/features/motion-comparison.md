@@ -67,6 +67,9 @@ delay changes it explains.
   same scroll progress ([GSAP: ScrollTrigger](../integrations/gsap.md#scrolltrigger)). Where they
   run is the `start`/`end` ScrollTrigger resolved (since `0.4.0-alpha`), or their
   progress at the same scroll position for captures without those positions.
+- **Canvases and videos** ([Pixel motion](pixel-motion.md); since `0.9.0-alpha`, with
+  `capture.pixelMotion`): how far the picture moves and in which direction, for how long, the
+  progress along its path and its peak speed, all `estimated` from the pictures.
 - **Pixels** ([Visual comparison](visual-comparison.md)): the settled screenshot of each
   checkpoint, and per-frame divergence of the filmstrips.
 

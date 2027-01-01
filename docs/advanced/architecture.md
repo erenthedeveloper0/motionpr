@@ -13,7 +13,7 @@ packages/capture       Playwright runner + the in-page agent (src/agent, bundled
 packages/comparison    matching, animation/scroll/timeline/spring comparison, severity, visual diff,
                        budgets, the reduced-motion audit
 packages/report        offline report viewer (React, one HTML file) + generator
-packages/adapters/*    gsap, animejs, motion, lenis: browser code, published as @erenthedeveloper0/motionpr/<name>
+packages/adapters/*    gsap, animejs, motion, lottie, lenis: browser code, published as @erenthedeveloper0/motionpr/<name>
 packages/cli           the motionpr CLI and the public entry points; the only published package
 fixtures/demo-app      the demo site with baseline and candidate variants (every engine)
 apps/docs              this website
@@ -50,7 +50,7 @@ unless `allowCrossBrowser` is set, in which case `ENGINE_DEPENDENT_CHANGES` are 
    themselves, so the agent wraps `attachShadow`, finds declarative open roots when it scans the
    page, and polls and listens to each root directly (`packages/capture/src/agent/shadow.ts`,
    since `0.5.0-alpha`). Elements in a root are identified through its host.
-2. **Adapters** for JavaScript engines (GSAP, Anime.js, Motion, Lenis, custom) register with the agent
+2. **Adapters** for JavaScript engines (GSAP, Anime.js, Motion, Lottie, Lenis, custom) register with the agent
    from inside the app. They implement one contract (`MotionprAdapter` in
    `@motionpr/core/protocol`): `collect()` animations, and optionally `collectTimelines()`,
    `collectScroll()`, `claims()` for native animations their engine created, deterministic
@@ -113,7 +113,7 @@ every frame, `isAnimating()` against the entries' timing, replay at 0 %, 50 % an
 animation with values read from computed styles, a held seek across frames, `endReplay()` against
 a snapshot, `beginWindow()`, `scrollTo()`, `claims()` with a Web Animation of its own. It then
 loads the page without MotionPR and as a real capture (`runCapture()` with the adapter required).
-MotionPR's own test suites run it against the GSAP, Anime.js, Motion and Lenis adapters in all three
+MotionPR's own test suites run it against the GSAP, Anime.js, Motion, Lottie and Lenis adapters in all three
 engines, and against a small engine whose `?bug=` switches break one rule each.
 
 ## Comparison and report
@@ -144,6 +144,26 @@ moves in that capture, checks it against the rules and finds each finding's moti
 full-motion capture; the result is written into the full-motion `capture.json` as
 `accessibility`, and the reduced-motion capture is removed. A config that captures reduced
 motion already is audited from its own capture, without a second one.
+
+## Pixel motion
+
+With `capture.pixelMotion` (since `0.9.0-alpha`; [Pixel motion](../features/pixel-motion.md)) the
+agent draws a greyscale copy of each visible canvas and video, at most 128 px on its longer side,
+for every frame in which it changed (`packages/capture/src/agent/pixels.ts`). It does so in a resize
+observer, which browsers call after all frame callbacks and before painting, the last moment at
+which a WebGL canvas has its picture. With the checkpoint the copies go to Node, where
+`packages/capture/src/flow.ts` computes the optical flow between them and adds it up to a path;
+the copies are then dropped. `packages/comparison/src/pixels.ts` compares the paths with tolerances
+that two captures of one build stay within.
+
+## The scenario recorder
+
+`motionpr record` (since `0.9.0-alpha`; [`record`](../cli/record.md)) opens a browser with the agent
+and a second script (`packages/capture/src/agent/recorder.ts`) that listens to trusted input events
+and sends messages through a Playwright binding. Node validates them, because a page sends them,
+and `packages/capture/src/record/steps.ts` turns them into steps: a pure function of the messages.
+Checkpoints come from asking the agent whether something moved and whether it has settled. Values of
+password, card and one-time-code fields are left out in the page, before any message is sent.
 
 ## Runs against another commit
 

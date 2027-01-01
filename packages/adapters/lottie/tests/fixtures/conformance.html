@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lottie conformance fixture</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #fff;
+      }
+      .stage {
+        width: 400px;
+        height: 120px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage" data-testid="once"></div>
+    <div class="stage" data-testid="endless"></div>
+    <div class="stage" data-testid="canvas"></div>
+    <script src="adapter.js"></script>
+    <script src="lottie.js"></script>
+    <script src="scene.js"></script>
+    <script>
+      // Motion that starts on load, as the conformance suite expects; the callbacks report to it.
+      MotionprLottie.motionprLottie.register(lottie);
+      const hook = () => window.__MOTIONPR_CHECK__?.callback();
+      const load = (testId, options) => {
+        const animation = lottie.loadAnimation({
+          container: document.querySelector(`[data-testid=${testId}]`),
+          animationData: scene(),
+          loop: false,
+          ...options,
+        });
+        for (const event of ["enterFrame", "drawnFrame", "complete", "loopComplete"])
+          animation.addEventListener(event, hook);
+      };
+      load("once", { renderer: "svg" });
+      load("endless", { renderer: "svg", loop: true });
+      load("canvas", { renderer: "canvas" });
+    </script>
+  </body>
+</html>

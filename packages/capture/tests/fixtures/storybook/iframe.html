@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Storybook preview</title>
+    <style>
+      /* As in Storybook's preview: a spinner of its own until the story is there. */
+      .sb-loader {
+        width: 32px;
+        height: 32px;
+        animation: sb-rotate360 0.7s linear infinite;
+      }
+      @keyframes sb-rotate360 {
+        to {
+          rotate: 360deg;
+        }
+      }
+      .panel {
+        width: 100px;
+        height: 40px;
+        background: teal;
+        transition: transform 200ms;
+      }
+      .panel.open {
+        transform: translateX(120px);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sb-preparing-story sb-wrapper"><div class="sb-loader"></div></div>
+    <div id="storybook-root"></div>
+    <script>
+      // The events of Storybook's preview, in its order: `storyRendered` comes after the play
+      // function, also when that threw.
+      const data = {};
+      window.__STORYBOOK_ADDONS_CHANNEL__ = { last: (event) => data[event] };
+      const emit = (event, ...args) => (data[event] = args);
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const play = {
+        "panel--still": async () => {},
+        "panel--opens": async (panel) => {
+          await sleep(400);
+          panel.classList.add("open");
+          await sleep(350);
+          panel.classList.remove("open");
+        },
+        "panel--breaks": async () => {
+          throw new Error("expected 1 to be 2");
+        },
+      };
+      (async () => {
+        const id = new URLSearchParams(location.search).get("id");
+        await sleep(80);
+        document.querySelector(".sb-wrapper").style.display = "none";
+        if (!play[id]) return emit("storyMissing", id);
+        document.querySelector("#storybook-root").innerHTML =
+          '<div class="panel" data-testid="panel"></div>';
+        try {
+          await play[id](document.querySelector(".panel"));
+        } catch (error) {
+          emit("playFunctionThrewException", { message: error.message });
+        }
+        emit("storyRendered", id);
+      })();
+    </script>
+  </body>
+</html>

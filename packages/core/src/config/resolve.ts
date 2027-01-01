@@ -197,6 +197,8 @@ export function scenarioUrl(config: ResolvedConfig, scenario: ResolvedScenario):
  * encodes secrets; web-server commands are excluded because they do not affect captured data.
  */
 export function configHash(config: ResolvedConfig): string {
+  // Left out while it is off: baselines made before it existed keep their hash.
+  const { pixelMotion, ...capture } = config.capture;
   const relevant = {
     browser: { ...config.browser, executablePath: undefined },
     scenarios: config.scenarios.map((s) => ({
@@ -205,7 +207,7 @@ export function configHash(config: ResolvedConfig): string {
         step.type === "fill" ? { ...step, value: "<redacted>" } : step,
       ),
     })),
-    capture: config.capture,
+    capture: pixelMotion ? config.capture : capture,
     identity: config.identity,
     ignore: config.ignore,
     privacy: config.privacy,

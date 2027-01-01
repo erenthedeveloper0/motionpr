@@ -36,6 +36,7 @@ const packages = [
   "packages/adapters/animejs",
   "packages/adapters/lenis",
   "packages/adapters/motion",
+  "packages/adapters/lottie",
 ];
 for (const dir of packages) {
   const file = `${root}${dir}/package.json`;

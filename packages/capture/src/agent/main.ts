@@ -19,6 +19,7 @@ import type {
   ScrollSettleResult,
   ScrollState,
   SmoothScrollRequest,
+  StoryResult,
   CollectResult,
   MotionprAdapter,
   MotionprAgentApi,
@@ -49,6 +50,7 @@ import {
   type ContractProblem,
 } from "@motionpr/core/adapter-contract";
 import { identifyElement } from "./identity.ts";
+import { createPixelRecorder, type PixelTrack } from "./pixels.ts";
 import { closestComposed, createShadowRegistry, shadowRootOf } from "./shadow.ts";
 import { RECENT_FRAMES, earliestCaused, frameAtOrBefore } from "./triggers.ts";
 
@@ -164,6 +166,7 @@ export function installAgent(win: Window & typeof globalThis): void {
     ignoreProperties: [],
     maxWindowMs: 5000,
     scrollContainers: true,
+    pixelMotion: false,
   };
 
   const tracked = new Map<Animation, Tracked>();
@@ -196,8 +199,19 @@ export function installAgent(win: Window & typeof globalThis): void {
    * `animationstart`) do not leave them, so each one is polled and listened to directly.
    */
   const shadow = createShadowRegistry(win, watchShadowRoot);
+  /** Movement inside canvases and videos (off unless configured). */
+  const pixels = createPixelRecorder({
+    win,
+    now,
+    roots: () => shadow.roots(),
+    isIgnored: isIgnoredTarget,
+    identify: (el) => identifyElement(el, null, config),
+    isPaused: () => replaying,
+  });
 
-  const now = () => perf.now();
+  function now(): number {
+    return perf.now();
+  }
 
   function scrollingElement(): Element {
     return doc.scrollingElement ?? doc.documentElement;
@@ -473,9 +487,12 @@ export function installAgent(win: Window & typeof globalThis): void {
   // Helpers
   // ------------------------------------------------------------------------------------------
 
+  /** Parts of the page that belong to a tool, not to the app (see waitForStory). */
+  const toolSelectors: string[] = [];
+
   function isIgnoredTarget(el: Element | null): boolean {
     if (!el) return false;
-    for (const selector of config.ignoreSelectors) {
+    for (const selector of [...config.ignoreSelectors, ...toolSelectors]) {
       try {
         // The element, its ancestors, and the hosts of the shadow roots it is in.
         if (closestComposed(el, selector)) return true;
@@ -1015,6 +1032,18 @@ export function installAgent(win: Window & typeof globalThis): void {
     return first;
   }
 
+  /** When the first picture began to change that had been still until then. */
+  function pixelMovementStart(tracks: readonly PixelTrack[]): number | null {
+    let first: number | null = null;
+    for (const { frames, running } of tracks) {
+      if (running || frames.length < 2) continue;
+      // It began within the frame before the first changed picture.
+      const t = Math.max(frames[0]!.until, frames[1]!.time - FRAME_MS);
+      if (first === null || t < first) first = t;
+    }
+    return first;
+  }
+
   function lastMovementTime(track: RawScrollTrack): number | null {
     for (let i = track.samples.length - 1; i > 0; i--) {
       if (moved(track.samples[i]!, track.samples[i - 1]!)) return track.samples[i]!.time;
@@ -1170,9 +1199,22 @@ export function installAgent(win: Window & typeof globalThis): void {
     const animationStart = starts.length ? Math.min(...starts) : null;
     // Scroll movement is motion too: a scroll that triggers a reveal half-way starts the window.
     const firstScrollMove = scrollMovementStart(scrollTracks);
+    const observed = pixels.collect(trigger?.time ?? windowOpenedAt, config.maxWindowMs);
+    if (observed.leftOut)
+      notes.push({
+        level: "warning",
+        code: "PIXEL_SURFACES_LIMITED",
+        message: `${observed.leftOut} more canvas or video element(s) were visible than MotionPR records at the same time; their movement is not in this checkpoint.`,
+      });
+    // Pixels start the window only when nothing else does: an animation's start is exact, and
+    // the start offsets of the others are measured from it.
+    const firstPixelMove =
+      animationStart === null && firstScrollMove === null
+        ? pixelMovementStart(observed.tracks)
+        : null;
     const motionStart =
       animationStart === null
-        ? firstScrollMove
+        ? (firstScrollMove ?? firstPixelMove)
         : firstScrollMove === null
           ? animationStart
           : Math.min(animationStart, firstScrollMove);
@@ -1263,6 +1305,14 @@ export function installAgent(win: Window & typeof globalThis): void {
       animations: records,
       timelines,
       scrollTracks,
+      pixelTracks: observed.tracks.map((track) => ({
+        ...track,
+        frames: track.frames.map((f) => ({
+          ...f,
+          time: round3(Math.max(0, f.time - origin.time)),
+          until: round3(Math.max(0, f.until - origin.time)),
+        })),
+      })),
       end: round3(end),
       capped,
       scroll: { x: win.scrollX, y: win.scrollY },
@@ -1642,6 +1692,10 @@ export function installAgent(win: Window & typeof globalThis): void {
       finiteCount++;
       running.push("native scrolling");
     }
+    const moving = pixels.moving(triggers[0]?.time ?? windowOpenedAt, config.maxWindowMs);
+    finiteCount += moving.finite.length;
+    infinite += moving.endless;
+    running.push(...moving.finite);
     return { finite: finiteCount, infinite, running };
   }
 
@@ -1690,6 +1744,7 @@ export function installAgent(win: Window & typeof globalThis): void {
     containers = new Map();
     scannedAt = new WeakMap();
     scanContainers();
+    pixels.openWindow();
     for (const adapter of adapters) {
       try {
         adapter.beginWindow?.();
@@ -1889,6 +1944,59 @@ export function installAgent(win: Window & typeof globalThis): void {
 
   const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
+  /**
+   * Storybook's preview reports a story through its addons channel, whose `last()` keeps the most
+   * recent payload of every event: nothing is missed when the story finished before this call.
+   * `storyRendered` comes after the `play` function, also when that threw, so failures are read
+   * first.
+   */
+  function waitForStory(timeoutMs: number): Promise<StoryResult> {
+    const started = now();
+    // Storybook shows a spinner of its own until the story is there; it is not the story's motion.
+    if (!toolSelectors.includes(".sb-wrapper")) toolSelectors.push(".sb-wrapper");
+    const channel = () =>
+      (
+        win as unknown as {
+          __STORYBOOK_ADDONS_CHANNEL__?: { last?(event: string): unknown[] | undefined };
+        }
+      ).__STORYBOOK_ADDONS_CHANNEL__;
+    const messageOf = (payload: unknown): string => {
+      const e = payload as { message?: unknown; title?: unknown; description?: unknown } | null;
+      const said = e && typeof e === "object" ? (e.message ?? e.title ?? e.description) : payload;
+      return String(said ?? "unknown error")
+        .split("\n")[0]!
+        .slice(0, 300);
+    };
+    const read = (): StoryResult | null => {
+      const c = channel();
+      if (typeof c?.last !== "function") return null;
+      for (const event of [
+        "playFunctionThrewException",
+        "unhandledErrorsWhilePlaying",
+        "storyThrewException",
+        "storyErrored",
+        "configError",
+      ]) {
+        const payload = c.last(event);
+        if (!payload) continue;
+        const first = Array.isArray(payload[0]) ? (payload[0] as unknown[])[0] : payload[0];
+        return { status: "failed", message: messageOf(first) };
+      }
+      if (c.last("storyMissing")) return { status: "missing", message: null };
+      return c.last("storyRendered") ? { status: "rendered", message: null } : null;
+    };
+    return new Promise((resolve) => {
+      const check = () => {
+        const result = read();
+        if (result) return resolve(result);
+        if (now() - started >= timeoutMs)
+          return resolve({ status: channel() ? "timeout" : "no-storybook", message: null });
+        win.requestAnimationFrame(check);
+      };
+      check();
+    });
+  }
+
   /** Capabilities an adapter declared, as strings (anything else is the conformance suite's). */
   function capabilityList(adapter: MotionprAdapter): string[] {
     const declared: unknown = adapter.capabilities;
@@ -1987,6 +2095,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       adapters.map((a) => ({ name: a.name, ...(text(a.version) ? { version: a.version } : {}) })),
     configure(partial) {
       Object.assign(config, partial);
+      if (config.pixelMotion) pixels.enable();
     },
     beginStep(index, type) {
       const interaction = type !== "none" && type !== "navigation";
@@ -2004,6 +2113,7 @@ export function installAgent(win: Window & typeof globalThis): void {
       if (type !== "none" && type !== "navigation") triggers.push(trigger);
     },
     openWindow,
+    noteScrollPositions: scanContainers,
     pending,
     collect,
     beginReplay,
@@ -2043,6 +2153,7 @@ export function installAgent(win: Window & typeof globalThis): void {
     scrollPosition: () => ({ x: win.scrollX, y: win.scrollY }),
     smoothScrollTo,
     waitForScrollSettled,
+    waitForStory,
     adapterStatus,
     stats: () => ({
       tracked: tracked.size,

@@ -21,6 +21,7 @@ import { demoCommand } from "./commands/demo.ts";
 import { doctorCommand } from "./commands/doctor.ts";
 import { initCommand } from "./commands/init.ts";
 import { installCommand } from "./commands/install.ts";
+import { recordCommand } from "./commands/record.ts";
 import { reportCommand } from "./commands/report.ts";
 import { runCommand } from "./commands/run.ts";
 import { makeTerminal, type GlobalOptions } from "./commands/shared.ts";
@@ -172,6 +173,25 @@ Docs:    ${MOTIONPR_DOCS_URL}`,
     .option("--force", "reinstall even if present")
     .option("--dry-run", "print what would be installed")
     .action(action((options, names) => installCommand(names, options)));
+
+  program
+    .command("record")
+    .argument("[url]", "page to record: a URL, or a path of the config's baseURL (default: /)")
+    .description("write a scenario from what you do in a browser window, or from a Storybook")
+    .option(
+      "-o, --output <file>",
+      "write the scenario to a .ts, .js or .json file (default: print)",
+    )
+    .option("--force", "replace an existing output file")
+    .option("--id <id>", "scenario id (default: from the page's path)")
+    .option("--browser <name>", "browser to record in: chromium, firefox or webkit", collect)
+    .option("--viewport <size>", "window size, e.g. 390x844, or a viewport of the config")
+    .option("--no-check", "do not replay the recording afterwards")
+    .option("--no-web-server", "do not start configured web servers")
+    .option("--storybook", "write one scenario per story of the Storybook at <url> that has motion")
+    .option("--story <id>", "only these stories (repeatable, supports * globs)", collect)
+    .option("--still", "with --storybook: also keep stories in which nothing moves")
+    .action(action((options, args) => recordCommand(options, args)));
 
   const captureOptions = (cmd: Command) =>
     cmd

@@ -42,6 +42,12 @@ export const DEFAULT_RULE_SEVERITY: Record<SeverityRule, Severity> = {
   "scroll-curve": "warning",
   "scroll-velocity": "warning",
   "scroll-overshoot": "warning",
+  "pixel-added": "warning",
+  "pixel-removed": "critical",
+  "pixel-path": "warning",
+  "pixel-duration": "warning",
+  "pixel-curve": "warning",
+  "pixel-velocity": "warning",
   spring: "warning",
 };
 

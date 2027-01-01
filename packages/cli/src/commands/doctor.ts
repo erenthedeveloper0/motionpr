@@ -265,6 +265,13 @@ export const KNOWN_ADAPTERS: Record<
     entry: `${MOTIONPR_PACKAGE}/motion`,
     setup: "createMotionInstrumentation({ version }) before Motion's first animation",
   },
+  lottie: {
+    label: "Lottie",
+    pkg: "lottie-web",
+    range: SUPPORTED_ENGINE_RANGES.lottie,
+    entry: `${MOTIONPR_PACKAGE}/lottie`,
+    setup: "motionprLottie.register(lottie)",
+  },
   lenis: {
     label: "Lenis",
     pkg: "lenis",

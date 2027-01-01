@@ -136,3 +136,22 @@ Since `0.4.0-alpha`: `scroll-position` also grades where a ScrollTrigger animati
 starts and ends (the positions ScrollTrigger resolved), and `scroll-curve` changes of its `scrub`
 (a warning when scrubbing is turned on or off, otherwise info), `toggleActions` (info) and
 scroller (warning). See [GSAP: ScrollTrigger](../integrations/gsap.md#scrolltrigger).
+
+## Pixel motion rules
+
+Since `0.9.0-alpha`, for canvases and videos recorded with `capture.pixelMotion`
+([Pixel motion](pixel-motion.md)). Thresholds are those of
+[`comparison.pixels`](../configuration/comparison.md#comparisonpixels).
+
+| Rule             | Default                                            | Applies to                                                                                             |
+| ---------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `pixel-removed`  | critical                                           | A picture that moved in the baseline no longer does                                                    |
+| `pixel-added`    | warning                                            | A picture moves that did not                                                                           |
+| `pixel-path`     | warning ≥ `warnDistance` or `warnAngle`, else info | How far the picture goes and in which direction; whether it moves at all or only changes in place      |
+| `pixel-duration` | warning above both duration thresholds, else info  | How long it moves; that it now rests, or no longer does; a video's `playbackRate` and `loop` (warning) |
+| `pixel-curve`    | warning ≥ `warnCurveDeviation`, else info          | Progress along the path over the movement: its easing                                                  |
+| `pixel-velocity` | warning above 2 × `velocityTolerance`, else info   | Peak speed                                                                                             |
+
+Findings are `uncertain`, unless the rule's severity is set, when the other capture did not watch
+pictures (it was made with `capture.pixelMotion` off, or before `0.9.0-alpha`), when the two
+captures come from different browsers, and for the mean speed of a picture that never rests.

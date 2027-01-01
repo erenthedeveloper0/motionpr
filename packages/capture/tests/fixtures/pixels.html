@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Motion inside canvases and videos</title>
+    <style>
+      body {
+        margin: 0;
+        font: 16px/1.4 sans-serif;
+      }
+      button {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+      }
+      canvas,
+      video {
+        position: absolute;
+        top: 60px;
+        left: 20px;
+        width: 800px;
+        height: 450px;
+      }
+      .box {
+        position: absolute;
+        top: 530px;
+        left: 20px;
+        width: 60px;
+        height: 30px;
+        background: #47a;
+        transition: transform 200ms;
+      }
+      .box.on {
+        transform: translateX(100px);
+      }
+    </style>
+  </head>
+  <body>
+    <button data-testid="go">Go</button>
+    <div class="box" data-testid="box"></div>
+    <script type="module" src="pixels.js"></script>
+  </body>
+</html>

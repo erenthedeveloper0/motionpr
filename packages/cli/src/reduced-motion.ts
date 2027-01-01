@@ -16,7 +16,12 @@ export function reducedMotionConfig(config: ResolvedConfig): ResolvedConfig {
   return {
     ...config,
     browser: { ...config.browser, reducedMotion: "reduce" },
-    capture: { ...config.capture, frames: { ...config.capture.frames, enabled: false } },
+    capture: {
+      ...config.capture,
+      frames: { ...config.capture.frames, enabled: false },
+      // The audit has no rule for what moves inside a picture.
+      pixelMotion: false,
+    },
     scenarios: config.scenarios.map((scenario) => {
       const steps = scenario.steps.map((step) =>
         step.type === "capture" ? { ...step, frames: false, screenshot: false } : step,

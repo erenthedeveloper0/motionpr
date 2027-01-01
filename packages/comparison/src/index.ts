@@ -39,6 +39,7 @@ export {
   unevenDelivery,
   CURVE_POINTS,
 } from "./scroll.ts";
+export { comparePixelRecords, pixelMetrics } from "./pixels.ts";
 export { compareTimelineRecords } from "./timelines.ts";
 export { springChanges } from "./springs.ts";
 export { budgetExitCode, checkBudgets } from "./budgets.ts";

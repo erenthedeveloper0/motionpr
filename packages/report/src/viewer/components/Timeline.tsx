@@ -21,6 +21,7 @@ import {
   engineVisible,
   enginesIn,
 } from "./Scroll.tsx";
+import { PixelLaneRow } from "./Pixels.tsx";
 
 const LABEL_W = 232;
 const ROW_H = 34;
@@ -293,11 +294,14 @@ export function Timeline() {
   const scrollRows = (checkpoint?.scroll ?? []).filter((s) =>
     engineVisible(s.engine, state.engines),
   );
+  const pixelRows = (checkpoint?.pixels ?? []).filter((p) =>
+    engineVisible(p.engine, state.engines),
+  );
   const timelineRows = (checkpoint?.timelines ?? []).filter((tl) =>
     engineVisible(tl.engine, state.engines),
   );
   const engines = enginesIn(checkpoint);
-  const navigable = [...scrollRows.map((s) => s.key), ...tracks.map((tr) => tr.key)];
+  const navigable = [...scrollRows, ...pixelRows, ...tracks].map((row) => row.key);
 
   const timeFromPointer = (e: ReactPointerEvent) => {
     const rect = lanes.current?.getBoundingClientRect();
@@ -351,7 +355,8 @@ export function Timeline() {
         <h2 className="font-mono text-2xs tracking-[0.12em] text-g-400 uppercase">Timeline</h2>
         <span className="text-xs text-g-300 tabular">
           {tracks.length} animation{tracks.length === 1 ? "" : "s"}
-          {scrollRows.length ? ` · ${scrollRows.length} scroll` : ""} · {ms(duration)}
+          {scrollRows.length ? ` · ${scrollRows.length} scroll` : ""}
+          {pixelRows.length ? ` · ${pixelRows.length} canvas/video` : ""} · {ms(duration)}
         </span>
         <EngineFilter engines={engines} />
         {checkpoint.candidate?.window.origin === "trigger" && (
@@ -413,7 +418,7 @@ export function Timeline() {
         </div>
       </header>
 
-      {tracks.length === 0 && scrollRows.length === 0 ? (
+      {tracks.length + scrollRows.length + pixelRows.length === 0 ? (
         <div className="grid flex-1 place-items-center p-6 text-center">
           <div className="max-w-sm">
             <p className="text-sm text-paper">
@@ -435,7 +440,7 @@ export function Timeline() {
           ref={scroller}
           className="relative min-h-0 flex-1 overflow-auto mpr-scroll"
           role="grid"
-          aria-rowcount={tracks.length + scrollRows.length + timelineRows.length}
+          aria-rowcount={tracks.length + scrollRows.length + pixelRows.length + timelineRows.length}
           aria-label="Animation tracks"
         >
           <div style={{ width: LABEL_W + laneW }} className="relative">
@@ -498,6 +503,20 @@ export function Timeline() {
                 labelWidth={LABEL_W}
                 onSelect={() =>
                   dispatch({ type: "select-track", key: sr.key === state.trackKey ? null : sr.key })
+                }
+              />
+            ))}
+            {pixelRows.map((p) => (
+              <PixelLaneRow
+                key={p.key}
+                view={p}
+                selected={p.key === state.trackKey}
+                x={x}
+                width={laneW}
+                height={ROW_H + 8}
+                labelWidth={LABEL_W}
+                onSelect={() =>
+                  dispatch({ type: "select-track", key: p.key === state.trackKey ? null : p.key })
                 }
               />
             ))}

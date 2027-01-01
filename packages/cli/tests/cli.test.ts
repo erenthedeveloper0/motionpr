@@ -49,7 +49,7 @@ describe("detectProject", () => {
       JSON.stringify({
         scripts: { dev: "vite" },
         devDependencies: { vite: "8" },
-        dependencies: { react: "19", motion: "15" },
+        dependencies: { react: "19", motion: "15", "lottie-web": "5" },
       }),
     );
     expect(await detectProject(dir)).toMatchObject({
@@ -57,7 +57,7 @@ describe("detectProject", () => {
       url: "http://localhost:5173",
       devCommand: "npm run dev",
       typescript: false,
-      engines: ["motion"],
+      engines: ["motion", "lottie"],
     });
   });
 
@@ -99,11 +99,13 @@ describe("templates", () => {
       devCommand: null,
       framework: "Vite",
       exampleScenario: true,
-      engines: ["gsap", "animejs", "motion", "lenis"],
+      engines: ["gsap", "animejs", "motion", "lottie", "lenis"],
     });
     expect(source).toContain('{ name: "gsap", required: true }');
     expect(source).toContain('{ name: "animejs", required: true }');
     expect(source).toContain('{ name: "motion", required: true }');
+    expect(source).toContain('{ name: "lottie", required: true }');
+    expect(source).toContain("motionprLottie.register(lottie)");
     expect(source).toContain('{ name: "lenis", required: true }');
     expect(source).toContain("motionprLenis.attach(lenis)");
     expect(source).toContain(
@@ -124,6 +126,7 @@ describe("templates", () => {
       "gsap",
       "animejs",
       "motion",
+      "lottie",
       "lenis",
     ]);
   });

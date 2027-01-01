@@ -167,7 +167,9 @@ export function matchesFilters(
 /** Engine of the record a difference is about; null for checkpoint-level differences. */
 export function engineForDifference(model: ReportModel, d: Difference): EngineKey | null {
   const target = findDifferenceTarget(model, d);
-  return target?.track?.engine ?? target?.scroll?.engine ?? differenceEngine(d);
+  return (
+    target?.track?.engine ?? target?.scroll?.engine ?? target?.pixels?.engine ?? differenceEngine(d)
+  );
 }
 
 export function DifferenceExplorer() {
@@ -213,7 +215,7 @@ export function DifferenceExplorer() {
       type: "navigate",
       scenarioKey: target.scenario.key,
       checkpointId: target.checkpoint?.id ?? null,
-      trackKey: target.track?.key ?? target.scroll?.key ?? null,
+      trackKey: target.track?.key ?? target.scroll?.key ?? target.pixels?.key ?? null,
     });
     if (d.category === "visual") dispatch({ type: "mode", mode: "pixel" });
     // Jump to where the change becomes visible.
