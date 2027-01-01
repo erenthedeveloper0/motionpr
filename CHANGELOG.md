@@ -5,6 +5,100 @@ workspace packages it bundles are versioned with it. Format:
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). MotionPR is an alpha: until `1.0`, any
 prerelease may change the capture format or the API, and every such change is listed here.
 
+## [0.9.0-alpha] — 2027-01-01
+
+The two roadmap features planned for 0.9.0-alpha. `motionpr record <url>` opens a browser window
+and writes what you do there as a scenario, with selectors that hold and a checkpoint wherever
+motion settles, and turns the stories of a Storybook into scenarios without a config written by
+hand (roadmap: a scenario recorder). `capture.pixelMotion` records what moves inside canvases,
+WebGL and videos, where no engine reports an animation: how far, in which direction, for how long
+and with what easing, compared like scroll motion; and a Lottie adapter records what `lottie-web`
+plays with the timing in the file (roadmap: motion without an adapter). One fix: the report's
+scroll velocity chart and the reduced-motion audit now show the speeds the comparison measures.
+Nothing changes until you use them: pixel motion is off by default, and with it off captures,
+comparisons and the config hash are those of 0.8. Capture schema, comparison schema and adapter
+protocol stay at 2, with optional additions only; 0.8 captures and baselines read unchanged, and
+0.8 reads 0.9 captures.
+
+### Added
+
+- **`motionpr record [url]`** (roadmap: a scenario recorder). Opens the page in a browser window
+  and writes the clicks, hovers, typing, keys, wheel turns and navigation you do there as steps.
+  After an action that moved something it waits for the motion to settle and adds
+  `waitForAnimations` and a `capture` named after the action; an action that moved nothing gets no
+  checkpoint. Selectors are tried from `data-motionpr-id` and the test id over role and accessible
+  name to `id`, name and label, chained below the nearest unique ancestor when one is not enough,
+  and each matched exactly its element when it was written. Motion that begins late, such as a
+  toast after a request, gets a `waitFor` on what appeared. Values of password, card number and
+  one-time code fields never leave the page: the step reads an environment variable. What has no
+  step yet (drags, `<select>`, files, clicks with a modifier key, iframes, other tabs) is reported
+  as it happens. The result is printed, or written with `-o` as a module, as JSON or as a whole
+  config that is ready to run, and replayed once without a window to check that it works; an
+  existing file is only replaced with `--force`. Options: `--id`, `--browser`, `--viewport`,
+  `--no-check`, `--no-web-server`, `--json`.
+- **Scenarios from a Storybook**: `motionpr record <storybook-url> --storybook` writes one for each
+  story in which something moves, `play` functions included; `--story <id>` picks stories,
+  `--still` keeps those without motion. The new `waitForStory` step waits until a story has
+  rendered and its `play` function has run, and fails when the story is missing or threw. Tested
+  with Storybook 11.
+- `recordScenario()`, `storybookScenarios()` and `scenariosSource()` in the public API, with their
+  types.
+- **Pixel motion: `capture.pixelMotion`** (roadmap: motion without an adapter). While a picture
+  changes, the agent keeps small greyscale copies of each visible `<canvas>` and `<video>`, and
+  MotionPR derives the movement from them by optical flow. A checkpoint gains `pixelMotion`, one
+  record per picture with its path in CSS pixels; the copies are not stored. 2D and WebGL canvases,
+  canvases drawn by a worker (not in Firefox) and videos, which are timed on their own clock;
+  inside shadow roots too. `waitForAnimations` waits for a picture to come to rest, and one that
+  never does is compared by its mean speed only. Nothing is drawn into the page's canvases, and
+  `preserveDrawingBuffer` is not needed. Off by default: it costs 0.3 to 5 ms per frame and
+  picture.
+- Comparisons of pictures: distance, direction, duration, easing and peak speed, under the severity
+  rules `pixel-removed`, `pixel-added`, `pixel-path`, `pixel-duration`, `pixel-curve` and
+  `pixel-velocity`, with the tolerances in `comparison.pixels`. Findings are `estimated`, and
+  `uncertain` against a capture that did not watch pictures. The report shows each picture as a
+  timeline row, with its path, progress and speed in the inspector. New diagnostics:
+  `PIXELS_NOT_READABLE`, `PIXELS_NEVER_REST`, `PIXEL_SURFACES_LIMITED`. Types `PixelMotionRecord`,
+  `PixelSample`, `PixelComparison` and `PixelMetrics`.
+- **Lottie adapter: `@erenthedeveloper0/motionpr/lottie`.** `motionprLottie.register(lottie)`
+  observes every animation a `lottie-web` player loads, and `attach(animation)` a single one. One
+  record per playback: the length of the file or of the segment that plays, speed, direction,
+  repeats, markers, and where it began or was stopped. Replay draws frames without firing
+  `enterFrame`, `loopComplete` or `complete`. Nothing is wrapped, and `lottie-web` is not a peer
+  dependency. Tested with lottie-web 5.13.0 (`>=5.10.2 <6.0.0`), SVG and canvas, in Chromium,
+  Firefox and WebKit; the adapter passes the conformance suite. `motionpr doctor`, `motionpr init`
+  and the report know it, and `SUPPORTED_ENGINE_RANGES` has `lottie`.
+
+### Fixed
+
+- **The report's scroll velocity chart showed speeds that never happened.** It divided the distance
+  between two samples by the time between them, and two steps of a smooth scroll can reach the page
+  a fraction of a millisecond apart: a Lenis wheel scroll in Chromium went up to 237 px/ms over a
+  table that says 4.13, and its real curve was a flat line at the bottom. The reduced-motion audit
+  divided the same way, so the speed in _still scrolls smoothly … at up to N px/s_ was 10 to 25%
+  too high for Lenis, and for native scrolling in WebKit. Both now use the comparison's
+  measurement, over at least 12 ms and on Lenis's own clock. Which scrolls are reported does not
+  change, nor do comparison results.
+
+### Upgrading
+
+Nothing to change: 0.8 configs, captures and baselines work unchanged, and baselines stay
+comparable. To record canvases and videos, set `capture: { pixelMotion: true }` and accept a new
+baseline; against the old one, pictures that move are `uncertain` additions. To record Lottie, call
+`motionprLottie.register(lottie)` in the app, add `{ name: "lottie", required: true }` to
+`adapters`, and accept a new baseline.
+
+### Known limitations
+
+- `motionpr record` has no step for drags, `<select>` options, files, clicks with a modifier key,
+  iframes and other tabs, and does not record touch input.
+- Pixel motion is an estimate from pictures: one path per canvas or video, nothing smaller than
+  about 1/128 of its longer side, and nothing of pictures from another origin. Canvases drawn by a
+  worker are not read in Firefox. WebGPU canvases have no browser test.
+- Lottie: `lottie-web` only, not dotLottie players. What moves inside a file is compared through the
+  filmstrip, not as timing, and frames the page sets itself (`goToAndStop()`) have no timing.
+- A transition that starts and ends between two frames is not found. This is not new: on an
+  overloaded machine, a 30 ms transition was missed in 9 of 100 WebKit runs.
+
 ## [0.8.0-alpha] — 2026-12-07
 
 The two roadmap features planned for 0.8.0-alpha. A Motion adapter (the library formerly Framer
@@ -892,6 +986,7 @@ published or tagged, so this release collects their work and the version starts 
 - Filled values are never written to captures or reports; inputs are masked in screenshots; query
   values in recorded URLs are redacted by default. MotionPR sends no telemetry.
 
+[0.9.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.9.0-alpha
 [0.8.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.8.0-alpha
 [0.7.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.7.0-alpha
 [0.6.0-alpha]: https://github.com/erenthedeveloper0/motionpr/releases/tag/v0.6.0-alpha

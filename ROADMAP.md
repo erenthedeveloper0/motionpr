@@ -1,12 +1,24 @@
 # Roadmap
 
-What comes after `0.8.0-alpha`, roughly in order. Nothing under "Towards a beta" or "Later" is
+What comes after `0.9.0-alpha`, roughly in order. Nothing under "Towards a beta" or "Later" is
 built yet; what is built is in [the changelog](CHANGELOG.md) and
 [Limitations](docs/advanced/limitations.md). Order changes with what users run into; open an
 issue to argue for something.
 
 ## Done
 
+- **A scenario recorder** (`0.9.0-alpha`). `motionpr record <url>` opens a browser window and writes
+  what you do there as scenario steps, with the most robust selectors it finds (test ids, roles,
+  labels) and a checkpoint wherever motion settles, then replays the scenario once to check it.
+  Passwords never leave the page. `--storybook` turns every story with motion into a scenario, its
+  `play` function included. See [`motionpr record`](docs/cli/record.md) and
+  [Storybook](docs/integrations/storybook.md).
+- **Motion without an adapter: canvas, WebGL and video** (`0.9.0-alpha`). With
+  `capture.pixelMotion`, the movement inside canvases and videos is measured from their pictures by
+  optical flow (path, direction, duration, easing, speed) and compared like scroll motion. The
+  pictures are observed live rather than in the deterministic frames, because a canvas cannot be
+  asked for an earlier moment. A Lottie adapter records `lottie-web` with the timing in the file.
+  See [Pixel motion](docs/features/pixel-motion.md) and [Lottie](docs/integrations/lottie.md).
 - **A Motion adapter** (`0.8.0-alpha`). `animate()`, `motion` components and layout animations of
   Motion (the library formerly Framer Motion), observed through Motion's inspector hook and
   replayed without callbacks; the Web Animations Motion creates are claimed and recorded once.
@@ -92,27 +104,30 @@ Two features per release, in this order. A beta follows when the capture schema 
 `1.0`, the public API has been reviewed, the documentation is versioned, and everything below is
 verified in Chromium, Firefox and WebKit.
 
-### `0.9.0-alpha`
+### `0.10.0-alpha`
 
-1. **A scenario recorder.** `motionpr record <url>` opens a browser and writes what you do there
-   (clicks, hovers, typing, wheel, keys) as scenario steps, with the most robust selectors it can
-   find (test ids, roles, labels) and `waitForAnimations` and `capture` steps where the motion
-   settles. Storybook stories, with their `play` functions, become scenarios without a config
-   written by hand.
-2. **Motion without an adapter: canvas, WebGL and video.** Optical flow over the deterministic
-   frames: where pixels move, in which direction, how far and with what velocity profile, compared
-   like scroll motion. It covers what no adapter reports (Three.js and PixiJS scenes, `<video>`,
-   Lottie), with a Lottie adapter for declared timing where it is available.
+1. **View Transitions.** `document.startViewTransition()` recorded as what it is, one transition
+   between an old and a new state: each named group with its old and new box, its timing and easing,
+   replayed and compared like other motion, instead of a set of animations on pseudo-elements.
+   Same-document transitions first, then those between two pages.
+2. **Motion inside iframes.** Animations and scroll containers in same-origin iframes, identified
+   through their frame like elements in a shadow root through their host, with steps that reach into
+   them, and recorded by `motionpr record`.
+
+### `0.11.0-alpha`
+
+1. **A capture format to rely on.** The review of the capture schema that a beta needs, and an
+   optional compact form for large suites, where captures are mostly samples.
+2. **Firefox and WebKit on Windows.** Both engines verified in CI like Chromium is today, with what
+   is different there documented.
 
 ## Later
 
-- View Transitions (`document.startViewTransition()`, same-document and cross-document) recorded
-  as one transition between an old and a new state.
-- Motion and scroll containers inside same-origin iframes.
-- Firefox and WebKit on Windows in CI.
-- Smaller captures: an optional compact JSON format for large suites.
-- More engines through adapters: Web Components libraries and canvas renderers with an animation
-  API of their own.
+- Steps for drags, touch gestures, `<select>` options and files, in scenarios and in
+  `motionpr record`.
+- More than one path per picture, so that two things moving in one canvas are told apart.
+- More engines through adapters: dotLottie and Rive players, Web Components libraries, and canvas
+  renderers with an animation API of their own.
 
 ## Not planned
 

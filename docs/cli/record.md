@@ -16,7 +16,7 @@ the steps, a selector for each element, and a checkpoint wherever motion settles
 window, press Enter in the terminal or press Ctrl+C to finish.
 
 ```text
-◐ motionpr 0.8.0-alpha  ·  record
+◐ motionpr 0.9.0-alpha  ·  record
 
   → Recording http://localhost:3000/ in Chromium
     Use the page. Pause until motion is over to give it a checkpoint of its own.
