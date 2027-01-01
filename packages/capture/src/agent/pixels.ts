@@ -85,9 +85,9 @@ export interface PixelRecorder {
   enable(): void;
   openWindow(): void;
   /**
-   * What is moving now. `since` is when the window's interaction began: a picture that has kept
-   * moving for `limit` ms from then moves all the time (a game loop, a looping video), which
-   * nothing waits for.
+   * What is moving now, or is about to: a video that was told to play. `since` is when the
+   * window's interaction began: a picture that has kept moving for `limit` ms from then moves all
+   * the time (a game loop, a looping video), which nothing waits for.
    */
   moving(since: number, limit: number): { finite: string[]; endless: number };
   collect(since: number, limit: number): { tracks: PixelTrack[]; leftOut: number };
@@ -142,16 +142,35 @@ export function createPixelRecorder(host: PixelRecorderHost): PixelRecorder {
     );
   }
 
-  /** In the viewport, drawn, and large enough. */
-  function visible(el: SurfaceElement): boolean {
-    const { width, height } = sizeOf(el);
-    if (width < 1 || height < 1) return false;
-    if (!(el instanceof win.HTMLCanvasElement) && el.readyState < 2) return false;
+  /** In the viewport, and large enough. */
+  function onScreen(el: SurfaceElement): boolean {
     const box = el.getBoundingClientRect();
     if (box.width < MIN_SIDE || box.height < MIN_SIDE) return false;
     if (box.right <= 0 || box.bottom <= 0) return false;
     if (box.left >= win.innerWidth || box.top >= win.innerHeight) return false;
     return win.getComputedStyle(el).visibility !== "hidden";
+  }
+
+  /** On the screen, with a picture. */
+  function visible(el: SurfaceElement): boolean {
+    const { width, height } = sizeOf(el);
+    if (width < 1 || height < 1) return false;
+    if (!(el instanceof win.HTMLCanvasElement) && el.readyState < 2) return false;
+    return onScreen(el);
+  }
+
+  /**
+   * A video that was told to play and has not moved yet, or has run out of data: it loads and
+   * decodes first, which can take longer than a page at rest is waited for.
+   */
+  function startsSoon(el: SurfaceElement): boolean {
+    if (el instanceof win.HTMLCanvasElement) return false;
+    if (el.paused || el.ended || el.error || el.networkState === el.NETWORK_NO_SOURCE) return false;
+    // Sound only.
+    if (el.readyState >= el.HAVE_METADATA && el.videoWidth === 0) return false;
+    const s = surfaces.get(el);
+    if (s ? s.blocked : leftOut.has(el) || host.isIgnored(el)) return false;
+    return (!s?.movedAt || el.readyState < el.HAVE_FUTURE_DATA) && onScreen(el);
   }
 
   function newSurface(el: SurfaceElement): Surface | null {
@@ -442,13 +461,18 @@ export function createPixelRecorder(host: PixelRecorderHost): PixelRecorder {
     moving(since, limit) {
       const finite: string[] = [];
       let endless = 0;
-      for (const s of surfaces.values()) {
-        if (!isMoving(s) || !s.el.isConnected) continue;
+      if (!enabled) return { finite, endless };
+      const waitFor = (el: SurfaceElement) => {
         if (host.now() - since >= limit) endless++;
         else
           finite.push(
-            `${s.el instanceof win.HTMLVideoElement ? "video" : "canvas"} picture of ${host.identify(s.el).key}`,
+            `${el instanceof win.HTMLVideoElement ? "video" : "canvas"} picture of ${host.identify(el).key}`,
           );
+      };
+      for (const s of surfaces.values()) if (isMoving(s) && s.el.isConnected) waitFor(s.el);
+      for (const el of elements()) {
+        const s = surfaces.get(el);
+        if (!(s && isMoving(s)) && startsSoon(el)) waitFor(el);
       }
       return { finite, endless };
     },

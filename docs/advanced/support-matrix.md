@@ -22,7 +22,7 @@ description: Browsers, runtimes, engines and platforms MotionPR is tested with, 
 | Lenis                               | Verified with 1.3.30 (range `>=1.1 <2`)            | 19 browser tests per engine; scroll motion, never replayed                                                                   |
 | Native scroll containers            | Verified in all three engines                      | 12 browser tests per engine: steps, page-driven scrolls, settling, comparison                                                |
 | Shadow DOM                          | Verified in all three engines                      | 12 browser tests per engine: open, closed, nested and declarative roots, containers, steps, ignore, comparison               |
-| Pixel motion (canvas, WebGL, video) | Verified in all three engines                      | 11 browser tests per engine, unit tests. Canvases drawn by a worker are not read in Firefox                                  |
+| Pixel motion (canvas, WebGL, video) | Verified in all three engines                      | 12 browser tests per engine, unit tests. Canvases drawn by a worker are not read in Firefox                                  |
 | Scenario recorder, Storybook import | Verified in all three engines                      | 23 browser tests per engine; Storybook 11                                                                                    |
 | Adapter protocol 2                  | Verified in all three engines                      | GSAP, Anime.js, Motion, Lottie and Lenis pass the conformance suite; 25 browser tests per engine for the agent and the suite |
 | macOS                               | Verified (arm64), all three engines                | Development machine                                                                                                          |
@@ -45,7 +45,7 @@ CI runs Chromium in the main job, Firefox and WebKit in a matrix, and Chromium a
 | Lenis adapter                                                                          |       19 |      19 |     19 |
 | Native scroll containers                                                               |       12 |      12 |     12 |
 | Shadow DOM                                                                             |       12 |      12 |     12 |
-| Pixel motion                                                                           |       11 |      11 |     11 |
+| Pixel motion                                                                           |       12 |      12 |     12 |
 | Scenario recorder and Storybook import                                                 |       15 |      15 |     15 |
 | Adapter protocol 2 and the conformance suite                                           |       25 |      25 |     25 |
 | CLI end to end (incl. `record`, `--against`, budgets, shards and `merge`, previews)    |       34 |      31 |     31 |

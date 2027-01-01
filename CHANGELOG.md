@@ -48,10 +48,10 @@ protocol stay at 2, with optional additions only; 0.8 captures and baselines rea
   MotionPR derives the movement from them by optical flow. A checkpoint gains `pixelMotion`, one
   record per picture with its path in CSS pixels; the copies are not stored. 2D and WebGL canvases,
   canvases drawn by a worker (not in Firefox) and videos, which are timed on their own clock;
-  inside shadow roots too. `waitForAnimations` waits for a picture to come to rest, and one that
-  never does is compared by its mean speed only. Nothing is drawn into the page's canvases, and
-  `preserveDrawingBuffer` is not needed. Off by default: it costs 0.3 to 5 ms per frame and
-  picture.
+  inside shadow roots too. `waitForAnimations` waits for a video that was told to play to start,
+  and for a picture to come to rest; one that never does is compared by its mean speed only.
+  Nothing is drawn into the page's canvases, and `preserveDrawingBuffer` is not needed. Off by
+  default: it costs 0.3 to 5 ms per frame and picture.
 - Comparisons of pictures: distance, direction, duration, easing and peak speed, under the severity
   rules `pixel-removed`, `pixel-added`, `pixel-path`, `pixel-duration`, `pixel-curve` and
   `pixel-velocity`, with the tolerances in `comparison.pixels`. Findings are `estimated`, and

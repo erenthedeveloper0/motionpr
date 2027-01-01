@@ -261,6 +261,26 @@ describe(`motion inside videos (${TEST_BROWSER})`, () => {
     }
     expect(only(at(bundle, "fast")).meta).toMatchObject({ playbackRate: 1.5 });
   });
+
+  it("waits for a film that starts late, and not for one that never does", async () => {
+    const bundle = await capture(
+      { late: "by=video&late=700", missing: "by=video&late=0&src=none.webm" },
+      { capture: { waitForAnimationsTimeout: 4000 } },
+    );
+    const m = pixelMetrics(only(at(bundle, "late")), true);
+    expect(Math.abs(m.distance - 500), `${m.distance}px`).toBeLessThan(15);
+    expect(Math.abs(m.duration! - 1000), `${m.duration}ms`).toBeLessThan(90);
+    expect(at(bundle, "missing").pixelMotion).toEqual([]);
+    expect(codes(bundle, "missing")).not.toContain("ANIMATIONS_NOT_SETTLED");
+
+    // One that is still loading is given up after `maxWindow`, like a picture that never rests.
+    const stalled = await capture(
+      { stalled: "by=video&late=10000" },
+      { capture: { maxWindow: 800, waitForAnimationsTimeout: 4000 } },
+    );
+    expect(at(stalled, "stalled").pixelMotion).toEqual([]);
+    expect(codes(stalled, "stalled")).not.toContain("ANIMATIONS_NOT_SETTLED");
+  });
 });
 
 describe(`comparing pictures (${TEST_BROWSER})`, () => {

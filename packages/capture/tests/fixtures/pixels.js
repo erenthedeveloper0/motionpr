@@ -170,10 +170,13 @@ if (by === "video") {
   film.dataset.testid = "film";
   film.muted = true;
   film.playsInline = true;
-  film.src = "film.webm";
-  film.playbackRate = Number(option("rate", 1));
+  film.playbackRate = film.defaultPlaybackRate = Number(option("rate", 1));
   host.append(film);
-  await new Promise((done) => film.addEventListener("loadeddata", done, { once: true }));
+  // With `late`, the film is fetched when it is to play, and takes that many milliseconds.
+  if (!query.has("late")) {
+    film.src = "film.webm";
+    await new Promise((done) => film.addEventListener("loadeddata", done, { once: true }));
+  }
 } else host.append(canvas);
 
 /** Plays the scene once, drawing only while it moves (as an on-demand renderer does). */
@@ -211,8 +214,10 @@ if (query.has("foreign")) {
   canvas.getContext("2d").drawImage(image, 0, 0);
 }
 document.querySelector("[data-testid=go]").addEventListener("click", () => {
-  if (by === "video") void film.play();
-  else if (!query.has("loop") && !query.has("still")) play();
+  if (by === "video") {
+    if (query.has("late")) film.src = `${option("src", "film.webm")}?delay=${query.get("late")}`;
+    film.play().catch(() => {});
+  } else if (!query.has("loop") && !query.has("still")) play();
   if (query.has("box")) document.querySelector(".box").classList.add("on");
 });
 document.documentElement.dataset.ready = "";

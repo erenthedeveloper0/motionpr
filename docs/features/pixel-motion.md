@@ -74,7 +74,8 @@ change, and elements matched by [`ignore.selectors`](../configuration/ignore-rul
 are found again by the element's identity like everything else, so give a canvas a
 `data-motionpr-id` or a test id when the page has several.
 
-`waitForAnimations` waits until a picture has come to rest. One that never does, such as a game
+`waitForAnimations` waits until a picture has come to rest. A video that was told to play is waited
+for while it loads and until its picture first moves. A picture that never rests, such as a game
 loop or a looping background video, is not waited for longer than `capture.maxWindow`; it is
 reported as `PIXELS_NEVER_REST`, and only its mean speed is compared. Leave it out with
 `ignore.selectors`, or pause it in the scenario.
