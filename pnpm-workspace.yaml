@@ -53,8 +53,15 @@ catalog:
 allowBuilds:
   esbuild: true
 
-# ESLint and typescript-eslint still ask for minimatch ^10, which GHSA-g3hv-75wg-m249 affects
-# (Dependabot cannot update it within that range). 11.x has the same API, CommonJS included.
-# Development only: minimatch is not in the published package. Remove once ESLint moves to 11.
+# Dependabot cannot update these within the ranges their dependents ask for, so its security update
+# fails after every push to main. None of them is in the published package. An override also pins:
+# when a new advisory covers a version below, raise it here.
 overrides:
-  minimatch: 11.0.10
+  # ESLint and typescript-eslint still ask for minimatch ^10 (GHSA-g3hv-75wg-m249). 11.x has the
+  # same API, CommonJS included. Remove once ESLint moves to 11.
+  minimatch: 11.0.25
+  # svgo, which Astro installs in examples/astro-lenis, still asks for css-select ^6 and
+  # css-what ^7 (GHSA-4x64-245j-54h4). css-select 7 brings the fixed domutils
+  # (GHSA-42h4-gpjh-8xhf). Remove once svgo moves to them.
+  "svgo>css-select": 7.0.0
+  css-what: 8.1.0
