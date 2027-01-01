@@ -127,6 +127,18 @@ a hidden one.
 - `motionpr compare` does not audit; `capture` and `run` do, and `report --regenerate` shows the
   audit the capture holds.
 
+## Recorded scenarios
+
+- [`motionpr record`](../cli/record.md) (since `0.9.0-alpha`) has no step for drags, `<select>`
+  options, files, clicks with a modifier key, iframes and other tabs; each is reported when it
+  happens. Touch input is not recorded.
+- It writes the position of an element in the page when nothing else singles it out. A note names
+  those steps, because such a selector breaks when the page changes.
+- What a scenario does depends on the state of the page. Every run starts with a fresh browser
+  context: a page that remembered something while you recorded (a closed banner, a login) starts
+  without it.
+- [Storybook](../integrations/storybook.md#limitations) import is tested with Storybook 11.
+
 ## Sharded and parallel runs
 
 - `--shard` (since `0.7.0-alpha`) splits the scenario runs in config order, not by how long they

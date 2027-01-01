@@ -8,6 +8,9 @@ description: Describe one interaction, run it, and see what MotionPR recorded.
 A scenario opens a page, drives it with real input and records **checkpoints**. Start with the
 interaction you would hate to see regress: here, a navigation menu that slides in.
 
+This page writes the scenario by hand. [`motionpr record http://localhost:4173`](../cli/record.md)
+writes the same one from what you do in a browser window.
+
 ```html title="index.html (the app)"
 <button data-testid="menu-toggle">Menu</button>
 <nav class="menu" data-motionpr-id="menu">…</nav>

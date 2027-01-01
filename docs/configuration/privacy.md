@@ -11,7 +11,9 @@ MotionPR runs locally or in your CI. It sends nothing anywhere: no telemetry, no
   screenshot and frame (`privacy.maskInputs`, default on). Add selectors with
   `privacy.maskSelectors`.
 - **Filled values** (`fill` steps) are never written to captures or reports; Playwright error
-  messages that echo them are redacted.
+  messages that echo them are redacted. [`motionpr record`](../cli/record.md) writes what you type
+  into the scenario file, except in password, card number and one-time code fields: those values
+  never leave the page, and the step reads an environment variable.
 - **URLs:** query-string values are replaced with `REDACTED` unless listed in
   `privacy.allowQueryParams`.
 - **Scroll input:** Lenis wheel/touch payloads are not recorded, only positions and state.

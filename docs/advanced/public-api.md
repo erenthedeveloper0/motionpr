@@ -190,6 +190,49 @@ with the launch settings that belong to it, and throws `BROWSER_NOT_INSTALLED`,
 starts another engine instead. `isBrowserInstalled` tells whether Playwright's build of an
 engine is downloaded (for headless Chromium, the headless shell counts).
 
+### `recordScenario(options)`
+
+Records a scenario as [`motionpr record`](../cli/record.md) does (since `0.9.0-alpha`): opens
+`url` in a window and resolves to a `Recording` when the window is closed. `drive` uses the page
+instead of a person.
+
+```ts
+import { writeFile } from "node:fs/promises";
+import { recordScenario, scenariosSource } from "@erenthedeveloper0/motionpr";
+
+const { scenario, secrets, notes } = await recordScenario({
+  url: "http://localhost:3000",
+  headless: true,
+  drive: async (page) => {
+    await page.getByRole("button", { name: "Menu" }).click();
+  },
+});
+await writeFile("motion/menu.ts", scenariosSource([{ scenario, secrets }], "ts"));
+```
+
+`RecordScenarioOptions`: `url`, `config` (a `ResolvedConfig`: browser settings, adapters,
+`identity`, `ignore` and `baseURL`), `rootDir`, `id`, `browserName`, `browser`, `headless` (default
+`false`), `viewport`, `signal` and `until` (end the recording when they fire or resolve; what was
+recorded is returned), `onEvent` and `drive`. `Recording`: `scenario`, `secrets`
+(`RecordedSecret[]`: the `step` whose value stayed in the page, and the `env` variable to read),
+`notes` (`RecordingNote[]`: `code`, `message`, `step?`), `browser` and `viewport`. `onEvent`
+receives `RecorderEvent`s (`step`, `capture`, `note`). Throws `RECORD_FAILED` when the page cannot
+be opened.
+
+### `storybookScenarios(options)`
+
+Opens the stories of a [Storybook](../integrations/storybook.md) (since `0.9.0-alpha`) and returns
+`StorybookScenarios`: `url`, `scenarios` and `stories` (`StorybookStory[]`: `id`, `title`,
+`status` (`motion`, `still` or `failed`), `moving`, `error?`). `StorybookOptions`: `url`, `stories`
+(ids or titles, with `*`), `still`, `config`, `rootDir`, `browserName`, `browser`, `headless`,
+`workers` (default 4), `signal`, `onStory`.
+
+### `scenariosSource(list, format)`
+
+The module `motionpr record -o` writes: `list` holds `ScenarioSource`s (`{ scenario, secrets? }`),
+`format` is a `SourceFormat` (`"ts"`, `"js"`, `"cjs"` or `"json"`). Secrets become
+`process.env.… ?? ""` (empty strings in JSON).
+
 ### `checkAdapter(options)`
 
 The adapter conformance suite behind [`motionpr adapter check`](../cli/adapter.md) (since

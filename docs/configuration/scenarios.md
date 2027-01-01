@@ -5,7 +5,8 @@ description: Reference for scenario fields and every step type, with all options
 
 # Scenarios
 
-The guide to writing scenarios is [Interaction scenarios](../features/interaction-scenarios.md).
+The guide to writing scenarios is [Interaction scenarios](../features/interaction-scenarios.md),
+and [`motionpr record`](../cli/record.md) writes them from what you do in a browser window.
 This page lists every field.
 
 ## Scenario
@@ -93,6 +94,10 @@ See [Lenis](../integrations/lenis.md) for what is recorded.
 | `waitFor`           | `selector`, `state?` (`attached`, `detached`, `visible`, `hidden`; default `visible`), `timeout?`             |                                                                          |
 | `waitForAnimations` | `timeout?` (default `capture.waitForAnimationsTimeout`)                                                       | Waits until motion settles. A timeout is a warning, not a failure        |
 | `wait`              | `duration` (ms, max 60000)                                                                                    | Fixed delay. Prefer `waitFor` / `waitForAnimations`; use only for timers |
+
+`waitForStory` (since `0.9.0-alpha`) has one field, `timeout?` (default 30000 ms): it waits until
+[Storybook](../integrations/storybook.md) has rendered the page's story and run its `play`
+function, and fails with Storybook's error when the story is missing or throws.
 
 After every navigation MotionPR waits for the page to be ready: network idle (bounded by
 `capture.networkIdleTimeout`), web fonts (`document.fonts.ready`), non-lazy images and settled

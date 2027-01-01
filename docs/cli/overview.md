@@ -13,6 +13,7 @@ npx motionpr <command> [options]
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | [`init`](init.md)         | Create `motionpr.config.ts` with a guided setup                                                              |
 | [`install`](install.md)   | Download Chromium, Firefox or WebKit for MotionPR                                                            |
+| [`record`](record.md)     | Write a scenario from what you do in a browser window, or from a Storybook                                   |
 | [`capture`](capture.md)   | Capture the configured scenarios                                                                             |
 | [`merge`](merge.md)       | Put the shard captures of a `--shard` run back together                                                      |
 | [`compare`](compare.md)   | Compare two captures and generate the report                                                                 |
@@ -35,14 +36,15 @@ npx motionpr <command> [options]
 | `--verbose`           | Print diagnostics and debug details (and error causes)                                        |
 | `--no-color`          | Disable colours (also `NO_COLOR=1`; `FORCE_COLOR=1` forces them)                              |
 | `--ci`                | Non-interactive CI mode (also detected from `CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, `BUILDKITE`) |
+| `-v, --version`       | Print the version                                                                             |
+| `-h, --help`          | Help for any command                                                                          |
 
 `capture`, `compare`, `run`, `baseline accept`, `report`, `doctor`, `demo` and `adapter check`
 also take `--browser <name>`: `chromium`, `firefox`, `webkit`, `all`, or a comma list
 (repeatable). Without it, the engine is `MOTIONPR_BROWSER` or the config's `browser.name`
 (Chromium for `adapter check`, which reads no config). See
 [Cross-browser testing](../browsers/cross-browser-testing.md).
-| `-v, --version` | Print the version |
-| `-h, --help` | Help for any command |
+`record` takes one engine.
 
 MotionPR never prompts in CI or when stdin or stderr is not a terminal. Where it would ask, it
 takes the safe answer and says which flag confirms the action: `baseline accept` refuses to
@@ -80,6 +82,7 @@ With `--json`, a command prints exactly one JSON document to stdout:
 | `baseline status`               | `{ baseline, baselines: { chromium, firefox, webkit } }`                                                                                                                                                   |
 | `doctor`                        | `{ ok, checks: [{ name, status, detail, fix }] }`                                                                                                                                                          |
 | `adapter check`                 | `{ page, url, browser, browserVersion, adapter, checks, passed, counts }`; several engines: `{ passed, reports: [ … ] }`                                                                                   |
+| `record`                        | `{ scenario, secrets, notes, check: { status, still, error? }, output }`; with `--storybook`: `{ url, scenarios, stories, output }`                                                                        |
 | errors                          | `{ error: { code, message, hint, issues } }`                                                                                                                                                               |
 
 ```bash

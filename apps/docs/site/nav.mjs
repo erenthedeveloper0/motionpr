@@ -49,6 +49,7 @@ export const NAV = [
       ["integrations/motion.md", "Motion"],
       ["integrations/lenis.md", "Lenis"],
       ["integrations/combining-adapters.md", "Combining adapters"],
+      ["integrations/storybook.md", "Storybook"],
     ],
   },
   {
@@ -67,6 +68,7 @@ export const NAV = [
       ["cli/overview.md", "Overview"],
       ["cli/init.md", "init"],
       ["cli/install.md", "install"],
+      ["cli/record.md", "record"],
       ["cli/capture.md", "capture"],
       ["cli/merge.md", "merge"],
       ["cli/compare.md", "compare"],

@@ -23,6 +23,11 @@ a checkpoint. This page shows the patterns; every step and option is listed in t
 }
 ```
 
+You do not have to write it by hand: [`motionpr record <url>`](../cli/record.md) (since
+`0.9.0-alpha`) writes the steps, selectors and checkpoints from what you do in a browser window,
+and `--storybook` makes a scenario of every [Storybook](../integrations/storybook.md) story with
+motion.
+
 ## Triggers and checkpoints
 
 Every interaction step (`click`, `hover`, `move`, `press`, `fill`, `scroll`, `scrollIntoView`,
